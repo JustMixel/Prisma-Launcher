@@ -1,0 +1,210 @@
+// Cliente del backend centralizado. El launcher nunca ve credenciales de
+// Tigris, object keys internos ni URLs firmadas guardadas: sólo habla con el
+// Worker y recibe enlaces permanentes o URLs de una hora para subir partes.
+
+const metaEnv = (typeof import.meta.env === "object" && import.meta.env) || {};
+const TOKEN_KEY = "prisma-storage-token";
+let workerUrlOverride = "";
+export const MAX_PRESIGN_SECONDS = 3600;
+export const SIGN_BATCH_SIZE = 4;
+
+/** Sobrescribe la base del Worker en pruebas o embebidos; no guarda dominios. */
+export function setStorageWorkerUrl(value) {
+    workerUrlOverride = String(value || "").trim().replace(/\/+$/, "");
+}
+
+export function storageWorkerUrl() {
+    const configured = workerUrlOverride || String(metaEnv.VITE_STORAGE_WORKER_URL || "");
+    return configured.trim().replace(/\/+$/, "");
+}
+
+export function isStorageConfigured() {
+    return storageWorkerUrl().length > 0;
+}
+
+export function setStorageToken(token) {
+    localStorage.setItem(TOKEN_KEY, String(token || ""));
+}
+
+export function getStorageToken() {
+    return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+export function clearStorageToken() {
+    localStorage.removeItem(TOKEN_KEY);
+}
+
+export function permanentDownloadUrl(publicId) {
+    const base = storageWorkerUrl();
+    if (!base) throw new Error("Falta configurar VITE_STORAGE_WORKER_URL.");
+    return `${base}/mods/${publicId}/download`;
+}
+
+function endpoint(path) {
+    const base = storageWorkerUrl();
+    if (!base) throw new Error("Falta configurar VITE_STORAGE_WORKER_URL.");
+    return `${base}${path}`;
+}
+
+function fail(message, status) {
+    const error = new Error(message);
+    error.status = status;
+    error.step = "backend";
+    throw error;
+}
+
+export async function storageRequest(path, {
+    method = "GET",
+    body = null,
+    auth = true,
+    signal = null
+} = {}) {
+    const headers = {};
+    const token = getStorageToken();
+    if (auth && token) headers.Authorization = `Bearer ${token}`;
+    if (body !== null) headers["Content-Type"] = "application/json";
+
+    let response;
+    try {
+        response = await fetch(endpoint(path), {
+            method,
+            headers,
+            body: body === null ? undefined : JSON.stringify(body),
+            signal: signal || undefined
+        });
+    } catch (error) {
+        if (error?.name === "AbortError") throw error;
+        fail("No se pudo conectar con el backend de almacenamiento.", 0);
+    }
+
+    const text = await response.text();
+    let data = {};
+    if (text) {
+        try {
+            data = JSON.parse(text);
+        } catch {
+            data = {};
+        }
+    }
+    if (!response.ok) {
+        fail(String(data.message || `El backend respondió HTTP ${response.status}.`), response.status);
+    }
+    return data;
+}
+
+export async function storageLogin({ username, password }) {
+    const data = await storageRequest("/api/auth/login", {
+        method: "POST",
+        auth: false,
+        body: { username, password }
+    });
+    if (!data.token) fail("El backend no devolvió una sesión válida.", 502);
+    setStorageToken(data.token);
+    return data.user;
+}
+
+export async function storageSession() {
+    const data = await storageRequest("/api/auth/me");
+    return data.user;
+}
+
+export async function storageHealth() {
+    return storageRequest("/health", { auth: false });
+}
+
+export async function storageCapacity() {
+    return storageRequest("/api/storage/capacity");
+}
+
+export async function initiateUpload(payload, { signal = null } = {}) {
+    return storageRequest("/api/uploads/initiate", {
+        method: "POST",
+        body: payload,
+        signal
+    });
+}
+
+export async function signUploadParts(uploadId, parts, { signal = null } = {}) {
+    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/sign-parts`, {
+        method: "POST",
+        body: { parts },
+        signal
+    });
+}
+
+export async function completeUpload(uploadId, payload, { signal = null } = {}) {
+    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/complete`, {
+        method: "POST",
+        body: payload,
+        signal
+    });
+}
+
+export async function abortUpload(uploadId) {
+    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/abort`, {
+        method: "POST",
+        body: {}
+    });
+}
+
+export async function uploadStatus(uploadId) {
+    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/status`);
+}
+
+/** Verificación server-side: el Worker hace el Range a Tigris y devuelve JSON. */
+export async function verifyModDownload(publicId, { signal = null } = {}) {
+    return storageRequest(`/api/mods/${encodeURIComponent(publicId)}/verify`, { signal });
+}
+
+export async function storageAccounts() {
+    return storageRequest("/api/admin/storage-accounts");
+}
+
+export async function createStorageAccount(payload) {
+    return storageRequest("/api/admin/storage-accounts", { method: "POST", body: payload });
+}
+
+export async function updateStorageAccount(accountId, patch) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}`, {
+        method: "PATCH",
+        body: patch
+    });
+}
+
+export async function deleteStorageAccount(accountId) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}`, {
+        method: "DELETE"
+    });
+}
+
+export async function revealStorageCredentials(accountId, confirmPassword) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}/credentials/reveal`, {
+        method: "POST",
+        body: { confirmPassword }
+    });
+}
+
+export async function rotateStorageCredentials(accountId, payload) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}/credentials/rotate`, {
+        method: "POST",
+        body: payload
+    });
+}
+
+export async function revokeStorageCredentials(accountId, confirmPassword) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}/credentials/revoke`, {
+        method: "POST",
+        body: { confirmPassword }
+    });
+}
+
+export async function refreshStorageInventory(accountId) {
+    return storageRequest(`/api/admin/storage-accounts/${encodeURIComponent(accountId)}/inventory/refresh`, {
+        method: "POST",
+        body: {}
+    });
+}
+
+export async function storageAudit() {
+    return storageRequest("/api/admin/audit");
+}

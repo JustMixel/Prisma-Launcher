@@ -8,10 +8,23 @@ import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import { CATEGORIES } from "./AddLocalMod.jsx";
 import { clearSession, getSession, saveSession } from "../utils/session.js";
 import {
-    loadCredentials,
     checkStorageUsage,
-    saveManualCredentials,
-    uploadPackage
+    clearStorageToken,
+    createStorageAccount,
+    deleteStorageAccount,
+    getStorageToken,
+    isStorageConfigured,
+    loginStorage,
+    permanentDownloadUrl,
+    refreshStorageInventory,
+    revokeStorageCredentials,
+    rotateStorageCredentials,
+    storageAccounts,
+    storageAudit,
+    storageSession,
+    updateStorageAccount,
+    uploadPackage,
+    verifyDownloadUrl
 } from "../utils/fileserver/storageManager.js";
 import styles from "./Creator.module.css";
 
@@ -193,13 +206,29 @@ function Creator({ onNavigate })
     const [fsBusy, setFsBusy] = useState(false);
     const [fsStep, setFsStep] = useState("");
     const [fsPercent, setFsPercent] = useState(0);
-    const [fsCreds, setFsCreds] = useState(null);
-    const [fsManual, setFsManual] = useState(false);
-    const [fsBucket, setFsBucket] = useState("prisma-mods");
-    const [fsPublicBase, setFsPublicBase] = useState("");
+    const [fsUser, setFsUser] = useState(null);
+    const [fsLoginUser, setFsLoginUser] = useState("");
+    const [fsLoginPass, setFsLoginPass] = useState("");
     const [fsUsage, setFsUsage] = useState(null);
-    const [manualKeyId, setManualKeyId] = useState("");
-    const [manualKeySecret, setManualKeySecret] = useState("");
+    const [fsLastMod, setFsLastMod] = useState(null);
+    const [fsVerify, setFsVerify] = useState("");
+    const [adminAccounts, setAdminAccounts] = useState([]);
+    const [adminAudit, setAdminAudit] = useState([]);
+    const [adminOpen, setAdminOpen] = useState(false);
+    const [adminBusy, setAdminBusy] = useState(false);
+    const [adminForm, setAdminForm] = useState({
+        name: "",
+        provider: "tigris",
+        email: "",
+        bucket: "prisma-mods",
+        capacityBytes: "10000000000",
+        notes: "",
+        accessKeyId: "",
+        secretAccessKey: ""
+    });
+    const [adminConfirm, setAdminConfirm] = useState("");
+    const [adminDrafts, setAdminDrafts] = useState({});
+    const [credentialDrafts, setCredentialDrafts] = useState({});
     const [groups, setGroups] = useState([]);
     const [requests, setRequests] = useState([]);
     const [groupName, setGroupName] = useState("");
@@ -216,11 +245,8 @@ function Creator({ onNavigate })
     const [testLogs, setTestLogs] = useState([]);
     const testSessionRef = useRef("");
     const testLogRef = useRef(null);
-    const fsConnected = Boolean(
-        fsCreds?.provider === "yeap-cloud" &&
-        fsCreds?.accessKeyId &&
-        fsCreds?.secretAccessKey
-    );
+    const fsAbortRef = useRef(null);
+    const fsConnected = Boolean(fsUser);
 
     useEffect(() => {
         if (!isDeveloper) {
@@ -425,32 +451,98 @@ function Creator({ onNavigate })
         }
     }
 
-    // File Server: comprobar si ya hay credenciales guardadas al abrir el formulario
+    // File Server: la sesión vive en el Worker, nunca en el bundle.
     useEffect(() => {
         if (view !== "form") {
             return;
         }
         let cancelled = false;
-        loadCredentials().then(async (credentials) => {
-            if (!cancelled) {
-                setFsCreds(credentials);
-                setFsBucket(credentials?.bucket || "prisma-mods");
-                setFsPublicBase(credentials?.publicBase || "");
-                if (credentials?.accessKeyId && credentials?.secretAccessKey) {
-                    const usage = await checkStorageUsage();
-                    if (!cancelled) {
-                        setFsUsage(usage);
-                    }
+        (async () => {
+            if (!isStorageConfigured()) {
+                setFsStep("Falta configurar VITE_STORAGE_WORKER_URL.");
+                return;
+            }
+            if (!getStorageToken()) {
+                setFsUser(null);
+                setFsUsage(null);
+                return;
+            }
+            try {
+                const [user, usage] = await Promise.all([storageSession(), checkStorageUsage()]);
+                if (!cancelled) {
+                    setFsUser(user);
+                    setFsUsage(usage);
+                }
+            } catch {
+                clearStorageToken();
+                if (!cancelled) {
+                    setFsUser(null);
+                    setFsUsage(null);
+                    setFsStep("La sesión de almacenamiento venció. Ingresá de nuevo.");
                 }
             }
-        });
+        })();
         return () => { cancelled = true; };
     }, [view]);
+
+    useEffect(() => {
+        if (view !== "form" || !fsUser || fsUser.role !== "Founder" || !adminOpen) {
+            return;
+        }
+        let cancelled = false;
+        (async () => {
+            try {
+                const [accounts, audit] = await Promise.all([storageAccounts(), storageAudit()]);
+                if (!cancelled) {
+                    setAdminAccounts(accounts.accounts || []);
+                    setAdminAudit(audit.events || []);
+                }
+            } catch (adminError) {
+                if (!cancelled) fsFail(adminError.message, "administración");
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [view, fsUser, adminOpen]);
 
     function fsFail(message, step) {
         setFsStep("");
         setFsPercent(0);
         setError(message ? `File Server${step ? ` (${step})` : ""}: ${message}` : "");
+    }
+
+    async function handleStorageLogin(event) {
+        event.preventDefault();
+        if (fsBusy || !fsLoginUser.trim() || !fsLoginPass) {
+            return;
+        }
+        setFsBusy(true);
+        setError("");
+        try {
+            const user = await loginStorage({
+                username: fsLoginUser.trim(),
+                password: fsLoginPass
+            });
+            setFsUser(user);
+            setFsLoginPass("");
+            setFsUsage(await checkStorageUsage());
+            setFsStep(`Sesión iniciada como ${user.username}.`);
+        } catch (fsError) {
+            fsFail(fsError.message, "sesión");
+        } finally {
+            setFsBusy(false);
+        }
+    }
+
+    function handleStorageLogout() {
+        clearStorageToken();
+        setFsUser(null);
+        setFsUsage(null);
+        setFsLastMod(null);
+        setFsVerify("");
+        setAdminAccounts([]);
+        setAdminAudit([]);
+        setAdminOpen(false);
+        setFsStep("Sesión de almacenamiento cerrada.");
     }
 
     async function handleRefreshUsage() {
@@ -460,41 +552,9 @@ function Creator({ onNavigate })
         setFsBusy(true);
         setError("");
         try {
-            const usage = await checkStorageUsage();
-            setFsUsage(usage);
-            if (!usage) {
-                setError("File Server: guardá primero el Access Key ID y el Secret Access Key de Yeap Cloud.");
-            }
-        } catch (fsError) {
-            fsFail(fsError.message, fsError.step);
-        } finally {
-            setFsBusy(false);
-        }
-    }
-
-    async function handleSaveManualKey(event) {
-        event.preventDefault();
-        if (fsBusy) {
-            return;
-        }
-        setFsBusy(true);
-        setError("");
-        try {
-            const credentials = await saveManualCredentials({
-                accessKeyId: manualKeyId,
-                secretAccessKey: manualKeySecret,
-                bucket: fsBucket,
-                publicBase: fsPublicBase
-            });
-            setFsCreds(credentials);
-            setFsBucket(credentials.bucket);
-            setFsPublicBase(credentials.publicBase || "");
-            setFsManual(false);
-            setManualKeyId("");
-            setManualKeySecret("");
             setFsUsage(await checkStorageUsage());
         } catch (fsError) {
-            fsFail(fsError.message, "credenciales");
+            fsFail(fsError.message, fsError.step);
         } finally {
             setFsBusy(false);
         }
@@ -502,24 +562,196 @@ function Creator({ onNavigate })
 
     async function handleSelectPackage(path) {
         setPackageDialog(false);
-        if (fsBusy) {
+        if (fsBusy || !fsConnected) {
+            return;
+        }
+        const controller = new AbortController();
+        fsAbortRef.current = controller;
+        setFsBusy(true);
+        setError("");
+        setFsPercent(0);
+        setFsVerify("");
+        setFsStep("Preparando la subida...");
+        try {
+            const result = await uploadPackage(path, {
+                onStep: setFsStep,
+                onProgress: (percent) => setFsPercent(percent),
+                signal: controller.signal
+            });
+            setForm((previous) => ({ ...previous, downloadMain: result.downloadUrl }));
+            setFsLastMod(result);
+            setFsStep(result.duplicate
+                ? "Archivo duplicado. Se reutilizó el enlace permanente."
+                : `Listo. SHA-256 ${String(result.sha256).slice(0, 12)}… · enlace copiado en «Descarga principal».`);
+        } catch (fsError) {
+            fsFail(fsError.message, fsError.step);
+        } finally {
+            fsAbortRef.current = null;
+            setFsBusy(false);
+        }
+    }
+
+    function handleCancelUpload() {
+        fsAbortRef.current?.abort();
+        setFsStep("Cancelando la subida y liberando la reserva...");
+    }
+
+    async function handleVerifyDownload() {
+        if (!fsLastMod || fsBusy) {
             return;
         }
         setFsBusy(true);
         setError("");
-        setFsPercent(0);
-        setFsStep("Preparando la subida...");
+        setFsStep("Verificando el enlace permanente...");
         try {
-            const url = await uploadPackage(path, {
-                onStep: setFsStep,
-                onProgress: (percent) => setFsPercent(percent)
-            });
-            setForm((previous) => ({ ...previous, downloadMain: url }));
-            setFsStep("Listo. La URL se copió en «Descarga principal».");
+            const ok = await verifyDownloadUrl(fsLastMod.publicId);
+            setFsVerify(ok
+                ? "Enlace verify: el Worker redirigió y Tigris respondió un rango válido."
+                : "El enlace no devolvió un rango válido.");
+            setFsStep("");
         } catch (fsError) {
-            fsFail(fsError.message, fsError.step);
+            fsFail(fsError.message, "verificación");
         } finally {
             setFsBusy(false);
+        }
+    }
+
+    async function reloadStorageAdmin() {
+        const [accounts, audit] = await Promise.all([storageAccounts(), storageAudit()]);
+        setAdminAccounts(accounts.accounts || []);
+        setAdminAudit(audit.events || []);
+    }
+
+    async function handleCreateAccount(event) {
+        event.preventDefault();
+        if (adminBusy) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await createStorageAccount({
+                name: adminForm.name,
+                provider: adminForm.provider,
+                email: adminForm.email,
+                bucket: adminForm.bucket,
+                capacityBytes: Number(adminForm.capacityBytes),
+                notes: adminForm.notes,
+                accessKeyId: adminForm.accessKeyId,
+                secretAccessKey: adminForm.secretAccessKey
+            });
+            setAdminForm((previous) => ({
+                ...previous,
+                name: "",
+                email: "",
+                notes: "",
+                accessKeyId: "",
+                secretAccessKey: ""
+            }));
+            await reloadStorageAdmin();
+            setFsStep("Cuenta de almacenamiento creada; secreto cifrado en el Worker.");
+        } catch (adminError) {
+            fsFail(adminError.message, "cuenta");
+        } finally {
+            setAdminBusy(false);
+        }
+    }
+
+    async function handlePatchAccount(account) {
+        if (adminBusy) {
+            return;
+        }
+        const draft = adminDrafts[account.id] || {};
+        const patch = {};
+        for (const field of ["name", "email", "bucket", "capacityBytes", "status", "notes"]) {
+            if (draft[field] !== undefined) patch[field] = field === "capacityBytes" ? Number(draft[field]) : draft[field];
+        }
+        if (Object.keys(patch).length === 0) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await updateStorageAccount(account.id, patch);
+            setAdminDrafts((previous) => ({ ...previous, [account.id]: {} }));
+            await reloadStorageAdmin();
+        } catch (adminError) {
+            fsFail(adminError.message, "cuenta");
+        } finally {
+            setAdminBusy(false);
+        }
+    }
+
+    async function handleDeleteAccount(account) {
+        if (adminBusy || !window.confirm(`¿Eliminar la cuenta «${account.name}»?`)) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await deleteStorageAccount(account.id);
+            await reloadStorageAdmin();
+        } catch (adminError) {
+            fsFail(adminError.message, "cuenta");
+        } finally {
+            setAdminBusy(false);
+        }
+    }
+
+    async function handleRotateCredentials(account) {
+        const draft = credentialDrafts[account.id] || {};
+        if (adminBusy || !draft.accessKeyId || !draft.secretAccessKey) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await rotateStorageCredentials(account.id, {
+                accessKeyId: draft.accessKeyId,
+                secretAccessKey: draft.secretAccessKey
+            });
+            setCredentialDrafts((previous) => ({ ...previous, [account.id]: {} }));
+            await reloadStorageAdmin();
+            setFsStep("Credenciales rotadas. El secreto anterior quedó revocado.");
+        } catch (adminError) {
+            fsFail(adminError.message, "credenciales");
+        } finally {
+            setAdminBusy(false);
+        }
+    }
+
+    async function handleRevokeCredentials(account) {
+        if (adminBusy || !adminConfirm) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await revokeStorageCredentials(account.id, adminConfirm);
+            setAdminConfirm("");
+            await reloadStorageAdmin();
+            setFsStep("Credenciales revocadas.");
+        } catch (adminError) {
+            fsFail(adminError.message, "credenciales");
+        } finally {
+            setAdminBusy(false);
+        }
+    }
+
+    async function handleRefreshInventory(account) {
+        if (adminBusy) {
+            return;
+        }
+        setAdminBusy(true);
+        setError("");
+        try {
+            await refreshStorageInventory(account.id);
+            await reloadStorageAdmin();
+            await handleRefreshUsage();
+        } catch (adminError) {
+            fsFail(adminError.message, "inventario");
+        } finally {
+            setAdminBusy(false);
         }
     }
 
@@ -1484,91 +1716,71 @@ function Creator({ onNavigate })
                             <div className={styles["fileserver-head"]}>
                                 <span className={styles["fileserver-status"]}>
                                     {fsConnected
-                                        ? `● Conectado a Yeap Cloud · ${fsCreds.bucket}`
-                                        : "● Sin credenciales de Yeap Cloud"}
+                                        ? `● Worker privado · ${fsUser.username} (${fsUser.role})`
+                                        : "● Sin sesión de almacenamiento"}
                                 </span>
+                                {fsConnected && (
+                                    <button
+                                        type="button"
+                                        className={styles["clear-btn"]}
+                                        title="Cerrar sesión de almacenamiento"
+                                        onClick={handleStorageLogout}
+                                        disabled={fsBusy}
+                                    >
+                                        ↪
+                                    </button>
+                                )}
                             </div>
 
                             <p className={styles["field-hint"]}>
-                                Sube el <code>.zip</code>/<code>.rar</code> del mod al bucket público de Yeap Cloud y usa
-                                la URL generada como «Descarga principal». Límite duro: <b>10 GB por archivo y 10 GB en total</b>.
+                                El bucket es privado. El Worker firma cada parte por una hora, Tigris valida SHA-256 y
+                                el enlace permanente redirige con una firma nueva. Límites duros:{" "}
+                                <b>9.5 GB por archivo y 10 GB en total</b>.
                             </p>
 
-                            {fsConnected && fsCreds?.publicBase && (
+                            {!isStorageConfigured() && (
                                 <p className={styles["field-hint"]}>
-                                    URL base pública: <code>{fsCreds.publicBase}</code>
+                                    Falta <code>VITE_STORAGE_WORKER_URL</code> en la configuración del launcher.
                                 </p>
                             )}
 
-                            {!fsConnected && (
-                                <p className={styles["field-hint"]}>
-                                    Pasos: entrá a <code>https://console.yeap.cloud/s3</code> · en <b>Object Storage</b> creá
-                                    un bucket en <code>slc1</code> con nombre p. ej. <code>prisma-mods</code> · activá{" "}
-                                    <b>Public access</b>, configurá cuota de <b>10 GB</b> y CORS{" "}
-                                    <code>GET, HEAD</code> con <code>ETag</code> expuesto · en <b>Access keys</b> generá una
-                                    key con permiso <code>readwrite</code> limitada a ese bucket y pegala acá.
-                                </p>
-                            )}
-
-                            {(!fsConnected || fsManual) && (
-                                <form className={styles["fileserver-manual"]} onSubmit={handleSaveManualKey}>
+                            {!fsConnected && isStorageConfigured() && (
+                                <form className={styles["fileserver-manual"]} onSubmit={handleStorageLogin}>
                                     <label className={styles["label"]}>
-                                        Bucket
+                                        Usuario del storage
                                         <input
                                             className={styles["input"]}
-                                            value={fsBucket}
-                                            onChange={(event) => setFsBucket(event.target.value)}
-                                            placeholder="prisma-mods"
-                                            autoComplete="off"
+                                            value={fsLoginUser}
+                                            onChange={(event) => setFsLoginUser(event.target.value)}
+                                            placeholder="Founder o usuario autorizado"
+                                            autoComplete="username"
                                         />
                                     </label>
                                     <label className={styles["label"]}>
-                                        Access Key ID
-                                        <input
-                                            className={styles["input"]}
-                                            value={manualKeyId}
-                                            onChange={(event) => setManualKeyId(event.target.value)}
-                                            placeholder="Access Key ID de Yeap"
-                                            autoComplete="off"
-                                        />
-                                    </label>
-                                    <label className={styles["label"]}>
-                                        Secret Access Key
+                                        Contraseña del storage
                                         <input
                                             className={styles["input"]}
                                             type="password"
-                                            value={manualKeySecret}
-                                            onChange={(event) => setManualKeySecret(event.target.value)}
-                                            placeholder="Secret Access Key (solo se muestra una vez)"
-                                            autoComplete="new-password"
-                                        />
-                                    </label>
-                                    <label className={styles["label"]}>
-                                        URL base pública (opcional)
-                                        <input
-                                            className={styles["input"]}
-                                            type="url"
-                                            value={fsPublicBase}
-                                            onChange={(event) => setFsPublicBase(event.target.value)}
-                                            placeholder="https://.../prisma-mods"
-                                            autoComplete="off"
+                                            value={fsLoginPass}
+                                            onChange={(event) => setFsLoginPass(event.target.value)}
+                                            autoComplete="current-password"
                                         />
                                     </label>
                                     <button
                                         type="submit"
                                         className={styles["browse-btn"]}
-                                        disabled={fsBusy || !manualKeyId.trim() || !manualKeySecret.trim()}
+                                        disabled={fsBusy || !fsLoginUser.trim() || !fsLoginPass}
                                     >
-                                        Guardar credenciales
+                                        Ingresar al storage
                                     </button>
                                 </form>
                             )}
 
                             {fsUsage && (
                                 <p className={styles["field-hint"]}>
-                                    Espacio usado: {(fsUsage.bytes / (1024 ** 3)).toFixed(2)} GB de 10 GB
-                                    {" · "}{fsUsage.objects} archivos
-                                    {fsUsage.error ? ` · ${fsUsage.error}` : ""}
+                                    Capacidad: {(fsUsage.bytes / 1_000_000_000).toFixed(2)} GB usados
+                                    {" · "}{(fsUsage.reservedBytes / 1_000_000_000).toFixed(2)} GB reservados
+                                    {" · "}{fsUsage.objects} objetos · tope 10 GB
                                 </p>
                             )}
 
@@ -1581,6 +1793,11 @@ function Creator({ onNavigate })
                                 >
                                     {fsBusy ? "Trabajando…" : "Subir paquete"}
                                 </button>
+                                {fsBusy && (
+                                    <button type="button" className={styles["clear-btn"]} onClick={handleCancelUpload}>
+                                        ✕
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className={styles["browse-btn"]}
@@ -1589,17 +1806,6 @@ function Creator({ onNavigate })
                                 >
                                     Actualizar uso
                                 </button>
-                                {fsCreds && (
-                                    <button
-                                        type="button"
-                                        className={styles["clear-btn"]}
-                                        title="Cambiar credenciales"
-                                        onClick={() => setFsManual(true)}
-                                        disabled={fsBusy}
-                                    >
-                                        ↻
-                                    </button>
-                                )}
                             </div>
 
                             {fsStep && <p className={styles["field-hint"]}>{fsStep}</p>}
@@ -1610,6 +1816,246 @@ function Creator({ onNavigate })
                                         style={{ width: `${fsPercent}%` }}
                                     />
                                     <span>{fsPercent}%</span>
+                                </div>
+                            )}
+
+                            {fsLastMod && (
+                                <div className={styles["fileserver-manual"]}>
+                                    <label className={styles["label"]}>
+                                        Link permanente
+                                        <input
+                                            className={styles["input"]}
+                                            readOnly
+                                            value={fsLastMod.downloadUrl || permanentDownloadUrl(fsLastMod.publicId)}
+                                        />
+                                    </label>
+                                    <p className={styles["field-hint"]}>
+                                        publicId: <code>{fsLastMod.publicId}</code> · SHA-256:{" "}
+                                        <code>{fsLastMod.sha256}</code>
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className={styles["browse-btn"]}
+                                        disabled={fsBusy}
+                                        onClick={handleVerifyDownload}
+                                    >
+                                        Verificar descarga
+                                    </button>
+                                </div>
+                            )}
+                            {fsVerify && <p className={styles["field-hint"]}>{fsVerify}</p>}
+
+                            {fsUser?.role === "Founder" && (
+                                <div className={styles["admin-box"]}>
+                                    <button
+                                        type="button"
+                                        className={styles["browse-btn"]}
+                                        onClick={() => setAdminOpen((open) => !open)}
+                                    >
+                                        {adminOpen ? "Ocultar panel Founder" : "Gestionar cuentas de almacenamiento"}
+                                    </button>
+
+                                    {adminOpen && (
+                                        <>
+                                            <form className={styles["fileserver-manual"]} onSubmit={handleCreateAccount}>
+                                                <label className={styles["label"]}>
+                                                    Nombre
+                                                    <input
+                                                        className={styles["input"]}
+                                                        value={adminForm.name}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, name: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Email
+                                                    <input
+                                                        className={styles["input"]}
+                                                        value={adminForm.email}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, email: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Bucket
+                                                    <input
+                                                        className={styles["input"]}
+                                                        value={adminForm.bucket}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, bucket: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Capacidad (bytes)
+                                                    <input
+                                                        className={styles["input"]}
+                                                        inputMode="numeric"
+                                                        value={adminForm.capacityBytes}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, capacityBytes: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Access Key ID
+                                                    <input
+                                                        className={styles["input"]}
+                                                        value={adminForm.accessKeyId}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, accessKeyId: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Secret Access Key
+                                                    <input
+                                                        className={styles["input"]}
+                                                        type="password"
+                                                        value={adminForm.secretAccessKey}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, secretAccessKey: event.target.value }))}
+                                                        autoComplete="new-password"
+                                                    />
+                                                </label>
+                                                <label className={styles["label"]}>
+                                                    Notas
+                                                    <input
+                                                        className={styles["input"]}
+                                                        value={adminForm.notes}
+                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, notes: event.target.value }))}
+                                                    />
+                                                </label>
+                                                <button
+                                                    type="submit"
+                                                    className={styles["browse-btn"]}
+                                                    disabled={adminBusy || !adminForm.name.trim() || !adminForm.email.trim() || !adminForm.accessKeyId.trim() || !adminForm.secretAccessKey.trim()}
+                                                >
+                                                    Crear cuenta
+                                                </button>
+                                            </form>
+
+                                            <label className={styles["label"]}>
+                                                Confirmar contraseña para revocar
+                                                <input
+                                                    className={styles["input"]}
+                                                    type="password"
+                                                    value={adminConfirm}
+                                                    onChange={(event) => setAdminConfirm(event.target.value)}
+                                                    autoComplete="current-password"
+                                                />
+                                            </label>
+
+                                            {adminAccounts.map((account) => {
+                                                const draft = adminDrafts[account.id] || {};
+                                                const credentialDraft = credentialDrafts[account.id] || {};
+                                                return (
+                                                    <div className={styles["admin-account"]} key={account.id}>
+                                                        <div className={styles["fileserver-head"]}>
+                                                            <strong>{account.name}</strong>
+                                                            <span className={styles["fileserver-status"]}>
+                                                                {account.status} · {account.bucket}
+                                                            </span>
+                                                        </div>
+                                                        <p className={styles["field-hint"]}>
+                                                            {(account.usedBytes / 1_000_000_000).toFixed(2)} GB usados
+                                                            {" · "}{(account.reservedBytes / 1_000_000_000).toFixed(2)} GB reservados
+                                                            {" · "}{account.inventory?.objects || 0} objetos
+                                                            {" · "}{account.credentials?.status || "sin credenciales"}
+                                                        </p>
+                                                        <div className={styles["admin-grid"]}>
+                                                            <label className={styles["label"]}>
+                                                                Nombre
+                                                                <input
+                                                                    className={styles["input"]}
+                                                                    value={draft.name ?? account.name}
+                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, name: event.target.value } }))}
+                                                                />
+                                                            </label>
+                                                            <label className={styles["label"]}>
+                                                                Estado
+                                                                <select
+                                                                    className={styles["input"]}
+                                                                    value={draft.status ?? account.status}
+                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, status: event.target.value } }))}
+                                                                >
+                                                                    <option value="active">active</option>
+                                                                    <option value="disabled">disabled</option>
+                                                                </select>
+                                                            </label>
+                                                            <label className={styles["label"]}>
+                                                                Capacidad (bytes)
+                                                                <input
+                                                                    className={styles["input"]}
+                                                                    inputMode="numeric"
+                                                                    value={draft.capacityBytes ?? account.capacityBytes}
+                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, capacityBytes: event.target.value } }))}
+                                                                />
+                                                            </label>
+                                                            <label className={styles["label"]}>
+                                                                Notas
+                                                                <input
+                                                                    className={styles["input"]}
+                                                                    value={draft.notes ?? account.notes}
+                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, notes: event.target.value } }))}
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                        <div className={styles["fileserver-actions"]}>
+                                                            <button type="button" className={styles["browse-btn"]} disabled={adminBusy} onClick={() => handlePatchAccount(account)}>
+                                                                Guardar cambios
+                                                            </button>
+                                                            <button type="button" className={styles["browse-btn"]} disabled={adminBusy} onClick={() => handleRefreshInventory(account)}>
+                                                                Refrescar inventario
+                                                            </button>
+                                                            <button type="button" className={styles["clear-btn"]} disabled={adminBusy} onClick={() => handleDeleteAccount(account)}>
+                                                                Eliminar
+                                                            </button>
+                                                        </div>
+                                                        <div className={styles["admin-grid"]}>
+                                                            <label className={styles["label"]}>
+                                                                Rotar Access Key ID
+                                                                <input
+                                                                    className={styles["input"]}
+                                                                    value={credentialDraft.accessKeyId || ""}
+                                                                    onChange={(event) => setCredentialDrafts((previous) => ({ ...previous, [account.id]: { ...credentialDraft, accessKeyId: event.target.value } }))}
+                                                                />
+                                                            </label>
+                                                            <label className={styles["label"]}>
+                                                                Rotar Secret Access Key
+                                                                <input
+                                                                    className={styles["input"]}
+                                                                    type="password"
+                                                                    value={credentialDraft.secretAccessKey || ""}
+                                                                    onChange={(event) => setCredentialDrafts((previous) => ({ ...previous, [account.id]: { ...credentialDraft, secretAccessKey: event.target.value } }))}
+                                                                    autoComplete="new-password"
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                        <div className={styles["fileserver-actions"]}>
+                                                            <button
+                                                                type="button"
+                                                                className={styles["browse-btn"]}
+                                                                disabled={adminBusy || !credentialDraft.accessKeyId || !credentialDraft.secretAccessKey}
+                                                                onClick={() => handleRotateCredentials(account)}
+                                                            >
+                                                                Rotar credenciales
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className={styles["clear-btn"]}
+                                                                disabled={adminBusy || !adminConfirm}
+                                                                onClick={() => handleRevokeCredentials(account)}
+                                                            >
+                                                                Revocar
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+
+                                            <div className={styles["admin-audit"]}>
+                                                <span className={styles["group-title"]}>Auditoría</span>
+                                                {adminAudit.slice(0, 20).map((event) => (
+                                                    <p className={styles["field-hint"]} key={event.id}>
+                                                        {new Date(event.createdAt).toLocaleString()} · {event.action}
+                                                        {event.targetId ? ` · ${event.targetId}` : ""}
+                                                    </p>
+                                                ))}
+                                            </div>
+                                        </>
+                                    )}
                                 </div>
                             )}
                         </div>

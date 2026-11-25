@@ -1,0 +1,32 @@
+name = "prisma-launcher-storage"
+main = "worker/index.js"
+compatibility_date = "2026-11-25"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+# Set this to the deployed workers.dev URL without trailing slash.
+# Empty means the Worker uses the request origin, which is correct on workers.dev.
+PUBLIC_BASE_URL = ""
+TIGRIS_ENDPOINT = "https://t3.storage.dev"
+TIGRIS_REGION = "auto"
+TIGRIS_BUCKET = "prisma-mods"
+# d1:<binding name> keeps the variable required by the specification meaningful.
+DATABASE_URL = "d1:DB"
+ALLOWED_ORIGINS = "tauri://localhost,http://localhost:1420,http://localhost:5173"
+
+# El bundle browser del SDK usa DOMParser, ausente en Workers.
+[alias]
+"@aws-sdk/xml-builder" = "@aws-sdk/xml-builder/dist-cjs/index.js"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "prisma-launcher"
+database_id = "979fa4fe-d784-4f04-8a11-18902883b094"
+
+# Secrets (set with `wrangler secret put ...`, never commit their values):
+# TIGRIS_ACCESS_KEY_ID
+# TIGRIS_SECRET_ACCESS_KEY
+# DATABASE_AUTH_SECRET
+# FOUNDER_USERNAME
+# FOUNDER_PASSWORD_HASH

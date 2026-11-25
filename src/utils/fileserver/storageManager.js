@@ -1,329 +1,385 @@
-// Storage Manager: credenciales de Yeap Cloud y subida de paquetes del mod.
+// Orquestador del File Server del launcher.
 //
-// Yeap expone S3-compatible en https://slc1.s3.yeapcloud.com (región slc1).
-// La cuenta, el bucket público y las access keys se crean desde la Console API;
-// acá guardamos Access Key ID / Secret Access Key en Stronghold y subimos el
-// .zip/.rar con SigV4 reutilizando s3.js.
-//
-// Límite duro del usuario: 10 GB por archivo y 10 GB en total en el bucket.
+// Las credenciales de Tigris viven cifradas en el Worker. El launcher sólo
+// calcula SHA-256 por streaming, pide URLs de una hora y sube cada parte
+// directo a Tigris. Nunca ve access keys, object keys internos ni URLs
+// firmadas guardadas.
 
-import { invoke } from "@tauri-apps/api/core";
+import { LOCAL_CHUNK_BYTES, Sha256, bytesToBase64, getLocalFileSize, hashLocalFile, readLocalChunk } from "./s3.js";
 import {
-    getLocalFileSize,
-    readLocalChunk,
-    putObject,
-    objectExists,
-    createMultipartUpload,
-    uploadPart,
-    completeMultipartUpload,
-    abortMultipartUpload,
-    objectKeyToUrl,
-    getBucketUsage
-} from "./s3.js";
+    MAX_PRESIGN_SECONDS,
+    SIGN_BATCH_SIZE,
+    abortUpload,
+    clearStorageToken,
+    completeUpload,
+    createStorageAccount,
+    deleteStorageAccount,
+    getStorageToken,
+    initiateUpload,
+    isStorageConfigured,
+    permanentDownloadUrl,
+    refreshStorageInventory,
+    revealStorageCredentials,
+    revokeStorageCredentials,
+    rotateStorageCredentials,
+    setStorageToken,
+    setStorageWorkerUrl,
+    signUploadParts,
+    storageAccounts,
+    storageAudit,
+    storageCapacity,
+    storageLogin,
+    storageRequest,
+    storageSession,
+    storageWorkerUrl,
+    updateStorageAccount,
+    verifyModDownload
+} from "./tigrisClient.js";
 
-const SECRET_KEY = "fileserver";
-const PROVIDER = "yeap-cloud";
-const ENDPOINT = "https://slc1.s3.yeapcloud.com";
-const REGION = "slc1";
-const DEFAULT_BUCKET = "prisma-mods";
-const PART_SIZE = 8 * 1024 * 1024; // 8 MiB (S3 pide >= 5 MiB por parte)
-const SINGLE_PUT_LIMIT = PART_SIZE;
-const OPERATIONAL_LIMIT = 10 * 1024 * 1024 * 1024; // 10 GB (tope duro)
-const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024; // Ningún archivo puede superar 10 GB, nunca.
-
-const DEFAULT_CONFIG = {
-    provider: PROVIDER,
-    endpoint: ENDPOINT,
-    region: REGION,
-    bucket: DEFAULT_BUCKET
+export {
+    MAX_PRESIGN_SECONDS,
+    SIGN_BATCH_SIZE,
+    clearStorageToken,
+    createStorageAccount,
+    deleteStorageAccount,
+    getStorageToken,
+    isStorageConfigured,
+    permanentDownloadUrl,
+    refreshStorageInventory,
+    revealStorageCredentials,
+    revokeStorageCredentials,
+    rotateStorageCredentials,
+    setStorageToken,
+    setStorageWorkerUrl,
+    storageAccounts,
+    storageAudit,
+    storageSession,
+    storageWorkerUrl,
+    updateStorageAccount
 };
 
-// ---------- Almacenamiento cifrado de credenciales ----------
+export const MAX_FILE_BYTES = 9_500_000_000;
+export const MAX_TOTAL_BYTES = 10_000_000_000;
+export const PART_SIZE_BYTES = 64 * 1024 * 1024;
+const MAX_UPLOAD_ATTEMPTS = 3;
 
-export async function loadCredentials()
-{
-    try {
-        const raw = await invoke("load_secret", { key: SECRET_KEY });
-        return raw ? JSON.parse(raw) : null;
-    } catch {
-        return null;
-    }
-}
-
-export async function saveCredentials(credentials)
-{
-    await invoke("save_secret", { key: SECRET_KEY, value: JSON.stringify(credentials) });
-}
-
-export async function clearCredentials()
-{
-    await invoke("delete_secret", { key: SECRET_KEY });
-}
-
-function sanitizeBucket(value)
-{
-    // Yeap: 3-63 caracteres, minúsculas, dígitos y guiones; no empieza con yc-.
-    const cleaned = String(value || "")
-        .toLowerCase()
-        .replace(/[^a-z0-9-]/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 63)
-        .replace(/-+$/g, "");
-    if (cleaned.length < 3 || cleaned.startsWith("yc-")) {
-        return DEFAULT_BUCKET;
-    }
-    return cleaned;
-}
-
-function publicBaseFor(bucket)
-{
-    // Un bucket público de Yeap sirve los objetos por host virtual. La Console
-    // devuelve public_url; si no está en el cofre, caemos a este patrón.
-    return `https://${bucket}.${REGION}.s3.yeapcloud.com`;
-}
-
-function normalizePublicBase(value, bucket)
-{
-    const candidate = String(value || "").trim().replace(/\/+$/, "");
-    if (!candidate) {
-        return publicBaseFor(bucket);
-    }
-    try {
-        const url = new URL(candidate);
-        return url.protocol === "https:" ? url.toString().replace(/\/+$/, "") : publicBaseFor(bucket);
-    } catch {
-        return publicBaseFor(bucket);
-    }
-}
-
-/** Configura el cliente S3. Sólo el bucket y las keys vienen del cofre. */
-export function storageConfig(credentials = null)
-{
-    const bucket = sanitizeBucket(credentials?.bucket);
-    return {
-        ...DEFAULT_CONFIG,
-        bucket,
-        publicBase: credentials?.publicBase || publicBaseFor(bucket),
-        accessKeyId: credentials?.accessKeyId || "", // Access Key ID de Yeap
-        secretAccessKey: credentials?.secretAccessKey || "" // Secret Access Key de Yeap
-    };
-}
-
-// ---------- Conexión manual (la cuenta y las keys se crean en la Console de Yeap) ----------
-
-function fail(message, step)
-{
+function fail(message, step = "backend") {
     const error = new Error(message);
     error.step = step;
     throw error;
 }
 
-/**
- * Guarda una access key de Yeap con permisos de lectura y escritura sobre el bucket.
- */
-export async function saveManualCredentials({ accessKeyId, secretAccessKey, bucket, publicBase = null })
-{
-    const id = String(accessKeyId || "").trim();
-    const secret = String(secretAccessKey || "").trim();
-    const safeBucket = sanitizeBucket(bucket);
-
-    if (!id || !secret) {
-        fail("Faltan el Access Key ID o el Secret Access Key.", "credenciales");
-    }
-
-    const previous = (await loadCredentials()) || {};
-    const sameBucket = previous.bucket === safeBucket;
-    const credentials = {
-        ...DEFAULT_CONFIG,
-        bucket: safeBucket,
-        publicBase: normalizePublicBase(publicBase || previous.publicBase, safeBucket),
-        accessKeyId: id,
-        secretAccessKey: secret,
-        consoleToken: previous.consoleToken || null,
-        account: previous.account || null,
-        usedBytes: sameBucket ? Number(previous.usedBytes || 0) : 0,
-        objectCount: sameBucket ? Number(previous.objectCount || 0) : 0,
-        createdAt: previous.createdAt || new Date().toISOString()
-    };
-
-    await saveCredentials(credentials);
-    return credentials;
-}
-
-// ---------- Espacio y subida ----------
-
-/** Consulta el uso real del bucket. Si falla, devuelve el último valor local. */
-export async function checkStorageUsage()
-{
-    const credentials = await loadCredentials();
-    if (!credentials?.accessKeyId || !credentials?.secretAccessKey) {
-        return null;
-    }
-
-    const config = storageConfig(credentials);
-    try {
-        const usage = await getBucketUsage(config);
-        credentials.usedBytes = usage.bytes;
-        credentials.objectCount = usage.objects;
-        await saveCredentials(credentials);
-        return { ...usage, limit: OPERATIONAL_LIMIT };
-    } catch (error) {
-        return {
-            bytes: Number(credentials.usedBytes || 0),
-            objects: Number(credentials.objectCount || 0),
-            limit: OPERATIONAL_LIMIT,
-            error: error.message
-        };
-    }
-}
-
-async function fetchUsedBytes(credentials)
-{
-    try {
-        const usage = await getBucketUsage(storageConfig(credentials));
-        credentials.usedBytes = usage.bytes;
-        credentials.objectCount = usage.objects;
-        return usage.bytes;
-    } catch {
-        return Number(credentials.usedBytes || 0);
-    }
+function formatGB(bytes) {
+    return (Number(bytes) / 1_000_000_000).toFixed(2);
 }
 
 /**
- * Regla central de tamaño. Se exporta para poder probarla sin Tauri.
- * - Ningún archivo individual puede superar 10 GB, nunca.
- * - El total del bucket tampoco puede superar 10 GB.
+ * Límites decimales del contrato. El backend vuelve a validarlos antes de
+ * reservar capacidad; esta capa sólo evita leer un archivo que nunca entraría.
  */
-export function checkUploadSize(fileBytes, usedBytes = 0)
-{
+export function checkUploadSize(fileBytes, usedBytes = 0) {
     if (!Number.isFinite(fileBytes) || fileBytes <= 0) {
         return { ok: false, reason: "empty" };
     }
-    if (fileBytes > MAX_FILE_SIZE) {
-        return { ok: false, reason: "file", fileBytes, limit: MAX_FILE_SIZE };
+    if (fileBytes > MAX_FILE_BYTES) {
+        return { ok: false, reason: "file", fileBytes, limit: MAX_FILE_BYTES };
     }
-    if (Number(usedBytes) + fileBytes > OPERATIONAL_LIMIT) {
-        return { ok: false, reason: "bucket", fileBytes, usedBytes: Number(usedBytes), limit: OPERATIONAL_LIMIT };
+    if (Number(usedBytes) + fileBytes > MAX_TOTAL_BYTES) {
+        return {
+            ok: false,
+            reason: "total",
+            fileBytes,
+            usedBytes: Number(usedBytes),
+            limit: MAX_TOTAL_BYTES
+        };
     }
-    return { ok: true, fileBytes, usedBytes: Number(usedBytes), limit: OPERATIONAL_LIMIT };
+    return { ok: true, fileBytes, usedBytes: Number(usedBytes), limit: MAX_TOTAL_BYTES };
 }
 
-function failSize(check)
-{
+function failSize(check) {
     if (check.reason === "file") {
         fail(
-            `El archivo pesa ${(check.fileBytes / (1024 ** 3)).toFixed(2)} GB y supera el límite duro de 10 GB. ` +
-            "No se va a subir bajo ningún concepto.",
+            `El archivo pesa ${formatGB(check.fileBytes)} GB y supera el límite de ${formatGB(check.limit)} GB.`,
             "tamaño"
         );
     }
     fail(
-        `El bucket alcanzaría ${((check.usedBytes + check.fileBytes) / (1024 ** 3)).toFixed(2)} GB y superaría el tope de 10 GB. ` +
-        `Espacio usado actualmente: ${(check.usedBytes / (1024 ** 3)).toFixed(2)} GB.`,
+        `La cuenta alcanzaría ${formatGB(check.usedBytes + check.fileBytes)} GB y superaría el tope de ${formatGB(check.limit)} GB.`,
         "espacio"
     );
 }
 
-async function ensureSpace(credentials, bytes)
-{
-    const used = await fetchUsedBytes(credentials);
-    const check = checkUploadSize(bytes, used);
-    if (!check.ok) {
-        failSize(check);
+/** Normaliza el snapshot del Worker al formato que consume la UI. */
+export async function checkStorageUsage() {
+    const snapshot = await storageCapacity();
+    const totals = snapshot.totals || {};
+    return {
+        bytes: Number(totals.usedBytes || 0),
+        reservedBytes: Number(totals.reservedBytes || 0),
+        objects: Number(totals.inventoryObjects || 0),
+        limit: MAX_TOTAL_BYTES,
+        accounts: snapshot.accounts || [],
+        accountCount: Number(snapshot.accountCount || 0)
+    };
+}
+
+export async function loginStorage(credentials) {
+    if (!isStorageConfigured()) {
+        fail("Falta configurar VITE_STORAGE_WORKER_URL.", "configuración");
     }
+    return storageLogin(credentials);
+}
+
+export async function storageHealthCheck() {
+    return storageRequest("/health", { auth: false });
+}
+
+/** SHA-256 de cada parte, sin retener más que un bloque local en memoria. */
+async function scanPartChecksums(localPath, partSize, total, { signal, onProgress }) {
+    const size = Number(partSize);
+    if (!Number.isSafeInteger(size) || size < 5 * 1024 * 1024) {
+        fail("El Worker devolvió un tamaño de parte inválido.", "backend");
+    }
+    const parts = [];
+    let hash = new Sha256();
+    let partBytes = 0;
+    let offset = 0;
+    let partNumber = 1;
+
+    while (offset < total) {
+        if (signal?.aborted) fail("Subida cancelada.", "cancel");
+        const length = Math.min(LOCAL_CHUNK_BYTES, total - offset);
+        const bytes = await readLocalChunk(localPath, offset, length);
+        if (bytes.byteLength !== length) {
+            fail("El archivo local cambió de tamaño durante el cálculo de partes.", "lectura");
+        }
+        hash.update(bytes);
+        partBytes += bytes.byteLength;
+        offset += bytes.byteLength;
+
+        if (partBytes === size || offset === total) {
+            parts.push({
+                partNumber,
+                checksumSha256: bytesToBase64(hash.digestBytes()),
+                sizeBytes: partBytes
+            });
+            partNumber += 1;
+            hash = new Sha256();
+            partBytes = 0;
+        }
+        onProgress(offset, total);
+    }
+    return { parts, totalParts: Math.ceil(total / size) };
+}
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function putPart(url, bytes, checksumSha256, signal) {
+    let lastStatus = 0;
+    for (let attempt = 1; attempt <= MAX_UPLOAD_ATTEMPTS; attempt += 1) {
+        if (signal?.aborted) fail("Subida cancelada.", "cancel");
+        let response;
+        try {
+            response = await fetch(url, {
+                method: "PUT",
+                headers: { "x-amz-checksum-sha256": checksumSha256 },
+                body: bytes,
+                signal: signal || undefined
+            });
+        } catch (error) {
+            if (error?.name === "AbortError") throw error;
+            if (attempt === MAX_UPLOAD_ATTEMPTS) {
+                fail("No se pudo enviar una parte a Tigris.", "red");
+            }
+            await sleep(250 * attempt);
+            continue;
+        }
+
+        if (response.ok) {
+            const etag = response.headers.get("ETag");
+            if (!etag) fail("Tigris no devolvió el ETag de la parte.", "backend");
+            return etag.replace(/^"|"$/g, "");
+        }
+
+        lastStatus = response.status;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt === MAX_UPLOAD_ATTEMPTS) {
+            fail(`Tigris rechazó una parte con HTTP ${response.status}.`, "tigris");
+        }
+        await sleep(250 * attempt);
+    }
+    fail(`Tigris rechazó una parte con HTTP ${lastStatus}.`, "tigris");
 }
 
 /**
- * Sube un archivo local al bucket y devuelve su URL pública.
+ * Sube un paquete con multipart firmado por el Worker.
  *
- * @param {string} localPath ruta del .zip/.rar
+ * @param {string} localPath ruta local del .zip/.rar/.7z
  * @param {object} options
- * @param {string} [options.key]        clave S3 (si no: mods/<fecha>-<nombre>)
+ * @param {string} [options.title]
  * @param {string} [options.contentType]
  * @param {(percent:number, sent:number, total:number)=>void} [options.onProgress]
- * @param {(step:string)=>void} [options.onStep]
+ * @param {(message:string)=>void} [options.onStep]
+ * @param {AbortSignal} [options.signal]
+ * @returns {Promise<object>} publicId, downloadUrl, sha256, tamaño e integridad
  */
 export async function uploadPackage(localPath, {
-    key = null,
+    title = null,
     contentType = "application/zip",
     onProgress = () => {},
-    onStep = () => {}
-} = {})
-{
-    const credentials = await loadCredentials();
-    if (!credentials?.accessKeyId || !credentials?.secretAccessKey) {
-        fail("No hay credenciales de Yeap Cloud. Pegá el Access Key ID y el Secret Access Key de la Console.", "credenciales");
+    onStep = () => {},
+    signal = null
+} = {}) {
+    if (!isStorageConfigured()) {
+        fail("Falta configurar VITE_STORAGE_WORKER_URL.", "configuración");
+    }
+    if (!getStorageToken()) {
+        fail("Iniciá sesión antes de subir un paquete.", "sesión");
     }
 
-    const config = storageConfig(credentials);
-    const fileName = String(localPath).split(/[\\/]/).pop() || "paquete.zip";
-    const objectKey = key || `mods/${Date.now()}-${fileName.replace(/[^\w.\-]+/g, "_")}`;
-
-    onStep("Leyendo el archivo local...");
-    const total = await getLocalFileSize(localPath);
-    if (!total) {
-        fail("El archivo está vacío.", "lectura");
-    }
-    // Regla absoluta: se rechaza antes de leer/subir cualquier byte.
-    const earlyCheck = checkUploadSize(total, credentials.usedBytes || 0);
-    if (!earlyCheck.ok && earlyCheck.reason === "file") {
-        failSize(earlyCheck);
-    }
-    await ensureSpace(credentials, total);
-
-    if (await objectExists(config, objectKey)) {
-        fail(`Ya existe un archivo con esa clave en el bucket (${objectKey}).`, "duplicado");
+    const controller = new AbortController();
+    const relayAbort = () => controller.abort();
+    if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener("abort", relayAbort, { once: true });
     }
 
-    let url;
+    const fileName = String(localPath).split(/[\\/]/).pop() || "mod.zip";
+    let uploadId = null;
+    let completed = false;
 
-    if (total <= SINGLE_PUT_LIMIT) {
-        onStep("Subiendo paquete...");
-        const bytes = await readLocalChunk(localPath, 0, total);
-        await putObject(config, objectKey, bytes, contentType);
-        onProgress(100, total, total);
-        url = objectKeyToUrl(config, objectKey);
-    } else {
-        onStep("Subiendo paquete (multipart)...");
-        const uploadId = await createMultipartUpload(config, objectKey, contentType);
-        const parts = [];
-        const partCount = Math.ceil(total / PART_SIZE);
+    try {
+        onStep("Midiendo el archivo y calculando SHA-256...");
+        const { size, sha256Hex } = await hashLocalFile(localPath);
+        if (!size) fail("El archivo está vacío.", "lectura");
 
-        try {
-            for (let index = 0; index < partCount; index += 1) {
-                const offset = index * PART_SIZE;
-                const length = Math.min(PART_SIZE, total - offset);
-                const bytes = await readLocalChunk(localPath, offset, length);
-                const part = await uploadPart(config, objectKey, uploadId, index + 1, bytes);
-                parts.push(part);
+        const usage = await checkStorageUsage();
+        const usedBytes = Number(usage.bytes || 0) + Number(usage.reservedBytes || 0);
+        const check = checkUploadSize(size, usedBytes);
+        if (!check.ok) failSize(check);
 
-                const sent = Math.min(offset + length, total);
-                onProgress(Math.round((sent / total) * 100), sent, total);
-            }
+        onStep("Solicitando la reserva de capacidad al backend...");
+        const initiated = await initiateUpload({
+            fileName,
+            title: title || fileName,
+            contentType,
+            sizeBytes: size,
+            sha256: sha256Hex
+        }, { signal: controller.signal });
 
-            onStep("Finalizando subida...");
-            url = await completeMultipartUpload(config, objectKey, uploadId, parts);
-        } catch (error) {
-            onStep("La subida falló; cancelando partes...");
-            await abortMultipartUpload(config, objectKey, uploadId);
-            throw error;
+        if (initiated.duplicate) {
+            onStep("El archivo ya estaba almacenado. Reutilizando el enlace permanente.");
+            onProgress(100, size, size);
+            return {
+                duplicate: true,
+                publicId: initiated.publicId,
+                downloadUrl: initiated.downloadUrl,
+                fileName: initiated.fileName || fileName,
+                sizeBytes: Number(initiated.sizeBytes || size),
+                sha256: sha256Hex,
+                integrity: "duplicate"
+            };
         }
-    }
 
-    credentials.usedBytes = Number(credentials.usedBytes || 0) + total;
-    credentials.objectCount = Number(credentials.objectCount || 0) + 1;
-    await saveCredentials(credentials);
-    onStep(`Paquete subido: ${url}`);
-    return url;
+        uploadId = initiated.uploadId;
+        const partSize = Number(initiated.partSize || PART_SIZE_BYTES);
+        const totalParts = Number(initiated.totalParts || Math.ceil(size / partSize));
+
+        if (totalParts !== Math.ceil(size / partSize)) {
+            fail("El backend y el archivo no coinciden en la cantidad de partes.", "backend");
+        }
+
+        onStep("Calculando el SHA-256 de cada parte...");
+        const { parts } = await scanPartChecksums(localPath, partSize, size, {
+            signal: controller.signal,
+            onProgress: () => {}
+        });
+        if (parts.length !== totalParts) {
+            fail("El cálculo de partes no coincide con la reserva.", "lectura");
+        }
+
+        const completedParts = [];
+        let uploadedBytes = 0;
+
+        for (let start = 0; start < parts.length; start += SIGN_BATCH_SIZE) {
+            if (controller.signal.aborted) fail("Subida cancelada.", "cancel");
+            const batch = parts.slice(start, start + SIGN_BATCH_SIZE);
+            onStep(`Firmando partes ${batch[0].partNumber}-${batch[batch.length - 1].partNumber} de ${totalParts}...`);
+            const signed = await signUploadParts(uploadId, batch.map((part) => ({
+                partNumber: part.partNumber,
+                checksumSha256: part.checksumSha256,
+                sizeBytes: part.sizeBytes
+            })), { signal: controller.signal });
+
+            const signedByNumber = new Map(
+                (signed.parts || []).map((part) => [Number(part.partNumber), part.url])
+            );
+
+            for (const part of batch) {
+                const url = signedByNumber.get(part.partNumber);
+                if (!url) fail(`El backend no firmó la parte ${part.partNumber}.`, "backend");
+                const { bytes, checksumBase64 } = await readLocalPart(
+                    localPath,
+                    (part.partNumber - 1) * partSize,
+                    part.sizeBytes
+                );
+                if (checksumBase64 !== part.checksumSha256) {
+                    fail(`El archivo cambió mientras se subía la parte ${part.partNumber}.`, "lectura");
+                }
+                onStep(`Subiendo parte ${part.partNumber} de ${totalParts}...`);
+                const etag = await putPart(url, bytes, checksumBase64, controller.signal);
+                completedParts.push({
+                    partNumber: part.partNumber,
+                    etag,
+                    checksumSha256: checksumBase64,
+                    sizeBytes: part.sizeBytes
+                });
+                uploadedBytes += part.sizeBytes;
+                onProgress(
+                    Math.round((uploadedBytes / size) * 100),
+                    uploadedBytes,
+                    size
+                );
+            }
+        }
+
+        onStep("Cerrando la subida y verificando integridad en Tigris...");
+        const result = await completeUpload(uploadId, {
+            sha256: sha256Hex,
+            parts: completedParts
+        }, { signal: controller.signal });
+        completed = true;
+        onProgress(100, size, size);
+        onStep("Listo. El enlace permanente se copió en «Descarga principal».");
+        return {
+            duplicate: false,
+            publicId: result.publicId || initiated.publicId,
+            downloadUrl: result.downloadUrl || initiated.downloadUrl,
+            sizeBytes: Number(result.sizeBytes || size),
+            sha256: result.sha256 || sha256Hex,
+            integrity: result.integrity || "part-checksums"
+        };
+    } catch (error) {
+        if (uploadId && !completed) {
+            try {
+                await abortUpload(uploadId);
+            } catch {}
+        }
+        if (controller.signal.aborted) {
+            const cancelled = new Error("Subida cancelada.");
+            cancelled.step = "cancel";
+            throw cancelled;
+        }
+        throw error;
+    } finally {
+        if (signal) signal.removeEventListener("abort", relayAbort);
+    }
 }
 
-/** Verifica que una URL pública responda (para confirmar lectura pública). */
-export async function verifyPublicUrl(url)
-{
-    try {
-        const response = await fetch(url, { method: "HEAD" });
-        return response.ok;
-    } catch {
-        return false;
-    }
+/** Comprobación real del enlace permanente, sin CORS ni firma en el launcher. */
+export async function verifyDownloadUrl(publicId, { signal = null } = {}) {
+    const result = await verifyModDownload(publicId, { signal });
+    return Boolean(result.available);
 }

@@ -1,6 +1,7 @@
 [package]
 name = "prisma-launcher"
 version = "0.1.0"
+default-run = "prisma-launcher"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"

@@ -10,6 +10,7 @@ lerna-debug.log*
 # Secrets
 .env
 .env.*
+!.env.example
 
 node_modules
 dist
@@ -38,3 +39,15 @@ AGENTS.md
 
 # Intento descartado de registro con endpoints imaginarios
 tempMailRegister.ts
+
+# Credenciales locales de Tigris (solo Stronghold / archivos del entorno local)
+tigris-creds.json
+.tigris-creds.json
+tools/tigris/.creds/
+
+# Generado por py_compile de sondas descartadas
+__pycache__/
+
+# Sondas históricas con password fijo; no versionar
+tools/yeap/solve-and-register8.mjs
+tools/yeap/register-yeap-final.mjs

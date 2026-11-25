@@ -1,29 +1,148 @@
-// Cliente S3 genérico (Yeap Cloud: https://slc1.s3.yeapcloud.com, región slc1).
-// Firma AWS Signature V4 usando WebCrypto (HMAC-SHA256), sin dependencias externas.
-// Los Access/Secret Key NUNCA se escriben en logs ni viajan por el frontend más allá
-// de cada petición firmada; se cargan desde el almacén cifrado de Tauri.
+// Lectura local por bloques y SHA-256 incremental.
+// El File Server ya no firma ni guarda credenciales de proveedor: el Worker
+// entrega URLs de una hora y el launcher sólo lee el archivo en memoria acotada.
 
 import { invoke } from "@tauri-apps/api/core";
 
-const ALGORITHM = "AWS4-HMAC-SHA256";
-const UNSIGNED = "UNSIGNED-PAYLOAD";
+export const LOCAL_CHUNK_BYTES = 4 * 1024 * 1024;
+export const MAX_PRESIGN_SECONDS = 3600;
 
-function toBytes(value)
-{
-    return new TextEncoder().encode(value);
+const K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+]);
+
+function rotr(value, bits) {
+    return (value >>> bits) | (value << (32 - bits));
 }
 
-function toHex(bytes)
-{
-    let out = "";
-    for (const byte of bytes) {
-        out += byte.toString(16).padStart(2, "0");
+export class Sha256 {
+    constructor() {
+        this.state = new Uint32Array([
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+        ]);
+        this.buffer = new Uint8Array(64);
+        this.bufferLength = 0;
+        this.totalBits = 0;
+        this.words = new Uint32Array(64);
     }
-    return out;
+
+    update(data) {
+        const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+        this.totalBits += bytes.length * 8;
+        let offset = 0;
+        while (offset < bytes.length) {
+            const take = Math.min(64 - this.bufferLength, bytes.length - offset);
+            this.buffer.set(bytes.subarray(offset, offset + take), this.bufferLength);
+            this.bufferLength += take;
+            offset += take;
+            if (this.bufferLength === 64) {
+                this.compress();
+                this.bufferLength = 0;
+            }
+        }
+        return this;
+    }
+
+    compress() {
+        const words = this.words;
+        for (let index = 0; index < 16; index += 1) {
+            const base = index * 4;
+            words[index] = (
+                (this.buffer[base] << 24) |
+                (this.buffer[base + 1] << 16) |
+                (this.buffer[base + 2] << 8) |
+                this.buffer[base + 3]
+            ) >>> 0;
+        }
+        for (let index = 16; index < 64; index += 1) {
+            const s0 = rotr(words[index - 15], 7) ^ rotr(words[index - 15], 18) ^ (words[index - 15] >>> 3);
+            const s1 = rotr(words[index - 2], 17) ^ rotr(words[index - 2], 19) ^ (words[index - 2] >>> 10);
+            words[index] = (words[index - 16] + s0 + words[index - 7] + s1) >>> 0;
+        }
+
+        let [a, b, c, d, e, f, g, h] = this.state;
+        for (let index = 0; index < 64; index += 1) {
+            const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const choose = (e & f) ^ (~e & g);
+            const temp1 = (h + s1 + choose + K[index] + words[index]) >>> 0;
+            const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const majority = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (s0 + majority) >>> 0;
+            h = g;
+            g = f;
+            f = e;
+            e = (d + temp1) >>> 0;
+            d = c;
+            c = b;
+            b = a;
+            a = (temp1 + temp2) >>> 0;
+        }
+        this.state[0] = (this.state[0] + a) >>> 0;
+        this.state[1] = (this.state[1] + b) >>> 0;
+        this.state[2] = (this.state[2] + c) >>> 0;
+        this.state[3] = (this.state[3] + d) >>> 0;
+        this.state[4] = (this.state[4] + e) >>> 0;
+        this.state[5] = (this.state[5] + f) >>> 0;
+        this.state[6] = (this.state[6] + g) >>> 0;
+        this.state[7] = (this.state[7] + h) >>> 0;
+    }
+
+    digestBytes() {
+        const bitLength = this.totalBits;
+        this.buffer[this.bufferLength] = 0x80;
+        this.bufferLength += 1;
+        if (this.bufferLength > 56) {
+            this.buffer.fill(0, this.bufferLength);
+            this.compress();
+            this.bufferLength = 0;
+        }
+        this.buffer.fill(0, this.bufferLength, 64);
+        this.buffer[56] = Math.floor(bitLength / 0x100000000000000) & 0xff;
+        this.buffer[57] = Math.floor(bitLength / 0x1000000000000) & 0xff;
+        this.buffer[58] = Math.floor(bitLength / 0x10000000000) & 0xff;
+        this.buffer[59] = Math.floor(bitLength / 0x100000000) & 0xff;
+        this.buffer[60] = Math.floor(bitLength / 0x1000000) & 0xff;
+        this.buffer[61] = Math.floor(bitLength / 0x10000) & 0xff;
+        this.buffer[62] = Math.floor(bitLength / 0x100) & 0xff;
+        this.buffer[63] = bitLength & 0xff;
+        this.compress();
+
+        const output = new Uint8Array(32);
+        for (let index = 0; index < 8; index += 1) {
+            const base = index * 4;
+            const word = this.state[index];
+            output[base] = (word >>> 24) & 0xff;
+            output[base + 1] = (word >>> 16) & 0xff;
+            output[base + 2] = (word >>> 8) & 0xff;
+            output[base + 3] = word & 0xff;
+        }
+        return output;
+    }
+
+    digestHex() {
+        return Array.from(this.digestBytes(), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    digestBase64() {
+        return bytesToBase64(this.digestBytes());
+    }
 }
 
-function base64ToBytes(base64)
-{
+export function bytesToBase64(bytes) {
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary);
+}
+
+export function base64ToBytes(base64) {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) {
@@ -32,345 +151,54 @@ function base64ToBytes(base64)
     return bytes;
 }
 
-async function hmac(key, data)
-{
-    const cryptoKey = await crypto.subtle.importKey(
-        "raw",
-        key,
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["sign"]
-    );
-    return new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, data));
-}
-
-async function sha256Hex(data)
-{
-    if (!crypto.subtle) {
-        return null;
-    }
-    const digest = await crypto.subtle.digest("SHA-256", data);
-    return toHex(new Uint8Array(digest));
-}
-
-// Codificación RFC 3986 (la que exige SigV4)
-function encodeUri(value, encodeSlash = true)
-{
-    return encodeURIComponent(value)
-        .replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
-        .replace(/%2F/g, encodeSlash ? "%2F" : "/");
-}
-
-function timestampNow()
-{
-    const now = new Date();
-    const date = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-    return { dateStamp: date.slice(0, 8), amzDate: date };
-}
-
-/**
- * Firma una petición S3 con SigV4 y devuelve { url, headers } listos para fetch.
- *
- * @param {object} options
- * @param {string} options.method      HTTP method (GET, PUT, POST, DELETE, HEAD)
- * @param {string} options.endpoint    https://slc1.s3.yeapcloud.com
- * @param {string} options.bucket      prisma-mods
- * @param {string} [options.key]       clave del objeto (sin bucket)
- * @param {Record<string,string>} [options.query]
- * @param {Record<string,string>} [options.headers]  cabeceras extra (content-type, etc.)
- * @param {Uint8Array|string|null} [options.body]
- * @param {string} options.region      slc1
- * @param {string} options.accessKeyId
- * @param {string} options.secretAccessKey
- */
-export async function signRequest({
-    method = "GET",
-    endpoint,
-    bucket,
-    key = "",
-    query = {},
-    headers = {},
-    body = null,
-    region,
-    accessKeyId,
-    secretAccessKey,
-    virtualHost = false,
-    timestamp = null
-})
-{
-    const base = endpoint.replace(/\/+$/, "");
-    const baseUrl = new URL(base);
-    const authority = virtualHost ? `${bucket}.${baseUrl.host}` : baseUrl.host;
-
-    const url = new URL(`${base}${virtualHost ? "" : `/${bucket}`}${key ? `/${encodeUri(key)}` : ""}`);
-    url.host = authority;
-
-    Object.entries(query).forEach(([name, value]) => {
-        url.searchParams.set(name, value);
-    });
-
-    const { dateStamp, amzDate } = timestamp
-        ? {
-            dateStamp: timestamp.slice(0, 8),
-            amzDate: timestamp
-        }
-        : timestampNow();
-
-    // Sin cuerpo: hash del payload vacío (lo que espera S3 en GET/HEAD).
-    // Con cuerpo: hash real; si WebCrypto no está disponible se usa UNSIGNED-PAYLOAD.
-    const emptyHash = await sha256Hex(new Uint8Array(0));
-    let payloadHash = emptyHash || UNSIGNED;
-    if (body !== null && body !== undefined && (typeof body !== "object" || body.length)) {
-        const bytes = typeof body === "string" ? toBytes(body) : body;
-        payloadHash = (await sha256Hex(bytes)) || UNSIGNED;
-    }
-
-    const host = url.host;
-    const allHeaders = {
-        host,
-        "x-amz-content-sha256": payloadHash,
-        "x-amz-date": amzDate,
-        ...Object.fromEntries(
-            Object.entries(headers)
-                .filter(([, value]) => value !== undefined && value !== null && value !== "")
-                .map(([name, value]) => [name.toLowerCase(), String(value).trim()])
-        )
-    };
-
-    // Si el llamador fijó X-Amz-Content-Sha256, ese es el valor que va en la firma.
-    const signedPayloadHash = allHeaders["x-amz-content-sha256"];
-
-    const signedHeaderNames = Object.keys(allHeaders).sort();
-    const canonicalHeaders = signedHeaderNames
-        .map((name) => `${name}:${allHeaders[name]}\n`)
-        .join("");
-
-    // Query string canonica: nombres y valores ordenados y codificados RFC3986
-    const canonicalQuery = [...url.searchParams.entries()]
-        .map(([name, value]) => [encodeUri(name), encodeUri(value)])
-        .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0))
-        .map(([name, value]) => `${name}=${value}`)
-        .join("&");
-
-    const canonicalUri = url.pathname
-        .split("/")
-        .map((segment) => encodeUri(decodeURIComponent(segment)))
-        .join("/");
-
-    const canonicalRequest = [
-        method.toUpperCase(),
-        canonicalUri || "/",
-        canonicalQuery,
-        canonicalHeaders,
-        signedHeaderNames.join(";"),
-        signedPayloadHash
-    ].join("\n");
-
-    const scope = `${dateStamp}/${region}/s3/aws4_request`;
-    const stringToSign = [
-        ALGORITHM,
-        amzDate,
-        scope,
-        await sha256Hex(toBytes(canonicalRequest))
-    ].join("\n");
-
-    const dateKey = await hmac(toBytes(`AWS4${secretAccessKey}`), toBytes(dateStamp));
-    const regionKey = await hmac(dateKey, toBytes(region));
-    const serviceKey = await hmac(regionKey, toBytes("s3"));
-    const signingKey = await hmac(serviceKey, toBytes("aws4_request"));
-    const signature = toHex(await hmac(signingKey, toBytes(stringToSign)));
-
-    allHeaders.Authorization = `${ALGORITHM} Credential=${accessKeyId}/${scope}, SignedHeaders=${signedHeaderNames.join(";")}, Signature=${signature}`;
-
-    return { url: url.toString(), headers: allHeaders };
-}
-
-function raiseHttpError(status, text)
-{
-    const message = (text || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
-    const error = new Error(message || `S3 respondió HTTP ${status}`);
-    error.status = status;
-    throw error;
-}
-
-async function s3Fetch(config, options)
-{
-    const signed = await signRequest({ ...config, ...options });
-    const response = await fetch(signed.url, {
-        method: options.method || "GET",
-        headers: signed.headers,
-        body: options.body && options.body.length ? options.body : undefined
-    });
-
-    if (!response.ok) {
-        raiseHttpError(response.status, await response.text());
-    }
-    return response;
-}
-
-/** Devuelve true si el objeto existe (HEAD). */
-export async function objectExists(config, key)
-{
-    try {
-        await s3Fetch(config, { method: "HEAD", key });
-        return true;
-    } catch (error) {
-        if (error.status === 404) {
-            return false;
-        }
-        throw error;
-    }
-}
-
-/** Sube un buffer completo en una sola petición PUT. */
-export async function putObject(config, key, bytes, contentType = "application/octet-stream")
-{
-    await s3Fetch(config, {
-        method: "PUT",
-        key,
-        headers: { "content-type": contentType },
-        body: bytes
-    });
-    return objectKeyToUrl(config, key);
-}
-
-export function objectKeyToUrl(config, key)
-{
-    // Los buckets públicos se sirven desde el host virtual del bucket, no desde
-    // el endpoint firmado. Si el proveedor define publicBase, lo usamos.
-    if (config.publicBase) {
-        return `${config.publicBase.replace(/\/+$/, "")}/${encodeUri(key, false)}`;
-    }
-    return `${config.endpoint.replace(/\/+$/, "")}/${config.bucket}/${encodeUri(key)}`;
-}
-
-/** Suma el tamaño de todos los objetos del bucket usando ListObjectsV2. */
-export async function getBucketUsage(config)
-{
-    let continuationToken = "";
-    let bytes = 0;
-    let objects = 0;
-
-    do {
-        const query = { "list-type": "2", "max-keys": "1000" };
-        if (continuationToken) {
-            query["continuation-token"] = continuationToken;
-        }
-        const response = await s3Fetch(config, { method: "GET", query });
-        const xml = await response.text();
-
-        for (const match of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
-            bytes += Number(parseTag(match[1], "Size") || 0);
-            objects += 1;
-        }
-
-        const truncated = parseTag(xml, "IsTruncated") === "true";
-        continuationToken = truncated ? parseTag(xml, "NextContinuationToken") || "" : "";
-        if (truncated && !continuationToken) {
-            break;
-        }
-    } while (continuationToken);
-
-    return { bytes, objects };
-}
-
-// ---------- Multipart (archivos grandes) ----------
-
-function xmlTag(name, value)
-{
-    return `<${name}>${String(value)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")}</${name}>`;
-}
-
-async function requestXml(config, options, bodyText)
-{
-    const response = await s3Fetch(config, {
-        ...options,
-        headers: {
-            "content-type": "application/xml",
-            ...(options.headers || {})
-        },
-        body: bodyText
-    });
-    return response.text();
-}
-
-function parseTag(xml, tag)
-{
-    const match = xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`));
-    return match ? match[1] : null;
-}
-
-export async function createMultipartUpload(config, key, contentType)
-{
-    const xml = await requestXml(
-        config,
-        { method: "POST", key, query: { uploads: "" } },
-        `<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>${config.bucket}</Bucket><Key>${key}</Key><ContentType>${contentType}</ContentType></InitiateMultipartUploadResult>`
-    );
-    const uploadId = parseTag(xml, "UploadId");
-    if (!uploadId) {
-        throw new Error("S3 no devolvió un UploadId.");
-    }
-    return uploadId;
-}
-
-export async function uploadPart(config, key, uploadId, partNumber, bytes)
-{
-    const response = await s3Fetch(config, {
-        method: "PUT",
-        key,
-        query: { partNumber: String(partNumber), uploadId },
-        body: bytes
-    });
-    const etag = response.headers.get("etag");
-    if (!etag) {
-        throw new Error(`La parte ${partNumber} no devolvió ETag.`);
-    }
-    return { partNumber, etag };
-}
-
-export async function completeMultipartUpload(config, key, uploadId, parts)
-{
-    const sorted = [...parts].sort((a, b) => a.partNumber - b.partNumber);
-    const body =
-        `<?xml version="1.0" encoding="UTF-8"?><CompleteMultipartUpload>` +
-        sorted.map((part) => `<Part><PartNumber>${part.partNumber}</PartNumber><ETag>${part.etag}</ETag></Part>`).join("") +
-        `</CompleteMultipartUpload>`;
-
-    const xml = await requestXml(
-        config,
-        { method: "POST", key, query: { uploadId } },
-        body
-    );
-
-    if (xml.includes("<Error>")) {
-        throw new Error(parseTag(xml, "Message") || "Fallo al completar la subida multipart.");
-    }
-    return objectKeyToUrl(config, key);
-}
-
-export async function abortMultipartUpload(config, key, uploadId)
-{
-    try {
-        await s3Fetch(config, { method: "DELETE", key, query: { uploadId } });
-    } catch {
-        // mejor esfuerzo: no romper el flujo por un aborto fallido
-    }
-}
-
-// ---------- Lectura de archivos locales por chunks ----------
-
-export async function getLocalFileSize(path)
-{
+export async function getLocalFileSize(path) {
     return Number(await invoke("get_file_size", { path }));
 }
 
-export async function readLocalChunk(path, offset, length)
-{
+export async function readLocalChunk(path, offset, length) {
     const base64 = await invoke("read_file_chunk", { path, offset, length });
     return base64ToBytes(base64);
+}
+
+/** SHA-256 del archivo completo sin retener más que un bloque en memoria. */
+export async function hashLocalFile(path, { onProgress = () => {}, chunkSize = LOCAL_CHUNK_BYTES } = {}) {
+    const size = await getLocalFileSize(path);
+    const hash = new Sha256();
+    let offset = 0;
+    while (offset < size) {
+        const length = Math.min(chunkSize, size - offset);
+        const bytes = await readLocalChunk(path, offset, length);
+        if (!bytes.byteLength) {
+            throw new Error("El archivo local cambió de tamaño durante el cálculo del hash.");
+        }
+        hash.update(bytes);
+        offset += bytes.byteLength;
+        onProgress(offset, size);
+    }
+    return { size, sha256Hex: hash.digestHex() };
+}
+
+/** Lee una parte y devuelve sus bytes junto con el SHA-256 parcial en base64. */
+export async function readLocalPart(path, offset, length, { onProgress = () => {} } = {}) {
+    const hash = new Sha256();
+    const chunks = [];
+    let read = 0;
+    while (read < length) {
+        const size = Math.min(LOCAL_CHUNK_BYTES, length - read);
+        const bytes = await readLocalChunk(path, offset + read, size);
+        if (!bytes.byteLength) {
+            throw new Error("El archivo local cambió de tamaño durante la lectura de una parte.");
+        }
+        chunks.push(bytes);
+        hash.update(bytes);
+        read += bytes.byteLength;
+        onProgress(read, length);
+    }
+    const part = new Uint8Array(length);
+    let cursor = 0;
+    for (const chunk of chunks) {
+        part.set(chunk, cursor);
+        cursor += chunk.byteLength;
+    }
+    return { bytes: part, checksumBase64: hash.digestBase64() };
 }

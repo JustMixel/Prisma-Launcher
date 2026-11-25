@@ -1,20 +1,57 @@
-## File Server (Storage Manager: Yeap Cloud)
+## File Server (Storage Manager: Worker privado + Tigris Storage)
 
-Sistema para que la PCN suba los `.zip`/`.rar` de los mods (y eventualmente assets) a un fileServer propio. **Decisión actual de killywilly (24/11)**: reemplazar Backblaze B2 por **Yeap Cloud** (S3-compatible), con bucket público **`prisma-mods`** en región `slc1`, access keys guardadas en **Tauri Stronghold** bajo `fileserver` y **tope duro de 10 GB: ningún archivo individual puede superar 10 GB y el total del bucket tampoco**. El alta y la provisión se hacen contra la Console API de Yeap; el captcha debe resolverse 100 % automático, sin navegador visible ni intervención humana. WARP permanece conectado: el egress se aísla con split tunnel en modo excluir.
+Decisión activa: el bucket Tigris `prisma-mods` es **privado**. El launcher habla solo con un Cloudflare Worker; el Worker guarda secretos y credenciales cifradas en D1 y firma bajo demanda. El diseño anterior de bucket público, `t3.tigrisbucket.io` y presign de 7 días quedó descartado.
 
-> Histórico: el diseño pasó por Mail.tm + Yeap Cloud, Tigris y Backblaze B2. El estado actual es Yeap Cloud; las fases viejas se conservan acá como registro, no como configuración activa.
+> Histórico: el diseño pasó por Mail.tm + Yeap Cloud, Tigris público, Backblaze B2 yYeap otra vez. Nada de eso es configuración activa.
 
-- **Autorización**: carta oficial de **Igor Gadovich** (Senior Cloud Engineer de Yeap Cloud) en `prompt_requests/note.md` + `yeap_cloud_igor_note.webp` (carpeta ignorada por git). Tres condiciones: uso técnico/experimental, sin datos confidenciales, responsabilidad del colaborador.
-- **Correo temporal válido**: `temp-mail.org`, no Mail.tm. `POST https://web2.temp-mail.org/mailbox` devuelve `token` JWT + `mailbox`; `GET https://web2.temp-mail.org/messages` con `Authorization: Bearer <token>` devuelve `{"mailbox":"…","messages":[]}`. Dominios observados: `forims.com`, `anonmart.com`, `dvdee.com`. Descartados: `api.temp-mail.org`, Mail.tm, `tempmail.lol`, `inboxes.com`, `example.com`, `temp-mail.io`. `web2.temp-mail.org` responde `Access-Control-Allow-Origin: https://temp-mail.org`, así que el webview de Tauri necesita un puente permitido.
-- **Captcha**: el backend responde `430 {"success":false,"error":"Verification Required","code":430,"captcha_required":true,"captcha_type":"captchala"}` cuando falta verificación. El solver drag (Playwright + Edge del sistema) quedó probado 3/3: devuelve `{"ok":true,"pass_token":"pt_…","ttl":300}`. El registro con `X-Captcha-Id: pt_…`, `X-Captcha-Answer: ""`, `X-Captcha-Type: captchala` deja de dar 430. Con captcha válido, Yeap rechaza correos desechables con `400 Disposable email addresses cannot be used to sign up. Please use a permanent email address`. El modo click (`display_type:"click"`, `dot_count:3`, `image_url`, `thumb_url`, `si.s`, `si.c:5`, `si.r:4`, `pow`, `challenge_id`) sigue sin solver headless.
-- **Console API**: base `https://api.yeap.cloud`, Origin observado `https://console.yeap.cloud`, Bearer + `X-Device-Id` (huella SHA-256 local guardada en `yc_did`). Auth: `POST /auth/register`, `POST /auth/verify-email`, `POST /auth/login`, `POST /auth/resend-verification`. S3 admin bajo `/api/user/s3`: `GET/POST /buckets` (`{region_id,name}`), `GET /buckets/{id}`, `PUT /buckets/{id}/public` (`{enabled:true}`), `PUT /buckets/{id}/quota` (`{quota_gb:10}`), `PUT /buckets/{id}/cors` (`{rules:[…]}`), `GET/POST /keys` (`{name,permission:"readwrite",scope:"buckets",bucket_ids:[id]}`), `/overview`, `/regions`. Extraído del bundle de `console.yeap.cloud` (24 MB).
-- **Endpoint S3**: `https://slc1.s3.yeapcloud.com`, región `slc1`. URL pública preferida: `public_url` devuelta por la Console; fallback `https://<bucket>.slc1.s3.yeapcloud.com/<clave>`. Presigned links: máximo 7 días.
-- **Fase 1 — investigación (hecha)**: endpoints y payloads reales confirmados desde el bundle y sondas en vivo. Causa del HTTP 430 identificada: egress de WARP marcado; split tunnel aplicado sin desconectar WARP (IP real observada `148.101.157.243`, Cloudflare reporta `warp=on`).
-- **Fase 2 — secretos (hecha)**: `save_secret`/`load_secret`/`delete_secret` en **Tauri Stronghold** (`tauri-plugin-stronghold 2.4.0` con `kdf`, `iota_stronghold 2.1.0`, `keyring 3.6.3` con `windows-native`). Cofre cifrado en `<.prisma>/vault.stronghold`, sal Argon2 en `<.prisma>/stronghold.salt`, password maestra en Windows Credential Manager (`PrismaLauncher`/`stronghold-master`). `load_secret()` migra entradas viejas de `<.prisma>/secrets.json` (AES-256-GCM) y borra la legacy. `secrets.json` es sólo fuente de migración; credenciales nunca en chat ni en código.
-- **Fase 3 — subida S3 (hecha)**: `src/utils/fileserver/s3.js` (SigV4 con WebCrypto, PUT simple + multipart, `ListObjectsV2` paginado, `objectKeyToUrl()` con `publicBase`), `src/utils/fileserver/storageManager.js` (orquestador: Stronghold, `checkUploadSize()`, `uploadPackage()`, `getBucketUsage()`) e integración en la PCN (`Creator.jsx` / `Creator.module.css`).
-- **Fase 4 — regresión (hecha)**: `tests/sigv4.test.mjs` con vectores oficiales de `aws4` y siete casos de límite de tamaño; `npm test` pasa.
-- **Fase 5 — Console API (hecha)**: `src/utils/fileserver/yeapcloud.js` reescrito con endpoints reales, headers de captcha, desenvuelto de `{success:true,data:…}` y detección de `captchaRequired`.
-- **Fase 6 — UI (hecha)**: `Creator.jsx` exige `provider === "yeap-cloud"`, muestra el bucket y la URL base pública, incluye campo opcional «URL base pública» y pasos de alta en Console (bucket `slc1`, público, cuota 10 GB, CORS `GET, HEAD` con `ETag`, access key `readwrite` limitada al bucket). Comentario CSS actualizado.
-- **Estado en vivo**: sin cuenta aprobada ni credenciales en mano. No existen `yeap-test-creds.json`, `%APPDATA%\.prisma\secrets.json` ni `%APPDATA%\.prisma\vault.stronghold`. Pendientes: bucket, cuota, CORS, access key, subida real y `HEAD` a la URL pública. No se verificó aún el formato del correo de verificación de Yeap en `web2.temp-mail.org`.
-- **Verificación del tramo actual**: `npm test`, `npm run build`, `cargo check` y `cargo build` pasan. `cargo build` emite solo warnings `LNK4099` por PDB de `libsodium_sys`.
-- **Decisión de killywilly**: prueba en vivo = sí, completa; credenciales del fileServer = Tauri Stronghold (Fase 2). No preguntar al humano ni desconectar WARP.
+### Arquitectura
+
+- Link permanente: `https://TU-WORKER.workers.dev/mods/{publicId}/download`.
+- El Worker busca el UUID público, valida el estado y devuelve 302 a un presign GET de Tigris con **3600 s** de validez.
+- Verificación de UI: `GET /api/mods/{publicId}/verify` hace `Range: bytes=0-0` dentro del Worker y devuelve JSON; el launcher nunca sigue el redirect ni negocia CORS con Tigris.
+- La URL firmada se genera en cada descarga; nunca se guarda en D1 ni en el frontend.
+- Subida multipart directa cliente -> Tigris. El Worker firma lotes de 4 partes con `x-amz-checksum-sha256`; cada parte lleva SHA-256 y el cierre verifica el checksum remoto con `HeadObject`.
+- El launcher calcula SHA-256 por streaming con bloques de 4 MiB; partes de 64 MiB; sin archivos completos en RAM ni en el Worker.
+- Reservas atómicas en D1: initiate reserva, complete consume la reserva, abort/fallo la libera.
+- Duplicados por SHA-256 reutilizan el enlace permanente sin reservar capacidad dos veces.
+
+### Límites y reglas
+
+- **9_500_000_000** bytes por archivo (9.5 GB decimal).
+- **10_000_000_000** bytes totales (10 GB decimal).
+- Rechazo antes de leer o subir cualquier byte.
+- `MAX_PRESIGN_SECONDS = 3600` en `s3.js`, `tigrisClient.js` y `storageManager.js`.
+- Credenciales Tigris nunca en chat, frontend, logs ni URLs. Solo secretos del Worker y archivos locales del entorno.
+- Gestión de cuentas solo Founder; AES-256-GCM para secretos en D1; login HMAC + PBKDF2.
+- WARP permanece conectado.
+- No usar las 3 cuentas Yeap anteriores. No automatizar CAPTCHA/anti-bot. No falsificar pago.
+
+### Archivos activos
+
+- `worker/`: router, D1, provider Tigris, uploads, downloads, admin, crypto, auth y repositorio.
+- `wrangler.toml`: variables, binding D1 y nombres de secretos. `database_id` pendiente.
+- `worker/schema.sql`: esquema D1.
+- `src/utils/fileserver/s3.js`: SHA-256 incremental y lectura local por chunks; sin SigV4.
+- `src/utils/fileserver/tigrisClient.js`: cliente HTTP del Worker, token, link permanente y wrappers admin; sin AWS SDK.
+- `src/utils/fileserver/storageManager.js`: validación de límites, multipart, reintentos, cancelación y verificación de descarga.
+- `src/components/Creator.jsx`: login del storage, subida, link permanente y panel Founder.
+- `.env.example`: `VITE_STORAGE_WORKER_URL`.
+- `tests/sigv4.test.mjs`: 27 checks del contrato privado.
+- `tests/worker.test.mjs`: 18 checks del Worker.
+
+### Estado real
+
+- Código y tests verdes: `npm test` ✅, `npm run build` ✅, `cargo check` ✅, `cargo build` ✅.
+- Cuenta Tigris real creada; bucket `prisma-mods` en `auto`; access key real con permiso `ReadWrite` sobre ese bucket.
+- Credenciales reales solo en archivo local del entorno, nunca en el repo ni en el chat.
+- Wrangler 4.168.0 instalado. `wrangler login` expiró esperando aprobación OAuth; Cloudflare auth, D1 y deploy **pendientes**.
+
+### Verificación pendiente
+
+Antes de dar por terminado: crear D1, aplicar `worker/schema.sql`, setear secretos, desplegar Worker, configurar `VITE_STORAGE_WORKER_URL` y comprobar en vivo:
+
+1. 302 del link permanente y firma fresca de 1 hora.
+2. Descarga real con `Range: bytes=0-0` -> 206.
+3. Multipart complete con checksum verificado.
+4. Duplicados, límites y abort sin fugas de reserva.
+5. Panel Founder sin secretos en logs ni bundle.
