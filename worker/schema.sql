@@ -116,3 +116,66 @@ CREATE TABLE IF NOT EXISTS audit_events (
 );
 
 CREATE INDEX IF NOT EXISTS audit_created_idx ON audit_events(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS provision_config (
+    id TEXT PRIMARY KEY CHECK (id = 'default'),
+    enabled INTEGER NOT NULL DEFAULT 1,
+    interval_hours INTEGER NOT NULL DEFAULT 24,
+    batch_size INTEGER NOT NULL DEFAULT 20,
+    max_per_day INTEGER NOT NULL DEFAULT 100,
+    bucket_prefix TEXT NOT NULL DEFAULT 'prisma-mods-',
+    bucket_suffix TEXT NOT NULL DEFAULT '',
+    next_run_at TEXT,
+    updated_at TEXT NOT NULL,
+    updated_by TEXT
+);
+
+CREATE TABLE IF NOT EXISTS provision_jobs (
+    id TEXT PRIMARY KEY,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    requested_count INTEGER NOT NULL,
+    created_count INTEGER NOT NULL DEFAULT 0,
+    failed_count INTEGER NOT NULL DEFAULT 0,
+    created_by TEXT,
+    created_at TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT,
+    next_run_at TEXT,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS provision_jobs_status_idx ON provision_jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS provision_jobs_next_run_idx ON provision_jobs(next_run_at);
+
+CREATE TABLE IF NOT EXISTS provision_items (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL REFERENCES provision_jobs(id) ON DELETE CASCADE,
+    pool_index INTEGER NOT NULL UNIQUE,
+    bucket TEXT NOT NULL UNIQUE,
+    email TEXT UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    account_id TEXT UNIQUE,
+    error TEXT,
+    next_run_at TEXT,
+    claimed_at TEXT,
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS provision_items_job_idx ON provision_items(job_id);
+CREATE INDEX IF NOT EXISTS provision_items_status_idx ON provision_items(status, next_run_at);
+
+CREATE TABLE IF NOT EXISTS provision_secrets (
+    item_id TEXT PRIMARY KEY REFERENCES provision_items(id) ON DELETE CASCADE,
+    password_ciphertext TEXT NOT NULL,
+    password_iv TEXT NOT NULL,
+    access_key_id TEXT NOT NULL,
+    secret_ciphertext TEXT NOT NULL,
+    secret_iv TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);

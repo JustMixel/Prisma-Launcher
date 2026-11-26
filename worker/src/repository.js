@@ -1,16 +1,40 @@
+import {
+    DEFAULT_ACCOUNT_CAPACITY_BYTES,
+    PROVISION_DEFAULT_BATCH_SIZE,
+    PROVISION_DEFAULT_BUCKET_PREFIX,
+    PROVISION_DEFAULT_BUCKET_SUFFIX,
+    PROVISION_DEFAULT_ENABLED,
+    PROVISION_DEFAULT_INTERVAL_HOURS,
+    PROVISION_DEFAULT_MAX_PER_DAY,
+    PROVISION_MAX_LIST_ITEMS,
+    PROVISION_MAX_LIST_JOBS
+} from "../config.js";
 import { conflict, notFound } from "./errors.js";
+import { uuid } from "./ids.js";
 
 function rows(result) {
     return result?.results || [];
 }
 
-function changes(result) {
-    return Number(result?.changes || 0);
+// D1 expone el número de filas en meta.changes; los adapters de prueba lo
+// exponen en changes. Sin ambos, INSERT OR IGNORE parece no insertar nunca.
+export function changes(result) {
+    const direct = Number(result?.changes);
+    if (Number.isFinite(direct) && direct > 0) return direct;
+    return Number(result?.meta?.changes || 0);
 }
 
 function affectedRows(result) {
     const returned = Array.isArray(result?.results) ? result.results.length : 0;
     return returned > 0 ? returned : changes(result);
+}
+
+// External objects and stale committed counters must never understate usage.
+function countedBytes(account) {
+    return Math.max(
+        Number(account.committed_bytes || 0),
+        Number(account.inventory_bytes || 0)
+    );
 }
 
 export class Repository {
@@ -368,7 +392,7 @@ export class Repository {
                  SELECT ?, ?, ?, ?, ?, ?
                  FROM storage_accounts
                  WHERE id = ? AND status = 'active'
-                   AND (capacity_bytes - committed_bytes - reserved_bytes) >= ?
+                   AND (capacity_bytes - MAX(committed_bytes, COALESCE(inventory_bytes, 0)) - reserved_bytes) >= ?
                   RETURNING id`
             ).bind(
                 reservation.id,
@@ -439,22 +463,400 @@ export class Repository {
                     inventory_bytes, inventory_objects, inventory_at
              FROM storage_accounts ORDER BY created_at ASC`
         );
-        return accounts.map((account) => ({
-            accountId: account.id,
-            name: account.name,
-            provider: account.provider,
-            bucket: account.bucket,
-            status: account.status,
-            capacityBytes: Number(account.capacity_bytes),
-            usedBytes: Number(account.committed_bytes),
-            reservedBytes: Number(account.reserved_bytes),
-            availableBytes: Math.max(
-                0,
-                Number(account.capacity_bytes) - Number(account.committed_bytes) - Number(account.reserved_bytes)
+        return accounts.map((account) => {
+            const usedBytes = countedBytes(account);
+            const reservedBytes = Number(account.reserved_bytes || 0);
+            return {
+                accountId: account.id,
+                name: account.name,
+                provider: account.provider,
+                bucket: account.bucket,
+                status: account.status,
+                capacityBytes: Number(account.capacity_bytes),
+                usedBytes,
+                reservedBytes,
+                availableBytes: Math.max(
+                    0,
+                    Number(account.capacity_bytes) - usedBytes - reservedBytes
+                ),
+                inventoryBytes: Number(account.inventory_bytes || 0),
+                inventoryObjects: Number(account.inventory_objects || 0),
+                inventoryAt: account.inventory_at || null
+            };
+        });
+    }
+
+    async ensureProvisionConfig() {
+        const existing = await this.first("SELECT * FROM provision_config WHERE id = 'default' LIMIT 1");
+        if (existing) return existing;
+        const now = new Date().toISOString();
+        await this.run(
+            `INSERT OR IGNORE INTO provision_config
+                (id, enabled, interval_hours, batch_size, max_per_day,
+                 bucket_prefix, bucket_suffix, next_run_at, updated_at, updated_by)
+             VALUES ('default', ?, ?, ?, ?, ?, ?, NULL, ?, NULL)`,
+            PROVISION_DEFAULT_ENABLED ? 1 : 0,
+            PROVISION_DEFAULT_INTERVAL_HOURS,
+            PROVISION_DEFAULT_BATCH_SIZE,
+            PROVISION_DEFAULT_MAX_PER_DAY,
+            PROVISION_DEFAULT_BUCKET_PREFIX,
+            PROVISION_DEFAULT_BUCKET_SUFFIX,
+            now
+        );
+        return this.first("SELECT * FROM provision_config WHERE id = 'default' LIMIT 1");
+    }
+
+    async getProvisionConfig() {
+        const row = await this.ensureProvisionConfig();
+        return {
+            enabled: Number(row.enabled) === 1,
+            intervalHours: Number(row.interval_hours),
+            batchSize: Number(row.batch_size),
+            maxPerDay: Number(row.max_per_day),
+            bucketPrefix: String(row.bucket_prefix),
+            bucketSuffix: String(row.bucket_suffix || ""),
+            nextRunAt: row.next_run_at || null,
+            updatedAt: row.updated_at,
+            updatedBy: row.updated_by || null
+        };
+    }
+
+    async upsertProvisionConfig(config) {
+        await this.ensureProvisionConfig();
+        await this.run(
+            `UPDATE provision_config
+             SET enabled = ?, interval_hours = ?, batch_size = ?, max_per_day = ?,
+                 bucket_prefix = ?, bucket_suffix = ?, next_run_at = ?,
+                 updated_at = ?, updated_by = ?
+             WHERE id = 'default'`,
+            config.enabled ? 1 : 0,
+            config.intervalHours,
+            config.batchSize,
+            config.maxPerDay,
+            config.bucketPrefix,
+            config.bucketSuffix,
+            config.nextRunAt || null,
+            config.updatedAt,
+            config.updatedBy || null
+        );
+        return this.getProvisionConfig();
+    }
+
+    async markProvisionRunScheduled(nextRunAt) {
+        await this.ensureProvisionConfig();
+        await this.run(
+            "UPDATE provision_config SET next_run_at = ?, updated_at = ? WHERE id = 'default'",
+            nextRunAt || null,
+            new Date().toISOString()
+        );
+    }
+
+    async listProvisionJobs(limit = PROVISION_MAX_LIST_JOBS) {
+        const bounded = Math.min(Math.max(Number(limit) || PROVISION_MAX_LIST_JOBS, 1), PROVISION_MAX_LIST_JOBS);
+        return this.all(
+            `SELECT id, idempotency_key, status, requested_count, created_count, failed_count,
+                    created_by, created_at, started_at, finished_at, next_run_at,
+                    cancel_requested, updated_at
+             FROM provision_jobs ORDER BY created_at DESC LIMIT ?`,
+            bounded
+        );
+    }
+
+    async getProvisionJob(jobId) {
+        return this.first("SELECT * FROM provision_jobs WHERE id = ? LIMIT 1", jobId);
+    }
+
+    async activeProvisionJob() {
+        return this.first(
+            `SELECT * FROM provision_jobs
+             WHERE status IN ('pending', 'running') AND cancel_requested = 0
+             ORDER BY created_at DESC LIMIT 1`
+        );
+    }
+
+    async countProvisionJobsSince(since) {
+        const row = await this.first(
+            `SELECT COUNT(*) AS total FROM provision_jobs
+             WHERE created_at >= ? AND status != 'cancelled' AND cancel_requested = 0`,
+            since
+        );
+        return Number(row?.total || 0);
+    }
+
+    async insertProvisionJob(job) {
+        const result = await this.run(
+            `INSERT OR IGNORE INTO provision_jobs
+                (id, idempotency_key, status, requested_count, created_count, failed_count,
+                 created_by, created_at, started_at, finished_at, next_run_at,
+                 cancel_requested, updated_at)
+             VALUES (?, ?, 'pending', ?, 0, 0, ?, ?, NULL, NULL, ?, 0, ?)`,
+            job.id,
+            job.idempotencyKey,
+            job.requestedCount,
+            job.createdBy || null,
+            job.createdAt,
+            job.nextRunAt || job.createdAt,
+            job.createdAt
+        );
+        const created = changes(result) === 1;
+        const stored = await this.first(
+            "SELECT * FROM provision_jobs WHERE idempotency_key = ? LIMIT 1",
+            job.idempotencyKey
+        );
+        return { job: stored, created };
+    }
+
+    async listProvisionItems({ jobId = null, limit = PROVISION_MAX_LIST_ITEMS } = {}) {
+        const bounded = Math.min(Math.max(Number(limit) || PROVISION_MAX_LIST_ITEMS, 1), PROVISION_MAX_LIST_ITEMS);
+        if (jobId) {
+            return this.all(
+                `SELECT * FROM provision_items WHERE job_id = ? ORDER BY pool_index ASC LIMIT ?`,
+                jobId,
+                bounded
+            );
+        }
+        return this.all(
+            `SELECT * FROM provision_items ORDER BY created_at DESC, pool_index DESC LIMIT ?`,
+            bounded
+        );
+    }
+
+    async getProvisionItem(itemId) {
+        return this.first("SELECT * FROM provision_items WHERE id = ? LIMIT 1", itemId);
+    }
+
+    async insertProvisionItems(items) {
+        if (items.length === 0) return [];
+        const now = new Date().toISOString();
+        return this.db.batch(items.map((item) => this.db.prepare(
+            `INSERT OR IGNORE INTO provision_items
+                (id, job_id, pool_index, bucket, email, status, attempts,
+                 account_id, error, next_run_at, claimed_at, completed_at,
+                 created_at, updated_at)
+             VALUES (?, ?, ?, ?, NULL, 'pending', 0, NULL, NULL, NULL, NULL, NULL, ?, ?)`
+        ).bind(item.id, item.jobId, item.poolIndex, item.bucket, now, now)));
+    }
+
+    async claimProvisionItem(now) {
+        const candidate = await this.first(
+            `SELECT i.id FROM provision_items i
+             JOIN provision_jobs j ON j.id = i.job_id
+             WHERE i.status = 'pending'
+               AND (i.next_run_at IS NULL OR i.next_run_at <= ?)
+               AND j.status IN ('pending', 'running')
+               AND j.cancel_requested = 0
+             ORDER BY j.created_at ASC, i.pool_index ASC LIMIT 1`,
+            now
+        );
+        if (!candidate) return null;
+        const results = await this.db.batch([
+            this.db.prepare(
+                `UPDATE provision_items
+                 SET status = 'running', attempts = attempts + 1, claimed_at = ?,
+                     error = NULL, updated_at = ?
+                 WHERE id = ? AND status = 'pending'`
+            ).bind(now, now, candidate.id),
+            this.db.prepare(
+                `UPDATE provision_jobs
+                 SET status = 'running', started_at = COALESCE(started_at, ?), updated_at = ?
+                 WHERE id = (SELECT job_id FROM provision_items WHERE id = ?)
+                   AND status IN ('pending', 'running') AND cancel_requested = 0`
+            ).bind(now, now, candidate.id)
+        ]);
+        if (changes(results[0]) !== 1) return null;
+        return this.getProvisionItem(candidate.id);
+    }
+
+    async getProvisionSecrets(itemId) {
+        return this.first(
+            `SELECT item_id, password_ciphertext, password_iv, access_key_id,
+                    secret_ciphertext, secret_iv, created_at, updated_at
+             FROM provision_secrets WHERE item_id = ? LIMIT 1`,
+            itemId
+        );
+    }
+
+    async completeProvisionItem(itemId, data) {
+        const item = await this.getProvisionItem(itemId);
+        if (!item) throw notFound("La tarea de aprovisionamiento no existe.");
+        const job = await this.getProvisionJob(item.job_id);
+        if (Number(job?.cancel_requested || 0) === 1 || item.status === "cancelled") {
+            throw conflict("La tarea fue cancelada.");
+        }
+        if (item.status !== "running") {
+            throw conflict("La tarea no está en ejecución.");
+        }
+        if (item.account_id) return item;
+
+        const now = new Date().toISOString();
+        const accountId = uuid();
+        const credentialId = uuid();
+        const results = await this.db.batch([
+            this.db.prepare(
+                `INSERT INTO storage_accounts
+                    (id, name, provider, email, bucket, bucket_id, capacity_bytes,
+                     committed_bytes, reserved_bytes, status, notes,
+                     inventory_bytes, inventory_objects, inventory_at, created_at, updated_at)
+                 VALUES (?, ?, 'tigris', ?, ?, ?, ?, 0, 0, 'active', ?, 0, 0, NULL, ?, ?)`
+            ).bind(
+                accountId,
+                `Prisma Pool Bucket ${Number(item.pool_index)}`,
+                data.email,
+                item.bucket,
+                item.bucket,
+                DEFAULT_ACCOUNT_CAPACITY_BYTES,
+                "Creada por el pool automático de Tigris.",
+                now,
+                now
             ),
-            inventoryBytes: Number(account.inventory_bytes || 0),
-            inventoryObjects: Number(account.inventory_objects || 0),
-            inventoryAt: account.inventory_at || null
-        }));
+            this.db.prepare(
+                `INSERT INTO storage_credentials
+                    (id, account_id, access_key_id, secret_ciphertext, secret_iv,
+                     created_at, rotated_at, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'active')`
+            ).bind(
+                credentialId,
+                accountId,
+                data.accessKeyId,
+                data.secret.ciphertext,
+                data.secret.iv,
+                now,
+                now
+            ),
+            this.db.prepare(
+                `INSERT INTO provision_secrets
+                    (item_id, password_ciphertext, password_iv, access_key_id,
+                     secret_ciphertext, secret_iv, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            ).bind(
+                itemId,
+                data.password.ciphertext,
+                data.password.iv,
+                data.accessKeyId,
+                data.secret.ciphertext,
+                data.secret.iv,
+                now,
+                now
+            ),
+            this.db.prepare(
+                `UPDATE provision_items
+                 SET status = 'completed', email = ?, account_id = ?, error = NULL,
+                     next_run_at = NULL, completed_at = ?, updated_at = ?
+                 WHERE id = ? AND status = 'running' AND account_id IS NULL`
+            ).bind(data.email, accountId, now, now, itemId),
+            this.db.prepare(
+                `UPDATE provision_jobs
+                 SET created_count = created_count + 1, updated_at = ?
+                 WHERE id = ? AND status != 'cancelled'`
+            ).bind(now, item.job_id)
+        ]);
+        if (changes(results[3]) !== 1) throw conflict("La tarea cambió de estado durante el registro.");
+        await this.finalizeProvisionJob(item.job_id, now);
+        return this.getProvisionItem(itemId);
+    }
+
+    async failProvisionItem(itemId, { error, nextRunAt, final = false }) {
+        const item = await this.getProvisionItem(itemId);
+        if (!item) throw notFound("La tarea de aprovisionamiento no existe.");
+        if (item.status !== "running") {
+            throw conflict("La tarea no está en ejecución.");
+        }
+        await this.run(
+            `UPDATE provision_items
+             SET status = ?, error = ?, next_run_at = ?, updated_at = ?
+             WHERE id = ? AND status = 'running'`,
+            final ? "failed" : "pending",
+            String(error || "unknown").slice(0, 200),
+            final ? null : nextRunAt,
+            new Date().toISOString(),
+            itemId
+        );
+        if (final) {
+            await this.run(
+                `UPDATE provision_jobs
+                 SET failed_count = failed_count + 1, updated_at = ?
+                 WHERE id = ? AND status != 'cancelled'`,
+                new Date().toISOString(),
+                item.job_id
+            );
+        }
+        await this.finalizeProvisionJob(item.job_id, new Date().toISOString());
+        return this.getProvisionItem(itemId);
+    }
+
+    async finalizeProvisionJob(jobId, now = new Date().toISOString()) {
+        const job = await this.getProvisionJob(jobId);
+        if (!job || job.status === "cancelled" || Number(job.cancel_requested || 0) === 1) return job;
+        const items = await this.listProvisionItems({ jobId, limit: PROVISION_MAX_LIST_ITEMS });
+        const open = items.some((item) => ["pending", "running"].includes(item.status));
+        if (open) return job;
+        await this.run(
+            `UPDATE provision_jobs SET status = ?, finished_at = ?, updated_at = ?
+             WHERE id = ? AND status != 'cancelled'`,
+            Number(job.failed_count) > 0 ? "completed_with_failures" : "completed",
+            now,
+            now,
+            jobId
+        );
+        return this.getProvisionJob(jobId);
+    }
+
+    /** Los jobs sin items no pueden ser reclamados: se cierran para no bloquear el pool. */
+    async cancelEmptyProvisionJobs(now = new Date().toISOString()) {
+        const result = await this.run(
+            `UPDATE provision_jobs
+             SET status = 'cancelled', cancel_requested = 1, finished_at = ?, updated_at = ?
+             WHERE status IN ('pending', 'running')
+               AND NOT EXISTS (SELECT 1 FROM provision_items i WHERE i.job_id = provision_jobs.id)`,
+            now,
+            now
+        );
+        return changes(result);
+    }
+
+    /** Detiene la corrida activa sin tocar enabled ni la programación automática. */
+    async stopProvision(now = new Date().toISOString(), nextRunAt = null) {
+        const results = await this.db.batch([
+            this.db.prepare(
+                `UPDATE provision_config SET next_run_at = ?, updated_at = ? WHERE id = 'default'`
+            ).bind(nextRunAt, now),
+            this.db.prepare(
+                `UPDATE provision_jobs
+                 SET status = 'cancelled', cancel_requested = 1, finished_at = ?,
+                     updated_at = ?
+                 WHERE status IN ('pending', 'running')`
+            ).bind(now, now),
+            this.db.prepare(
+                `UPDATE provision_items SET status = 'cancelled', updated_at = ?
+                 WHERE status IN ('pending', 'running')`
+            ).bind(now)
+        ]);
+        return {
+            jobs: changes(results[1]),
+            items: changes(results[2])
+        };
+    }
+
+    async cancelProvision(now = new Date().toISOString()) {
+        const results = await this.db.batch([
+            this.db.prepare(
+                `UPDATE provision_config
+                 SET enabled = 0, next_run_at = NULL, updated_at = ? WHERE id = 'default'`
+            ).bind(now),
+            this.db.prepare(
+                `UPDATE provision_jobs
+                 SET status = 'cancelled', cancel_requested = 1, finished_at = ?,
+                     updated_at = ?
+                 WHERE status IN ('pending', 'running')`
+            ).bind(now, now),
+            this.db.prepare(
+                `UPDATE provision_items SET status = 'cancelled', updated_at = ?
+                 WHERE status IN ('pending', 'running')`
+            ).bind(now)
+        ]);
+        return {
+            jobs: changes(results[1]),
+            items: changes(results[2])
+        };
     }
 }

@@ -103,6 +103,17 @@ export async function storageLogin({ username, password }) {
     return data.user;
 }
 
+export async function selectStorageRole(role) {
+    const data = await storageRequest("/api/auth/select-role", {
+        method: "POST",
+        auth: false,
+        body: { role }
+    });
+    if (!data.token) fail("El backend no devolvió una sesión válida para el rol.", 502);
+    setStorageToken(data.token);
+    return data.user;
+}
+
 export async function storageSession() {
     const data = await storageRequest("/api/auth/me");
     return data.user;
@@ -207,4 +218,69 @@ export async function refreshStorageInventory(accountId) {
 
 export async function storageAudit() {
     return storageRequest("/api/admin/audit");
+}
+
+// Control plane del pool automático. Las credenciales reveladas se devuelven
+// al llamante en memoria; ningún wrapper las escribe en almacenamiento local.
+
+export async function provisionConfig() {
+    return storageRequest("/api/admin/provision/config");
+}
+
+export async function patchProvisionConfig(patch) {
+    return storageRequest("/api/admin/provision/config", {
+        method: "PATCH",
+        body: patch
+    });
+}
+
+export async function runProvision(input = {}) {
+    return storageRequest("/api/admin/provision/run", {
+        method: "POST",
+        body: input
+    });
+}
+
+export async function provisionStatus() {
+    return storageRequest("/api/admin/provision/status");
+}
+
+export async function nextProvisionItem() {
+    return storageRequest("/api/admin/provision/next");
+}
+
+export async function cancelProvision() {
+    return storageRequest("/api/admin/provision/cancel", {
+        method: "POST",
+        body: {}
+    });
+}
+
+/** Detiene la corrida activa sin desactivar la programación del Worker. */
+export async function stopProvision() {
+    return storageRequest("/api/admin/provision/stop", {
+        method: "POST",
+        body: {}
+    });
+}
+
+export async function completeProvisionItem(itemId, payload) {
+    return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/complete`, {
+        method: "POST",
+        body: payload
+    });
+}
+
+export async function failProvisionItem(itemId, error) {
+    return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/fail`, {
+        method: "POST",
+        body: { error }
+    });
+}
+
+export async function revealProvisionSecrets(itemId, confirmPassword) {
+    return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/reveal`, {
+        method: "POST",
+        body: { confirmPassword }
+    });
 }

@@ -74,11 +74,11 @@ export class TigrisStorageProvider {
         }
     }
 
-    async verifyCredentials(accessKeyId, secretAccessKey) {
+    async verifyCredentials(accessKeyId, secretAccessKey, bucket) {
         const client = this.makeClient(accessKeyId, secretAccessKey);
         try {
             await client.send(new ListObjectsV2Command({
-                Bucket: String(this.env.TIGRIS_BUCKET || "prisma-mods"),
+                Bucket: String(bucket || this.env.TIGRIS_BUCKET || "prisma-mods"),
                 MaxKeys: 1
             }));
             return { ok: true };

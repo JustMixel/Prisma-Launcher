@@ -41,9 +41,14 @@
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.icon-btn:hover {
+.icon-btn:hover:not(:disabled) {
     background-color: rgba(40, 40, 38, 0.95);
     border-color: var(--c-gris-17, #ffffff);
+}
+
+.icon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
 }
 
 .icon-btn-danger {

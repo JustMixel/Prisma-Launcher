@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useDownloads } from "./context/DownloadsContext.jsx";
@@ -11,8 +11,12 @@ import Downloads from "./components/Downloads.jsx";
 import Library from "./components/Library.jsx";
 import Configuration, { readStoredPicture } from "./components/Configuration.jsx";
 import Creator from "./components/Creator.jsx";
+import PrismaDashboardManager from "./components/PrismaDashboardManager.jsx";
 import FirstRunSetup from "./components/FirstRunSetup.jsx";
 import { SETTINGS_KEYS, TABS, readSetting, writeSetting } from "./utils/settings.js";
+import { getSession } from "./utils/session.js";
+import { canOpenDashboard, normalizedRole } from "./utils/roles.js";
+import { selectStorageRole } from "./utils/fileserver/storageManager.js";
 import { parseColorOverrides, parseGradient, lightenHex } from "./utils/colors.js";
 import "./App.css";
 
@@ -25,7 +29,8 @@ const SETTINGS_STATE_KEYS = {
   [SETTINGS_KEYS.colorOverrides]: "colorOverrides",
   [SETTINGS_KEYS.modsPath]: "modsPath",
   [SETTINGS_KEYS.rememberTab]: "rememberTab",
-  [SETTINGS_KEYS.startupTab]: "startupTab"
+  [SETTINGS_KEYS.startupTab]: "startupTab",
+  [SETTINGS_KEYS.activeRole]: "activeRole"
 };
 
 function AppContent({ userName, onNameChange })
@@ -39,19 +44,67 @@ function AppContent({ userName, onNameChange })
     colorOverrides: parseColorOverrides(readSetting(SETTINGS_KEYS.colorOverrides)),
     modsPath: readSetting(SETTINGS_KEYS.modsPath),
     rememberTab: readSetting(SETTINGS_KEYS.rememberTab) === "true",
-    startupTab: readSetting(SETTINGS_KEYS.startupTab)
+    startupTab: readSetting(SETTINGS_KEYS.startupTab),
+    activeRole: readSetting(SETTINGS_KEYS.activeRole)
   }));
+  const activeRole = normalizedRole(settings.activeRole || getSession()?.role || "member");
   const savedTab = readSetting(SETTINGS_KEYS.lastTab);
-  const initialTab = settings.rememberTab && TABS.includes(savedTab) ? savedTab : settings.startupTab;
+  const rememberedTab = settings.rememberTab && TABS.includes(savedTab) ? savedTab : settings.startupTab;
+  const initialTab = rememberedTab === "dashboard" && !canOpenDashboard(activeRole) ? "home" : rememberedTab;
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [dashboardUser, setDashboardUser] = useState(null);
+  const [dashboardError, setDashboardError] = useState("");
   const [profilePicture, setProfilePicture] = useState(readStoredPicture);
   const { unseenCount } = useDownloads();
+
+  const authorizeDashboard = useCallback(async () => {
+    if (!canOpenDashboard(activeRole)) {
+      return false;
+    }
+    setDashboardError("");
+    try {
+      const user = await selectStorageRole(activeRole);
+      setDashboardUser(user);
+      return true;
+    } catch (error) {
+      setDashboardUser(null);
+      setDashboardError(error.message || "No se pudo autorizar el dashboard.");
+      return false;
+    }
+  }, [activeRole]);
+
+  async function openDashboard()
+  {
+    if (await authorizeDashboard()) {
+      setActiveTab("dashboard");
+    }
+  }
 
   useEffect(() => {
     if (settings.rememberTab) {
       writeSetting(SETTINGS_KEYS.lastTab, activeTab);
     }
   }, [activeTab, settings.rememberTab]);
+
+  useEffect(() => {
+    if (activeTab !== "dashboard") {
+      return undefined;
+    }
+    if (!canOpenDashboard(activeRole)) {
+      setActiveTab("home");
+      return undefined;
+    }
+    if (normalizedRole(dashboardUser?.role) === activeRole) {
+      return undefined;
+    }
+    let cancelled = false;
+    authorizeDashboard().then((authorized) => {
+      if (!cancelled && !authorized) {
+        setActiveTab("home");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [activeTab, activeRole, dashboardUser, authorizeDashboard]);
 
   function handleSettingChange(key, value)
   {
@@ -131,6 +184,12 @@ function AppContent({ userName, onNameChange })
         Downloads{unseenCount > 0 && <span className="download-badge">{unseenCount}</span>}
       </button>
 
+      {canOpenDashboard(activeRole) && (
+        <button className={activeTab === "dashboard" ? "nav-btn active" : "nav-btn"} onClick={openDashboard}>
+          Dashboard
+        </button>
+      )}
+
       <button className={activeTab === "configuration" ? "nav-btn active" : "nav-btn"} onClick={() => setActiveTab("configuration")}>
         Configuration
       </button>
@@ -156,11 +215,20 @@ function AppContent({ userName, onNameChange })
       className="main-content"
       style={backgroundStyle}
     >
+      {dashboardError && activeTab !== "dashboard" && (
+        <p className="dashboard-error">{dashboardError}</p>
+      )}
       {activeTab === "home" && <Home />}
       {activeTab === "store" && <Store />}
       {activeTab === "library" && <Library />}
       {activeTab === "downloads" && <Downloads />}
-      {activeTab === "creator" && <Creator onNavigate={setActiveTab} />}
+      {activeTab === "creator" && (
+        <Creator
+          onNavigate={setActiveTab}
+          role={activeRole}
+          onOpenDashboard={openDashboard}
+        />
+      )}
       {activeTab === "configuration" && (
         <Configuration
           userName={userName}
@@ -169,6 +237,15 @@ function AppContent({ userName, onNameChange })
           onPictureChange={setProfilePicture}
           settings={settings}
           onSettingChange={handleSettingChange}
+          onOpenDashboard={openDashboard}
+        />
+      )}
+      {activeTab === "dashboard" && dashboardUser && (
+        <PrismaDashboardManager
+          role={activeRole}
+          fsUser={dashboardUser}
+          session={getSession()}
+          onClose={() => setActiveTab("home")}
         />
       )}
     </main>

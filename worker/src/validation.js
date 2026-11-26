@@ -1,3 +1,16 @@
+import {
+    MAX_ACCOUNT_CAPACITY_BYTES,
+    MAX_FILE_BYTES,
+    PROVISION_MAX_BATCH_SIZE,
+    PROVISION_MAX_BUCKET_AFFIX_LENGTH,
+    PROVISION_MAX_BUCKET_LENGTH,
+    PROVISION_MAX_INTERVAL_HOURS,
+    PROVISION_MAX_MAX_PER_DAY,
+    PROVISION_MIN_BATCH_SIZE,
+    PROVISION_MIN_BUCKET_LENGTH,
+    PROVISION_MIN_INTERVAL_HOURS,
+    PROVISION_MIN_MAX_PER_DAY
+} from "../config.js";
 import { badRequest } from "./errors.js";
 
 const MAX_JSON_BYTES = 64 * 1024;
@@ -74,7 +87,7 @@ export function parsePartRequests(value, field = "parts") {
         return {
             partNumber: requireInteger(input.partNumber, "partNumber", { min: 1, max: 1000 }),
             checksumSha256: requireSha256Base64(input.checksumSha256, "checksumSha256"),
-            sizeBytes: requireInteger(input.sizeBytes, "sizeBytes", { min: 1, max: 9_500_000_000 })
+            sizeBytes: requireInteger(input.sizeBytes, "sizeBytes", { min: 1, max: MAX_FILE_BYTES })
         };
     });
     if (new Set(parts.map((part) => part.partNumber)).size !== parts.length) {
@@ -107,7 +120,7 @@ export function validateAccountInput(body, { partial = false } = {}) {
     if ("capacityBytes" in input) {
         output.capacityBytes = requireInteger(input.capacityBytes, "capacityBytes", {
             min: 1,
-            max: 100_000_000_000
+            max: MAX_ACCOUNT_CAPACITY_BYTES
         });
     } else if (!partial) {
         throw badRequest("Falta el campo capacityBytes.");
@@ -135,4 +148,122 @@ export function validateAccountInput(body, { partial = false } = {}) {
         }
     }
     return output;
+}
+
+const PROVISION_PREFIX_RE = /^[a-z0-9][a-z0-9-]*$/;
+const PROVISION_SUFFIX_RE = /^[a-z0-9-]*$/;
+
+export function validateProvisionBucketShape(prefix, suffix) {
+    const bucket = `${prefix}100${suffix}`;
+    if (bucket.length < PROVISION_MIN_BUCKET_LENGTH ||
+        bucket.length > PROVISION_MAX_BUCKET_LENGTH ||
+        !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) {
+        throw badRequest("La combinación de prefijo y sufijo no produce buckets válidos.");
+    }
+    return bucket;
+}
+
+export function validateProvisionConfigInput(body) {
+    const input = requireObject(body);
+    const output = {};
+    if ("enabled" in input) {
+        if (typeof input.enabled !== "boolean") {
+            throw badRequest("El campo enabled debe ser booleano.");
+        }
+        output.enabled = input.enabled;
+    }
+    if ("intervalHours" in input) {
+        output.intervalHours = requireInteger(input.intervalHours, "intervalHours", {
+            min: PROVISION_MIN_INTERVAL_HOURS,
+            max: PROVISION_MAX_INTERVAL_HOURS
+        });
+    }
+    if ("batchSize" in input) {
+        output.batchSize = requireInteger(input.batchSize, "batchSize", {
+            min: PROVISION_MIN_BATCH_SIZE,
+            max: PROVISION_MAX_BATCH_SIZE
+        });
+    }
+    if ("maxPerDay" in input) {
+        output.maxPerDay = requireInteger(input.maxPerDay, "maxPerDay", {
+            min: PROVISION_MIN_MAX_PER_DAY,
+            max: PROVISION_MAX_MAX_PER_DAY
+        });
+    }
+    if ("bucketPrefix" in input) {
+        const prefix = requireString(input.bucketPrefix, "bucketPrefix", {
+            min: 1,
+            max: PROVISION_MAX_BUCKET_AFFIX_LENGTH
+        });
+        if (!PROVISION_PREFIX_RE.test(prefix)) {
+            throw badRequest("El campo bucketPrefix sólo admite minúsculas, números y guiones.");
+        }
+        output.bucketPrefix = prefix;
+    }
+    if ("bucketSuffix" in input) {
+        const suffix = requireString(input.bucketSuffix, "bucketSuffix", {
+            min: 0,
+            max: PROVISION_MAX_BUCKET_AFFIX_LENGTH
+        });
+        if (!PROVISION_SUFFIX_RE.test(suffix)) {
+            throw badRequest("El campo bucketSuffix sólo admite minúsculas, números y guiones.");
+        }
+        output.bucketSuffix = suffix;
+    }
+    if (output.bucketPrefix !== undefined || output.bucketSuffix !== undefined) {
+        const inputConfig = input.bucketPrefix !== undefined || input.bucketSuffix !== undefined;
+        if (inputConfig) {
+            const prefix = output.bucketPrefix ?? "";
+            const suffix = output.bucketSuffix ?? "";
+            if (!prefix && !suffix) throw badRequest("La configuración de buckets no puede quedar vacía.");
+            if (prefix) validateProvisionBucketShape(prefix, suffix);
+        }
+    }
+    return output;
+}
+
+export function validateProvisionRunInput(body) {
+    const input = requireObject(body);
+    const output = {};
+    if ("count" in input) {
+        output.count = requireInteger(input.count, "count", {
+            min: PROVISION_MIN_BATCH_SIZE,
+            max: PROVISION_MAX_BATCH_SIZE
+        });
+    }
+    if ("idempotencyKey" in input) {
+        const key = requireString(input.idempotencyKey, "idempotencyKey", { min: 1, max: 120 });
+        if (!/^[A-Za-z0-9._:-]+$/.test(key)) {
+            throw badRequest("El campo idempotencyKey contiene caracteres no válidos.");
+        }
+        output.idempotencyKey = key;
+    }
+    return output;
+}
+
+export function validateProvisionCompleteInput(body) {
+    const input = requireObject(body);
+    const email = requireString(input.email, "email", { min: 3, max: 200 }).toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw badRequest("El campo email no es válido.");
+    }
+    const password = String(input.password ?? "");
+    if (password.length < 12 || password.length > 200) {
+        throw badRequest("El campo password no cumple la longitud requerida.");
+    }
+    const accessKeyId = requireString(input.accessKeyId, "accessKeyId", { min: 8, max: 200 });
+    const secretAccessKey = requireString(input.secretAccessKey, "secretAccessKey", { min: 8, max: 400 });
+    if (!accessKeyId.startsWith("tid_") || !secretAccessKey.startsWith("tsec_")) {
+        throw badRequest("Las credenciales de Tigris deben empezar con tid_ y tsec_.");
+    }
+    const output = { email, password, accessKeyId, secretAccessKey };
+    if ("accountId" in input && input.accountId !== null && input.accountId !== "") {
+        output.accountId = requireString(input.accountId, "accountId", { min: 2, max: 80 });
+    }
+    return output;
+}
+
+export function validateProvisionFailInput(body) {
+    const input = requireObject(body);
+    return { error: requireString(input.error, "error", { min: 1, max: 200 }) };
 }

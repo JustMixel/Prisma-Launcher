@@ -8,6 +8,7 @@ export const SETTINGS_KEYS = {
     modsPath: "prisma-mods-path",
     rememberTab: "prisma-remember-tab",
     startupTab: "prisma-startup-tab",
+    activeRole: "prisma-active-role",
     lastTab: "prisma-last-tab"
 };
 
@@ -21,10 +22,11 @@ const DEFAULTS = {
     [SETTINGS_KEYS.modsPath]: "",
     [SETTINGS_KEYS.rememberTab]: "true",
     [SETTINGS_KEYS.startupTab]: "home",
+    [SETTINGS_KEYS.activeRole]: "",
     [SETTINGS_KEYS.lastTab]: "home"
 };
 
-export const TABS = ["home", "store", "library", "downloads", "configuration", "creator"];
+export const TABS = ["home", "store", "library", "downloads", "configuration", "creator", "dashboard"];
 
 export function readSetting(key)
 {

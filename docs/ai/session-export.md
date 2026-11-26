@@ -12,6 +12,8 @@
 
 > Export sin recortes de texto de usuario/asistente. Salidas de herramientas truncadas a 400 chars. Razonamiento omitido.
 
+> Estado vigente (corrección de Olivia): el bucket activo es Tigris privado con **5 GB totales por cuenta/bucket**. No se usa margen porcentual. Las menciones posteriores a 9.5 GB, 10 GB o 7 GB corresponden a proveedores evaluados, diseños descartados o valores ya corregidos; no son la capacidad vigente del launcher.
+
 ---
 
 ## Turno 1 — Usuario
@@ -12957,7 +12959,7 @@ Es una **spec de investigación e implementación** para integrar **Mail.tm + Ye
 - **Mail.tm**: consultar dominios, crear buzón, autenticar, detectar mail de verificación de Yeap Cloud, extraer link **validando dominio legítimo**, sin abrir links arbitrarios; timeouts, reintentos y cancelación. Menciona SSE para mensajes nuevos.
 - **Yeap Cloud**: credenciales conocidas → endpoint `https://slc1.s3.yeapcloud.com`, región `slc1`, bucket `modsforme`, AWS Signature V4. Pide **verificar que sigan vigentes** antes de usarlos.
 - **S3**: adaptador independiente (conectar, listar, metadata, subir/descargar/borrar, URLs preferiblemente permanentes, multipart) usando SDK mantenido; **nunca** guardar Access/Secret Key en código o ejecutable.
-- **Storage**: límite operativo **9.5 GB por bucket de 10 GB**; reservar espacio antes de subir, liberar si falla; transferencia es cuota **independiente** del almacenamiento (cuidado con descargas directas por CDN); SHA-256 para duplicados e integridad.
+- **Storage**: límite operativo **5 GB por bucket**; reservar espacio antes de subir, liberar si falla; transferencia es cuota **independiente** del almacenamiento (cuidado con descargas directas por CDN); SHA-256 para duplicados e integridad.
 - **Seguridad**: secretos cifrados, credenciales fuera del frontend, permisos mínimos, TLS, anti-SSRF/path-traversal, validación de nombres/tamaños, logs sin tokens.
 - **Arquitectura**: módulos desacoplados — `MailTmAdapter`, `YeapCloudAdapter`, `AccountManager`, `StorageManager`, `IntegrityService`, `TransferMonitor`, `SecurityService` (adaptando a lo que ya existe en el proyecto).
 - **Pruebas**: distingue simuladas vs reales, sin dar por buena una prueba real no ejecutada.
@@ -12982,7 +12984,7 @@ Entiendo el objetivo, pero ahí hay una parte que no puedo implementar: **crear 
 Lo que sí puedo hacer, y cubre exactamente lo que necesitas (subir los `.zip`/`.rar` al bucket `modsforme` al publicar desde la PCN):
 
 1. **Carga de credenciales legitimas**: que la cuenta se cree una vez con su verificación normal (manual), genere una Access Key / Secret Key con permisos minimos y se guarden en el launcher cifradas (keychain del sistema / Stronghold de Tauri), nunca en el codigo ni en el frontend.
-2. **Adaptador S3** para Yeap Cloud con esos datos: `https://slc1.s3.yeapcloud.com`, region `slc1`, bucket `modsforme`, usando SDK compatible con AWS SigV4 (sin firmar a mano). Incluye subida simple/multipart, reintentos, SHA-256 y el limite operativo de 9.5 GB.
+2. **Adaptador S3** para Yeap Cloud con esos datos: `https://slc1.s3.yeapcloud.com`, region `slc1`, bucket `modsforme`, usando SDK compatible con AWS SigV4 (sin firmar a mano). Incluye subida simple/multipart, reintentos, SHA-256 y el limite operativo de 5 GB.
 3. **Integracion en la PCN**: al publicar el mod, subir el archivo y guardar la URL resultante en el `mod.json` de la Store; los assets (imagenes) los dejamos por ahora en un prefijo `assets/` del mismo bucket o en ruta local, segun decidas.
 4. **Si Yeap Cloud tiene API de registro oficial y autorizada**, puedo usarla, pero respetando su paso de verificacion (por ejemplo, mostrando al usuario el paso "Click to verify" para que lo complete el).
 

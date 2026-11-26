@@ -6,8 +6,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+static PROVISION_AGENT_PID: OnceLock<Mutex<Option<u32>>> = OnceLock::new();
+
+fn provision_agent_pid() -> &'static Mutex<Option<u32>> {
+    PROVISION_AGENT_PID.get_or_init(|| Mutex::new(None))
+}
 
 #[derive(Serialize)]
 pub struct FileEntry {
@@ -1144,6 +1150,160 @@ fn stop_test_process(pid: u32) -> Result<(), String> {
     }
 }
 
+fn terminate_agent(pid: u32) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let status = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .map_err(|error| format!("No se pudo detener el agente: {}", error))?;
+        if !status.success() {
+            return Ok(());
+        }
+        return Ok(());
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let status = std::process::Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .status()
+            .map_err(|error| format!("No se pudo detener el agente: {}", error))?;
+        if !status.success() {
+            return Ok(());
+        }
+        Ok(())
+    }
+}
+
+fn agent_alive(pid: u32) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let target = pid.to_string();
+        return std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {}", target), "/NH"])
+            .output()
+            .map(|output| {
+                String::from_utf8_lossy(&output.stdout)
+                    .lines()
+                    .any(|line| line.split_whitespace().any(|token| token == target))
+            })
+            .unwrap_or(false);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        return std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+    }
+}
+
+fn provision_agent_script() -> Result<PathBuf, String> {
+    let relative = PathBuf::from("tools").join("tigris").join("provision-agent.cjs");
+    if let Ok(cwd) = std::env::current_dir() {
+        let candidate = cwd.join(&relative);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    if let Ok(executable) = std::env::current_exe() {
+        let mut directory = executable.parent();
+        for _ in 0..4 {
+            if let Some(parent) = directory {
+                let candidate = parent.join(&relative);
+                if candidate.is_file() {
+                    return Ok(candidate);
+                }
+                directory = parent.parent();
+            }
+        }
+    }
+    Err(String::from("No se encontró tools/tigris/provision-agent.cjs."))
+}
+
+#[tauri::command]
+fn start_provision_agent(max_items: u32, worker_url: String) -> Result<u32, String> {
+    let lock = provision_agent_pid();
+    let mut guard = lock
+        .lock()
+        .map_err(|_| String::from("El estado del agente de aprovisionamiento está bloqueado."))?;
+
+    if let Some(pid) = *guard {
+        if agent_alive(pid) {
+            return Ok(pid);
+        }
+        let _ = terminate_agent(pid);
+    }
+
+    let script = provision_agent_script()?;
+    let count = max_items.clamp(1, 100);
+    let mut command = std::process::Command::new("node");
+    command
+        .arg(&script)
+        .arg("--loop")
+        .arg(format!("--max-items={}", count))
+        .current_dir(
+            script
+                .parent()
+                .and_then(|parent| parent.parent())
+                .and_then(|parent| parent.parent())
+                .unwrap_or_else(|| std::path::Path::new(".")),
+        )
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+
+    if !worker_url.trim().is_empty() {
+        command.env("STORAGE_WORKER_URL", worker_url.trim());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("No se pudo iniciar el agente de aprovisionamiento: {}", error))?;
+    let pid = child.id();
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    *guard = Some(pid);
+    Ok(pid)
+}
+
+#[tauri::command]
+fn stop_provision_agent() -> Result<bool, String> {
+    let lock = provision_agent_pid();
+    let mut guard = lock
+        .lock()
+        .map_err(|_| String::from("El estado del agente de aprovisionamiento está bloqueado."))?;
+    if let Some(pid) = guard.take() {
+        terminate_agent(pid)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[tauri::command]
+fn provision_agent_status() -> bool {
+    provision_agent_pid()
+        .lock()
+        .ok()
+        .and_then(|guard| guard.as_ref().copied())
+        .map(agent_alive)
+        .unwrap_or(false)
+}
+
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
@@ -1214,7 +1374,10 @@ pub fn run() {
             load_secret,
             delete_secret,
             read_file_chunk,
-            get_file_size
+            get_file_size,
+            start_provision_agent,
+            stop_provision_agent,
+            provision_agent_status
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

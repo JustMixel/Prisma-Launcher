@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import worker from "../worker/index.js";
 import { handleAdmin } from "../worker/src/admin.js";
-import { requireFounder } from "../worker/src/auth.js";
+import { requireFounder, requireRole } from "../worker/src/auth.js";
 import { decryptSecret, encryptSecret, hashPassword, signToken, verifyPassword, verifyToken } from "../worker/src/crypto.js";
 import { handleAuth } from "../worker/src/auth.js";
 import { handleDownload } from "../worker/src/downloads.js";
+import { handleProvision } from "../worker/src/provision.js";
+import { changes } from "../worker/src/repository.js";
 import { handleUploads } from "../worker/src/uploads.js";
-import { MAX_FILE_BYTES, PART_SIZE_BYTES, PRESIGN_SECONDS } from "../worker/config.js";
+import { FEATURE_ROLE_COMBO_ENABLED, MAX_FILE_BYTES, PART_SIZE_BYTES, PRESIGN_SECONDS } from "../worker/config.js";
 
 let failures = 0;
 
@@ -46,7 +48,7 @@ function hexFromBase64(value) {
     return Buffer.from(value, "base64").toString("hex");
 }
 
-function makeRepo({ used = 0, capacity = 10_000_000_000 } = {}) {
+function makeRepo({ used = 0, capacity = 5_000_000_000 } = {}) {
     const account = {
         id: "acc1",
         name: "Prisma Tigris",
@@ -72,8 +74,24 @@ function makeRepo({ used = 0, capacity = 10_000_000_000 } = {}) {
         sessions: [],
         parts: new Map(),
         reservations: new Map(),
-        audit: []
+        audit: [],
+        provisionConfig: {
+            id: "default",
+            enabled: true,
+            intervalHours: 24,
+            batchSize: 2,
+            maxPerDay: 100,
+            bucketPrefix: "prisma-mods-",
+            bucketSuffix: "",
+            nextRunAt: null,
+            updatedAt: new Date().toISOString(),
+            updatedBy: null
+        },
+        provisionJobs: [],
+        provisionItems: [],
+        provisionSecrets: new Map()
     };
+    const clone = (value) => value ? { ...value } : null;
     return {
         state,
         async getUserByUsername(username) {
@@ -95,19 +113,28 @@ function makeRepo({ used = 0, capacity = 10_000_000_000 } = {}) {
             } : null;
         },
         capacitySnapshot() {
-            return state.accounts.map((entry) => ({
-                accountId: entry.id,
-                name: entry.name,
-                provider: entry.provider,
-                status: entry.status,
-                capacityBytes: Number(entry.capacity_bytes),
-                usedBytes: Number(entry.committed_bytes),
-                reservedBytes: Number(entry.reserved_bytes),
-                availableBytes: Math.max(
-                    0,
-                    Number(entry.capacity_bytes) - Number(entry.committed_bytes) - Number(entry.reserved_bytes)
-                )
-            }));
+            return state.accounts.map((entry) => {
+                const usedBytes = Math.max(
+                    Number(entry.committed_bytes || 0),
+                    Number(entry.inventory_bytes || 0)
+                );
+                const reservedBytes = Number(entry.reserved_bytes || 0);
+                return {
+                    accountId: entry.id,
+                    name: entry.name,
+                    provider: entry.provider,
+                    status: entry.status,
+                    capacityBytes: Number(entry.capacity_bytes),
+                    usedBytes,
+                    reservedBytes,
+                    availableBytes: Math.max(
+                        0,
+                        Number(entry.capacity_bytes) - usedBytes - reservedBytes
+                    ),
+                    inventoryBytes: Number(entry.inventory_bytes || 0),
+                    inventoryObjects: Number(entry.inventory_objects || 0)
+                };
+            });
         },
         async getModBySha256(value) {
             return state.mods.find((mod) => mod.sha256 === value && mod.status === "available") || null;
@@ -234,6 +261,229 @@ function makeRepo({ used = 0, capacity = 10_000_000_000 } = {}) {
         },
         async insertAudit(event) {
             state.audit.push({ ...event, metadata: JSON.stringify(event.metadata || {}) });
+        },
+        async getProvisionConfig() {
+            return clone(state.provisionConfig);
+        },
+        async upsertProvisionConfig(next) {
+            Object.assign(state.provisionConfig, next);
+            return clone(state.provisionConfig);
+        },
+        async markProvisionRunScheduled(nextRunAt) {
+            state.provisionConfig.nextRunAt = nextRunAt;
+        },
+        async listProvisionJobs() {
+            return state.provisionJobs.map(clone);
+        },
+        async getProvisionJob(jobId) {
+            return clone(state.provisionJobs.find((job) => job.id === jobId));
+        },
+        async activeProvisionJob() {
+            return clone(state.provisionJobs.find((job) =>
+                ["pending", "running"].includes(job.status) && !job.cancelRequested));
+        },
+        async countProvisionJobsSince(since) {
+            return state.provisionJobs.filter((job) =>
+                job.created_at >= since && job.status !== "cancelled" && !job.cancelRequested).length;
+        },
+        async insertProvisionJob(job) {
+            const existing = state.provisionJobs.find((entry) => entry.idempotencyKey === job.idempotencyKey);
+            if (existing) return { job: clone(existing), created: false };
+            const stored = {
+                ...job,
+                status: "pending",
+                created_count: 0,
+                failed_count: 0,
+                cancelRequested: false,
+                started_at: null,
+                finished_at: null
+            };
+            state.provisionJobs.push(stored);
+            return { job: clone(stored), created: true };
+        },
+        async listProvisionItems({ jobId = null, limit = 500 } = {}) {
+            return state.provisionItems
+                .filter((item) => !jobId || item.job_id === jobId)
+                .slice(0, limit)
+                .map(clone);
+        },
+        async getProvisionItem(itemId) {
+            return clone(state.provisionItems.find((item) => item.id === itemId));
+        },
+        async insertProvisionItems(items) {
+            const now = new Date().toISOString();
+            for (const item of items) {
+                state.provisionItems.push({
+                    ...item,
+                    job_id: item.jobId,
+                    pool_index: item.poolIndex,
+                    email: null,
+                    status: "pending",
+                    attempts: 0,
+                    account_id: null,
+                    error: null,
+                    next_run_at: null,
+                    claimed_at: null,
+                    completed_at: null,
+                    created_at: now,
+                    updated_at: now
+                });
+            }
+        },
+        async claimProvisionItem(now) {
+            const activeIds = new Set(state.provisionJobs
+                .filter((job) => ["pending", "running"].includes(job.status) && !job.cancelRequested)
+                .map((job) => job.id));
+            const item = state.provisionItems.find((entry) =>
+                activeIds.has(entry.job_id) && entry.status === "pending" &&
+                (!entry.next_run_at || entry.next_run_at <= now));
+            if (!item) return null;
+            item.status = "running";
+            item.attempts += 1;
+            item.claimed_at = now;
+            const job = state.provisionJobs.find((entry) => entry.id === item.job_id);
+            if (job && job.status === "pending") {
+                job.status = "running";
+                job.started_at = now;
+            }
+            return clone(item);
+        },
+        async getProvisionSecrets(itemId) {
+            const stored = state.provisionSecrets.get(itemId);
+            return stored ? { item_id: itemId, ...stored } : null;
+        },
+        async completeProvisionItem(itemId, data) {
+            const item = state.provisionItems.find((entry) => entry.id === itemId);
+            if (!item) throw new Error("item missing");
+            const job = state.provisionJobs.find((entry) => entry.id === item.job_id);
+            if (job?.cancelRequested || item.status === "cancelled") throw new Error("cancelled");
+            if (item.status !== "running") throw new Error("not running");
+            if (item.account_id) return clone(item);
+            const now = new Date().toISOString();
+            const accountId = `prov-acc-${state.accounts.length + 1}`;
+            state.accounts.push({
+                id: accountId,
+                name: `Prisma Pool Bucket ${item.poolIndex}`,
+                provider: "tigris",
+                email: data.email,
+                bucket: item.bucket,
+                bucket_id: item.bucket,
+                capacity_bytes: 5_000_000_000,
+                committed_bytes: 0,
+                reserved_bytes: 0,
+                status: "active",
+                notes: "",
+                inventory_bytes: 0,
+                inventory_objects: 0,
+                inventory_at: null,
+                created_at: now,
+                updated_at: now
+            });
+            state.credentials = {
+                id: `prov-cred-${state.accounts.length}`,
+                account_id: accountId,
+                access_key_id: data.accessKeyId,
+                ciphertext: data.secret.ciphertext,
+                iv: data.secret.iv,
+                status: "active",
+                created_at: now,
+                rotated_at: now
+            };
+            state.provisionSecrets.set(item.id, {
+                password_ciphertext: data.password.ciphertext,
+                password_iv: data.password.iv,
+                access_key_id: data.accessKeyId,
+                secret_ciphertext: data.secret.ciphertext,
+                secret_iv: data.secret.iv,
+                created_at: now,
+                updated_at: now
+            });
+            item.status = "completed";
+            item.email = data.email;
+            item.account_id = accountId;
+            item.error = null;
+            item.next_run_at = null;
+            item.completed_at = now;
+            if (job) job.created_count += 1;
+            await this.finalizeProvisionJob(item.job_id);
+            return clone(item);
+        },
+        async failProvisionItem(itemId, { error, nextRunAt, final = false }) {
+            const item = state.provisionItems.find((entry) => entry.id === itemId);
+            if (!item) throw new Error("item missing");
+            item.status = final ? "failed" : "pending";
+            item.error = error;
+            item.next_run_at = final ? null : nextRunAt;
+            if (final) {
+                const job = state.provisionJobs.find((entry) => entry.id === item.job_id);
+                if (job) job.failed_count += 1;
+            }
+            await this.finalizeProvisionJob(item.job_id);
+            return clone(item);
+        },
+        async finalizeProvisionJob(jobId) {
+            const job = state.provisionJobs.find((entry) => entry.id === jobId);
+            if (!job || job.status === "cancelled" || job.cancelRequested) return clone(job);
+            const open = state.provisionItems.some((item) =>
+                item.job_id === jobId && ["pending", "running"].includes(item.status));
+            if (open) return clone(job);
+            job.status = job.failed_count > 0 ? "completed_with_failures" : "completed";
+            job.finished_at = new Date().toISOString();
+            return clone(job);
+        },
+        async cancelProvision(now) {
+            state.provisionConfig.enabled = false;
+            state.provisionConfig.nextRunAt = null;
+            let jobs = 0;
+            for (const job of state.provisionJobs) {
+                if (["pending", "running"].includes(job.status)) {
+                    job.status = "cancelled";
+                    job.cancelRequested = true;
+                    job.finished_at = now;
+                    jobs += 1;
+                }
+            }
+            let items = 0;
+            for (const item of state.provisionItems) {
+                if (["pending", "running"].includes(item.status)) {
+                    item.status = "cancelled";
+                    items += 1;
+                }
+            }
+            return { jobs, items };
+        },
+        async cancelEmptyProvisionJobs() {
+            let cleared = 0;
+            for (const job of state.provisionJobs) {
+                const hasItems = state.provisionItems.some((item) => item.job_id === job.id);
+                if (["pending", "running"].includes(job.status) && !hasItems) {
+                    job.status = "cancelled";
+                    job.cancelRequested = true;
+                    job.finished_at = new Date().toISOString();
+                    cleared += 1;
+                }
+            }
+            return cleared;
+        },
+        async stopProvision(now, nextRunAt) {
+            state.provisionConfig.nextRunAt = nextRunAt;
+            let jobs = 0;
+            for (const job of state.provisionJobs) {
+                if (["pending", "running"].includes(job.status)) {
+                    job.status = "cancelled";
+                    job.cancelRequested = true;
+                    job.finished_at = now;
+                    jobs += 1;
+                }
+            }
+            let items = 0;
+            for (const item of state.provisionItems) {
+                if (["pending", "running"].includes(item.status)) {
+                    item.status = "cancelled";
+                    items += 1;
+                }
+            }
+            return { jobs, items };
         }
     };
 }
@@ -312,6 +562,35 @@ await record("login Founder emite token sin hash", async () => {
     assert.ok(body.token);
     assert.equal(body.user.role, "Founder");
     assert.ok(!JSON.stringify(body).includes(env.FOUNDER_PASSWORD_HASH));
+});
+
+await record("selección de rol emite token con autoridad real", async () => {
+    assert.equal(FEATURE_ROLE_COMBO_ENABLED, true);
+    const repo = makeRepo();
+    const response = await handleAuth(
+        request("/api/auth/select-role", "POST", { role: "developer" }),
+        env,
+        repo,
+        "/api/auth/select-role"
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.user.role, "developer");
+    assert.equal((await verifyToken(env, body.token)).role, "developer");
+    assert.doesNotThrow(() => requireRole(body.user, ["Founder", "developer"]));
+
+    let invalidStatus = null;
+    try {
+        await handleAuth(
+            request("/api/auth/select-role", "POST", { role: "root" }),
+            env,
+            repo,
+            "/api/auth/select-role"
+        );
+    } catch (error) {
+        invalidStatus = error.status;
+    }
+    assert.equal(invalidStatus, 400);
 });
 
 await record("download permanente devuelve 302 y firma bajo demanda", async () => {
@@ -440,7 +719,7 @@ await record("revelar secreto exige confirmación y no audita el valor", async (
     assert.ok(!JSON.stringify(repo.state.audit).includes("tsec_revelado"));
 });
 
-await record("initiate rechaza archivo mayor a 9.5 GB", async () => {
+await record("initiate rechaza archivo mayor a 5 GB", async () => {
     const repo = makeRepo();
     await assert.rejects(() => handleUploads(
         request("/api/uploads/initiate", "POST", {
@@ -456,6 +735,57 @@ await record("initiate rechaza archivo mayor a 9.5 GB", async () => {
         founder
     ));
     assert.equal(repo.state.reservations.size, 0);
+});
+
+await record("inventario mayor que committed reduce capacidad disponible", async () => {
+    const repo = makeRepo({ used: 1_000_000_000 });
+    repo.state.accounts[0].inventory_bytes = 4_500_000_000;
+    const [snapshot] = await repo.capacitySnapshot();
+    assert.equal(snapshot.usedBytes, 4_500_000_000);
+    assert.equal(snapshot.availableBytes, 500_000_000);
+});
+
+await record("initiate rechaza 3.9 GB cuando el bucket tiene 7.5 GB usados", async () => {
+    const repo = makeRepo({ used: 7_500_000_000, capacity: 5_000_000_000 });
+    await assert.rejects(() => handleUploads(
+        request("/api/uploads/initiate", "POST", {
+            fileName: "excedido.zip",
+            sizeBytes: 3_900_000_000,
+            contentType: "application/zip",
+            sha256: sha("b")
+        }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        "/api/uploads/initiate",
+        founder
+    ));
+    assert.equal(repo.state.reservations.size, 0);
+});
+
+await record("revocar credenciales desactiva la cuenta para nuevas subidas", async () => {
+    const repo = makeRepo();
+    repo.state.credentials = {
+        id: "cred1",
+        account_id: "acc1",
+        access_key_id: "tid_ejemplo",
+        status: "active",
+        created_at: new Date().toISOString(),
+        rotated_at: new Date().toISOString()
+    };
+    const pathname = "/api/admin/storage-accounts/acc1/credentials/revoke";
+    const response = await handleAdmin(
+        request(pathname, "POST", { confirmPassword: "secret-pass" }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        pathname,
+        founder
+    );
+    assert.equal(response.status, 200);
+    assert.equal(repo.state.credentials.status, "revoked");
+    const [snapshot] = await repo.capacitySnapshot();
+    assert.equal(snapshot.status, "disabled");
 });
 
 await record("initiate reserva antes de crear multipart y devuelve link permanente", async () => {
@@ -722,6 +1052,361 @@ await record("abort libera reserva y marca la subida cancelada", async () => {
     assert.equal(response.status, 200);
     assert.equal(repo.state.reservations.size, 0);
     assert.equal(repo.state.sessions[0].status, "aborted");
+});
+
+await record("D1 expone cambios en meta.changes y adapters en changes", async () => {
+    assert.equal(changes({ meta: { changes: 1 } }), 1);
+    assert.equal(changes({ changes: 1 }), 1);
+    assert.equal(changes({ changes: 0, meta: { changes: 2 } }), 2);
+    assert.equal(changes({ meta: { changes: 0 } }), 0);
+});
+
+await record("provision exige Founder o developer", async () => {
+    const roles = ["Founder", "developer"];
+    assert.throws(() => requireRole({ role: "member" }, roles));
+    assert.doesNotThrow(() => requireRole({ role: "developer" }, roles));
+    const developerToken = await signToken(env, {
+        id: "dev1",
+        username: "dev",
+        role: "developer"
+    }, 3600);
+    const memberToken = await signToken(env, {
+        id: "member1",
+        username: "member",
+        role: "member"
+    }, 3600);
+    const denied = await worker.fetch(
+        request("/api/admin/provision/status", "GET", null, {
+            Authorization: `Bearer ${memberToken}`
+        }),
+        { ...env, DB: {} }
+    );
+    assert.equal(denied.status, 403);
+    const allowed = await worker.fetch(
+        request("/api/admin/provision/ruta-inexistente", "GET", null, {
+            Authorization: `Bearer ${developerToken}`
+        }),
+        { ...env, DB: {} }
+    );
+    assert.equal(allowed.status, 404);
+});
+
+await record("provision respeta prefijo, sufijo, pool e idempotencia", async () => {
+    const repo = makeRepo();
+    repo.state.accounts.push({
+        ...repo.state.accounts[0],
+        id: "acc2",
+        name: "Prisma Tigris 2",
+        bucket: "prisma-mods-2",
+        bucket_id: "prisma-mods-2"
+    });
+    await handleProvision(
+        request("/api/admin/provision/config", "PATCH", {
+            bucketSuffix: "-pool",
+            batchSize: 2
+        }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        "/api/admin/provision/config",
+        founder
+    );
+    const path = "/api/admin/provision/run";
+    const first = await handleProvision(
+        request(path, "POST", { count: 2, idempotencyKey: "test:lote:1" }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        path,
+        founder
+    );
+    assert.equal(first.status, 200);
+    const body = await first.json();
+    assert.equal(body.created, true);
+    assert.deepEqual(body.items.map((item) => item.bucket), [
+        "prisma-mods-3-pool",
+        "prisma-mods-4-pool"
+    ]);
+    assert.deepEqual(body.items.map((item) => item.poolIndex), [3, 4]);
+    const second = await handleProvision(
+        request(path, "POST", { count: 2, idempotencyKey: "test:lote:1" }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        path,
+        founder
+    );
+    const repeated = await second.json();
+    assert.equal(repeated.created, false);
+    assert.equal(repeated.job.id, body.job.id);
+    assert.equal(repo.state.provisionJobs.length, 1);
+    assert.equal(repo.state.provisionItems.length, 2);
+});
+
+await record("provision completa cuenta nueva sin tocar cuentas existentes", async () => {
+    const repo = makeRepo();
+    repo.state.accounts.push({
+        ...repo.state.accounts[0],
+        id: "acc2",
+        name: "Prisma Tigris 2",
+        bucket: "prisma-mods-2",
+        bucket_id: "prisma-mods-2"
+    });
+    const existing = JSON.stringify(repo.state.accounts);
+    const accessKeyId = "tid_test_pool_key";
+    const secretAccessKey = `tsec_${"a".repeat(24)}`;
+    const password = "password-larga-de-prueba";
+    const runPath = "/api/admin/provision/run";
+    await handleProvision(
+        request(runPath, "POST", { count: 1 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        runPath,
+        founder
+    );
+    const claimed = await repo.claimProvisionItem(new Date().toISOString());
+    assert.equal(claimed.status, "running");
+    const completePath = `/api/admin/provision/items/${claimed.id}/complete`;
+    const response = await handleProvision(
+        request(completePath, "POST", {
+            email: "pool.test@ejemplo.com",
+            password,
+            accessKeyId,
+            secretAccessKey
+        }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        completePath,
+        founder
+    );
+    assert.equal(response.status, 200);
+    const item = (await response.json()).item;
+    assert.equal(item.status, "completed");
+    assert.equal(item.bucket, "prisma-mods-3");
+    assert.equal(item.email, "pool.test@ejemplo.com");
+    assert.equal(repo.state.accounts.length, 3);
+    const created = repo.state.accounts[2];
+    assert.equal(created.name, "Prisma Pool Bucket 3");
+    assert.equal(created.bucket, "prisma-mods-3");
+    assert.equal(Number(created.capacity_bytes), 5_000_000_000);
+    assert.deepEqual(repo.state.accounts.slice(0, 2), JSON.parse(existing));
+    const snapshot = await repo.capacitySnapshot();
+    assert.equal(snapshot.length, 3);
+    assert.ok(snapshot.some((account) => account.accountId === created.id));
+
+    const statusPath = "/api/admin/provision/status";
+    const status = await handleProvision(
+        request(statusPath, "GET", null, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        statusPath,
+        founder
+    );
+    const statusBody = JSON.stringify(await status.json());
+    assert.ok(!statusBody.includes(password));
+    assert.ok(!statusBody.includes(secretAccessKey));
+
+    const revealPath = `/api/admin/provision/items/${claimed.id}/reveal`;
+    const revealed = await handleProvision(
+        request(revealPath, "POST", { confirmPassword: "secret-pass" }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        revealPath,
+        founder
+    );
+    assert.equal(revealed.status, 200);
+    const secrets = await revealed.json();
+    assert.equal(secrets.password, password);
+    assert.equal(secrets.secretAccessKey, secretAccessKey);
+    assert.ok(!JSON.stringify(repo.state.audit).includes(password));
+    assert.ok(!JSON.stringify(repo.state.audit).includes(secretAccessKey));
+});
+
+await record("cancel frena la corrida sin borrar cuentas ni buckets creados", async () => {
+    const repo = makeRepo();
+    const runPath = "/api/admin/provision/run";
+    const run = await handleProvision(
+        request(runPath, "POST", { count: 2 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        runPath,
+        founder
+    );
+    const started = await run.json();
+    const before = repo.state.accounts.length;
+    const cancelPath = "/api/admin/provision/cancel";
+    const cancelled = await handleProvision(
+        request(cancelPath, "POST", {}, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        cancelPath,
+        founder
+    );
+    assert.equal(cancelled.status, 200);
+    const body = await cancelled.json();
+    assert.equal(body.config.enabled, false);
+    assert.equal(body.config.nextRunAt, null);
+    assert.equal(body.jobs, 1);
+    assert.equal(body.items, 2);
+    assert.equal(repo.state.provisionJobs[0].status, "cancelled");
+    assert.ok(repo.state.provisionItems.every((item) => item.status === "cancelled"));
+    assert.equal(repo.state.accounts.length, before);
+    assert.deepEqual(repo.state.accounts.map((account) => account.bucket), ["prisma-mods"]);
+    assert.equal(started.items.length, 2);
+});
+
+await record("detener corrida conserva la programación del Worker", async () => {
+    const repo = makeRepo();
+    const runPath = "/api/admin/provision/run";
+    await handleProvision(
+        request(runPath, "POST", { count: 2 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        runPath,
+        founder
+    );
+    const stopPath = "/api/admin/provision/stop";
+    const response = await handleProvision(
+        request(stopPath, "POST", {}, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        stopPath,
+        founder
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.jobs, 1);
+    assert.equal(body.items, 2);
+    assert.equal(body.config.enabled, true);
+    assert.ok(Date.parse(body.config.nextRunAt) > Date.now());
+    assert.ok(repo.state.provisionItems.every((item) => item.status === "cancelled"));
+});
+
+await record("corridas manuales repetidas crean jobs distintos con items", async () => {
+    const repo = makeRepo();
+    const path = "/api/admin/provision/run";
+    const first = await handleProvision(
+        request(path, "POST", { count: 1 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        path,
+        founder
+    );
+    const firstBody = await first.json();
+    assert.equal(firstBody.created, true);
+    assert.equal(firstBody.items.length, 1);
+
+    const stopPath = "/api/admin/provision/stop";
+    await handleProvision(
+        request(stopPath, "POST", {}, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        stopPath,
+        founder
+    );
+
+    const second = await handleProvision(
+        request(path, "POST", { count: 1 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        path,
+        founder
+    );
+    const secondBody = await second.json();
+    assert.equal(secondBody.created, true);
+    assert.notEqual(secondBody.job.id, firstBody.job.id);
+    assert.equal(secondBody.items.length, 1);
+    assert.equal(repo.state.provisionJobs.length, 2);
+});
+
+await record("job pendiente sin items se sanea y no bloquea el pool", async () => {
+    const repo = makeRepo();
+    repo.state.provisionJobs.push({
+        id: "stale-job",
+        idempotencyKey: "stale:key",
+        status: "pending",
+        requested_count: 20,
+        created_count: 0,
+        failed_count: 0,
+        cancelRequested: false,
+        created_at: "2026-11-25T00:00:00.000Z",
+        started_at: null,
+        finished_at: null,
+        next_run_at: null
+    });
+    const path = "/api/admin/provision/run";
+    const response = await handleProvision(
+        request(path, "POST", { count: 1 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        path,
+        founder
+    );
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.created, true);
+    assert.notEqual(body.job.id, "stale-job");
+    assert.equal(body.items.length, 1);
+    assert.equal(repo.state.provisionJobs.find((job) => job.id === "stale-job").status, "cancelled");
+});
+
+await record("fallos aplican backoff y cierran la tarea tras el tope", async () => {
+    const repo = makeRepo();
+    const runPath = "/api/admin/provision/run";
+    await handleProvision(
+        request(runPath, "POST", { count: 1 }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        runPath,
+        founder
+    );
+    const firstClaim = await repo.claimProvisionItem(new Date().toISOString());
+    const failPath = `/api/admin/provision/items/${firstClaim.id}/fail`;
+    const firstFail = await handleProvision(
+        request(failPath, "POST", { error: "turnstile temporal" }, authHeaders),
+        env,
+        repo,
+        makeProvider(),
+        failPath,
+        founder
+    );
+    const retried = (await firstFail.json()).item;
+    assert.equal(retried.status, "pending");
+    assert.equal(retried.attempts, 1);
+    assert.ok(Date.parse(retried.nextRunAt) > Date.now());
+
+    let last = retried;
+    for (let attempt = 2; attempt <= 5; attempt += 1) {
+        const item = repo.state.provisionItems[0];
+        item.next_run_at = null;
+        await repo.claimProvisionItem(new Date().toISOString());
+        const failed = await handleProvision(
+            request(failPath, "POST", { error: "turnstile temporal" }, authHeaders),
+            env,
+            repo,
+            makeProvider(),
+            failPath,
+            founder
+        );
+        last = (await failed.json()).item;
+    }
+    assert.equal(last.status, "failed");
+    assert.equal(last.attempts, 5);
+    assert.equal(repo.state.provisionJobs[0].status, "completed_with_failures");
+    assert.equal(repo.state.provisionJobs[0].failed_count, 1);
 });
 
 if (failures > 0) {

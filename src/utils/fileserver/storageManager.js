@@ -10,21 +10,32 @@ import {
     MAX_PRESIGN_SECONDS,
     SIGN_BATCH_SIZE,
     abortUpload,
+    cancelProvision,
     clearStorageToken,
+    completeProvisionItem,
     completeUpload,
     createStorageAccount,
     deleteStorageAccount,
+    failProvisionItem,
     getStorageToken,
     initiateUpload,
     isStorageConfigured,
+    nextProvisionItem,
+    patchProvisionConfig,
     permanentDownloadUrl,
+    provisionConfig,
+    provisionStatus,
     refreshStorageInventory,
+    revealProvisionSecrets,
     revealStorageCredentials,
     revokeStorageCredentials,
     rotateStorageCredentials,
+    runProvision,
+    selectStorageRole,
     setStorageToken,
     setStorageWorkerUrl,
     signUploadParts,
+    stopProvision,
     storageAccounts,
     storageAudit,
     storageCapacity,
@@ -39,27 +50,38 @@ import {
 export {
     MAX_PRESIGN_SECONDS,
     SIGN_BATCH_SIZE,
+    cancelProvision,
     clearStorageToken,
+    completeProvisionItem,
     createStorageAccount,
     deleteStorageAccount,
+    failProvisionItem,
     getStorageToken,
     isStorageConfigured,
+    nextProvisionItem,
+    patchProvisionConfig,
     permanentDownloadUrl,
+    provisionConfig,
+    provisionStatus,
     refreshStorageInventory,
+    revealProvisionSecrets,
     revealStorageCredentials,
     revokeStorageCredentials,
     rotateStorageCredentials,
+    runProvision,
+    selectStorageRole,
     setStorageToken,
     setStorageWorkerUrl,
     storageAccounts,
     storageAudit,
     storageSession,
     storageWorkerUrl,
+    stopProvision,
     updateStorageAccount
 };
 
-export const MAX_FILE_BYTES = 9_500_000_000;
-export const MAX_TOTAL_BYTES = 10_000_000_000;
+export const MAX_FILE_BYTES = 5_000_000_000;
+export const MAX_TOTAL_BYTES = 5_000_000_000;
 export const PART_SIZE_BYTES = 64 * 1024 * 1024;
 const MAX_UPLOAD_ATTEMPTS = 3;
 
@@ -251,14 +273,21 @@ export async function uploadPackage(localPath, {
     let completed = false;
 
     try {
-        onStep("Midiendo el archivo y calculando SHA-256...");
-        const { size, sha256Hex } = await hashLocalFile(localPath);
-        if (!size) fail("El archivo está vacío.", "lectura");
+        onStep("Midiendo el archivo y consultando la capacidad disponible...");
+        const size = await getLocalFileSize(localPath);
+        if (!Number.isFinite(size) || size <= 0) fail("El archivo está vacío.", "lectura");
 
         const usage = await checkStorageUsage();
         const usedBytes = Number(usage.bytes || 0) + Number(usage.reservedBytes || 0);
         const check = checkUploadSize(size, usedBytes);
         if (!check.ok) failSize(check);
+
+        onStep("Calculando SHA-256...");
+        const hashed = await hashLocalFile(localPath);
+        if (Number(hashed.size) !== size) {
+            fail("El archivo local cambió de tamaño durante el cálculo del hash.", "lectura");
+        }
+        const sha256Hex = hashed.sha256Hex;
 
         onStep("Solicitando la reserva de capacidad al backend...");
         const initiated = await initiateUpload({

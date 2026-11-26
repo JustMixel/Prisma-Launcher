@@ -1,9 +1,11 @@
+import { PROVISION_ROLES } from "./config.js";
 import { handleAdmin } from "./src/admin.js";
-import { handleAuth, requireFounder, requireUser } from "./src/auth.js";
+import { handleAuth, requireFounder, requireRole, requireUser } from "./src/auth.js";
 import { HttpError } from "./src/errors.js";
 import { handleDownload } from "./src/downloads.js";
 import { corsHeaders, json } from "./src/http.js";
 import { TigrisStorageProvider } from "./src/provider.js";
+import { handleProvision } from "./src/provision.js";
 import { Repository } from "./src/repository.js";
 import { handleUploads } from "./src/uploads.js";
 
@@ -70,6 +72,20 @@ export default {
                 const user = await requireUser(request, env, repository);
                 const uploadResponse = await handleUploads(request, env, repository, provider, pathname, user);
                 if (uploadResponse) return uploadResponse;
+            }
+
+            if (pathname.startsWith("/api/admin/provision/")) {
+                const user = await requireUser(request, env, repository);
+                requireRole(user, PROVISION_ROLES);
+                const provisionResponse = await handleProvision(
+                    request,
+                    env,
+                    repository,
+                    provider,
+                    pathname,
+                    user
+                );
+                if (provisionResponse) return provisionResponse;
             }
 
             if (pathname.startsWith("/api/admin/")) {

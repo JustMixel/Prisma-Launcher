@@ -22,7 +22,10 @@ function audit(repository, user, action, targetType, targetId, metadata = {}) {
 
 function publicAccount(account, credential) {
     const capacityBytes = Number(account.capacity_bytes);
-    const usedBytes = Number(account.committed_bytes || 0);
+    const usedBytes = Math.max(
+        Number(account.committed_bytes || 0),
+        Number(account.inventory_bytes || 0)
+    );
     const reservedBytes = Number(account.reserved_bytes || 0);
     return {
         id: account.id,
@@ -125,7 +128,7 @@ export async function handleAdmin(request, env, repository, provider, pathname, 
         if (request.method === "POST") {
             const body = await readJson(request);
             const input = validateAccountInput(body);
-            await provider.verifyCredentials(input.accessKeyId, input.secretAccessKey);
+            await provider.verifyCredentials(input.accessKeyId, input.secretAccessKey, input.bucket);
             const encrypted = await encryptSecret(env, input.secretAccessKey);
             const now = new Date().toISOString();
             const created = await repository.insertAccount({
@@ -224,7 +227,7 @@ export async function handleAdmin(request, env, repository, provider, pathname, 
         ["PATCH", "POST"].includes(request.method)) {
         const body = await readJson(request);
         const input = credentialInput(body);
-        await provider.verifyCredentials(input.accessKeyId, input.secretAccessKey);
+        await provider.verifyCredentials(input.accessKeyId, input.secretAccessKey, account.bucket);
         const encrypted = await encryptSecret(env, input.secretAccessKey);
         const now = new Date().toISOString();
         await repository.upsertCredentials({
@@ -254,8 +257,11 @@ export async function handleAdmin(request, env, repository, provider, pathname, 
         }
         if (!credential) throw notFound("La cuenta no tiene credenciales.");
         await repository.setCredentialStatus(accountId, "revoked");
-        await audit(repository, user, "credentials.revoked", "storage-account", accountId);
-        return json(request, env, { ok: true });
+        await repository.updateAccount(accountId, { status: "disabled" });
+        await audit(repository, user, "credentials.revoked", "storage-account", accountId, {
+            accountStatus: "disabled"
+        });
+        return json(request, env, { ok: true, accountStatus: "disabled" });
     }
 
     if (action === "inventory" && request.method === "GET") {

@@ -213,6 +213,14 @@
   z-index: 0;
 }
 
+.dashboard-error {
+  margin: 18px 28px 0;
+  padding: 12px 14px;
+  color: #ffffff;
+  background-color: rgba(179, 45, 45, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
 .download-badge {
     display: inline-flex;
     align-items: center;

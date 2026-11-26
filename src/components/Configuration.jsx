@@ -4,6 +4,9 @@ import pfpTest from "../assets/pfp-test.png";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import { isValidName } from "../utils/name.js";
 import { SETTINGS_KEYS, TABS } from "../utils/settings.js";
+import { getSession } from "../utils/session.js";
+import { selectStorageRole } from "../utils/fileserver/storageManager.js";
+import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, LAUNCHER_ROLES, normalizedRole, roleLabel } from "../utils/roles.js";
 import { COLOR_GROUPS, lightenHex } from "../utils/colors.js";
 import styles from "./Configuration.module.css";
 
@@ -61,7 +64,7 @@ function readStoredPicture()
     }
 }
 
-function Configuration({ userName, onNameChange, profilePicture, onPictureChange, settings, onSettingChange })
+function Configuration({ userName, onNameChange, profilePicture, onPictureChange, settings, onSettingChange, onOpenDashboard = () => {} })
 {
     const [name, setName] = useState(userName || "");
     const [saving, setSaving] = useState(false);
@@ -73,6 +76,7 @@ function Configuration({ userName, onNameChange, profilePicture, onPictureChange
     const [modsPath, setModsPath] = useState(settings.modsPath || "");
     const [aparienciaTab, setAparienciaTab] = useState("colores");
     const colorOverrides = settings.colorOverrides || {};
+    const activeRole = normalizedRole(settings.activeRole || getSession()?.role || "member");
 
     const valid = isValidName(name);
     const changed = name.trim() !== (userName || "");
@@ -226,6 +230,20 @@ function Configuration({ userName, onNameChange, profilePicture, onPictureChange
         setNotice("Carpeta de mods guardada.");
     }
 
+    async function handleRoleChange(event)
+    {
+        const role = event.target.value;
+        onSettingChange(SETTINGS_KEYS.activeRole, role);
+        setError("");
+        setNotice("");
+        try {
+            await selectStorageRole(role);
+            setNotice(`Rol ${roleLabel(role)} autorizado en el Worker.`);
+        } catch (roleError) {
+            setError(roleError.message);
+        }
+    }
+
     return (
         <div className={styles["config"]}>
             <header className={styles["header"]}>
@@ -285,11 +303,40 @@ function Configuration({ userName, onNameChange, profilePicture, onPictureChange
                     <p className={styles["hint"]}>Este nombre aparece en la barra lateral.</p>
                 </form>
 
-                <div className={styles["role-row"]}>
-                    <span>Rol activo</span>
-                    <strong>Miembro</strong>
-                </div>
             </section>
+
+            {FEATURE_ROLE_COMBO_ENABLED && (
+                <section className={styles["card"]}>
+                    <h2>Cuentas</h2>
+
+                    <div className={styles["setting-block"]}>
+                        <label className={styles["label"]} htmlFor="active-role">Rol activo</label>
+                        <select
+                            id="active-role"
+                            className={styles["select"]}
+                            value={activeRole}
+                            onChange={handleRoleChange}
+                        >
+                            {LAUNCHER_ROLES.map((entry) => (
+                                <option key={entry.value} value={entry.value}>{entry.label}</option>
+                            ))}
+                        </select>
+                        <p className={styles["hint"]}>
+                            Rol activo: {roleLabel(activeRole)} · acceso al dashboard:{" "}
+                            {canOpenDashboard(activeRole) ? "autorizado" : "denegado"}.
+                        </p>
+                        {canOpenDashboard(activeRole) && (
+                            <button
+                                type="button"
+                                className={styles["btn"]}
+                                onClick={onOpenDashboard}
+                            >
+                                Abrir dashboard
+                            </button>
+                        )}
+                    </div>
+                </section>
+            )}
 
             <section className={styles["card"]}>
                 <h2>Apariencia</h2>

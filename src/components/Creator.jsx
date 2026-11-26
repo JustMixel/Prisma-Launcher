@@ -7,6 +7,7 @@ import testCrop from "../assets/modRender.png";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import { CATEGORIES } from "./AddLocalMod.jsx";
 import { clearSession, getSession, saveSession } from "../utils/session.js";
+import { canOpenDashboard, resolveEffectiveRole } from "../utils/roles.js";
 import {
     checkStorageUsage,
     clearStorageToken,
@@ -19,6 +20,7 @@ import {
     refreshStorageInventory,
     revokeStorageCredentials,
     rotateStorageCredentials,
+    selectStorageRole,
     storageAccounts,
     storageAudit,
     storageSession,
@@ -169,7 +171,7 @@ function jsonOptions(method, body) {
     };
 }
 
-function Creator({ onNavigate })
+function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
 {
     const [session, setSession] = useState(getSession);
     const isDeveloper = session?.role === "developer";
@@ -221,7 +223,7 @@ function Creator({ onNavigate })
         provider: "tigris",
         email: "",
         bucket: "prisma-mods",
-        capacityBytes: "10000000000",
+        capacityBytes: "5000000000",
         notes: "",
         accessKeyId: "",
         secretAccessKey: ""
@@ -247,6 +249,8 @@ function Creator({ onNavigate })
     const testLogRef = useRef(null);
     const fsAbortRef = useRef(null);
     const fsConnected = Boolean(fsUser);
+    const effectiveRole = resolveEffectiveRole(role, fsUser?.role);
+    const canManageStorage = canOpenDashboard(effectiveRole);
 
     useEffect(() => {
         if (!isDeveloper) {
@@ -452,10 +456,9 @@ function Creator({ onNavigate })
     }
 
     // File Server: la sesión vive en el Worker, nunca en el bundle.
+    // Se carga también en la vista de lista para que el gate del dashboard
+    // use el rol firmado por el Worker apenas entra a Creator.
     useEffect(() => {
-        if (view !== "form") {
-            return;
-        }
         let cancelled = false;
         (async () => {
             if (!isStorageConfigured()) {
@@ -522,10 +525,13 @@ function Creator({ onNavigate })
                 username: fsLoginUser.trim(),
                 password: fsLoginPass
             });
-            setFsUser(user);
+            const roleUser = effectiveRole !== user.role
+                ? await selectStorageRole(effectiveRole)
+                : user;
+            setFsUser(roleUser);
             setFsLoginPass("");
             setFsUsage(await checkStorageUsage());
-            setFsStep(`Sesión iniciada como ${user.username}.`);
+            setFsStep(`Sesión iniciada como ${roleUser.username}.`);
         } catch (fsError) {
             fsFail(fsError.message, "sesión");
         } finally {
@@ -1228,6 +1234,22 @@ function Creator({ onNavigate })
             <header className={styles["welcome-bar"]}>
                 <h1 className={styles["welcome"]}>¡Bienvenido, {session.displayName}!</h1>
                 <div className={styles["header-buttons"]}>
+                    {canManageStorage && (
+                        <button
+                            type="button"
+                            className={styles["icon-btn"]}
+                            title="Prisma Dashboard Manager"
+                            aria-label="Prisma Dashboard Manager"
+                            onClick={() => { setError(""); onOpenDashboard(); }}
+                        >
+                            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="7" height="9" />
+                                <rect x="14" y="3" width="7" height="5" />
+                                <rect x="14" y="12" width="7" height="9" />
+                                <rect x="3" y="16" width="7" height="5" />
+                            </svg>
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={styles["icon-btn"]}
@@ -1734,8 +1756,9 @@ function Creator({ onNavigate })
 
                             <p className={styles["field-hint"]}>
                                 El bucket es privado. El Worker firma cada parte por una hora, Tigris valida SHA-256 y
-                                el enlace permanente redirige con una firma nueva. Límites duros:{" "}
-                                <b>9.5 GB por archivo y 10 GB en total</b>.
+                                el enlace permanente redirige con una firma nueva. Capacidad vigente:{" "}
+                                <b>5 GB totales por bucket/cuenta, sin margen artificial</b>. El archivo solo entra
+                                si cabe entero en la capacidad disponible de la cuenta asignada.
                             </p>
 
                             {!isStorageConfigured() && (
@@ -1780,7 +1803,7 @@ function Creator({ onNavigate })
                                 <p className={styles["field-hint"]}>
                                     Capacidad: {(fsUsage.bytes / 1_000_000_000).toFixed(2)} GB usados
                                     {" · "}{(fsUsage.reservedBytes / 1_000_000_000).toFixed(2)} GB reservados
-                                    {" · "}{fsUsage.objects} objetos · tope 10 GB
+                                    {" · "}{fsUsage.objects} objetos · tope 5 GB
                                 </p>
                             )}
 
@@ -2229,6 +2252,7 @@ function Creator({ onNavigate })
                         onCancel={() => setShotsDialog(false)}
                     />
                 )}
+
             </div>
         );
     }

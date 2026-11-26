@@ -91,6 +91,9 @@ export async function handleUploads(request, env, repository, provider, pathname
             throw conflict("No hay capacidad disponible para este archivo.");
         }
         const account = accounts[0];
+        if (sizeBytes > Number(account.capacityBytes)) {
+            throw conflict("El archivo supera la capacidad autorizada de la cuenta de destino.");
+        }
         const publicId = uuid();
         const uploadId = uuid();
         const objectKey = objectKeyFor(publicId, fileName);

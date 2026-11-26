@@ -1,4 +1,4 @@
-import { SESSION_TTL_SECONDS } from "../config.js";
+import { AUTH_ROLES, FEATURE_ROLE_COMBO_ENABLED, SESSION_TTL_SECONDS } from "../config.js";
 import { signToken, verifyPassword, verifyToken } from "./crypto.js";
 import { badRequest, forbidden, unauthorized } from "./errors.js";
 import { bearerToken, json, rateLimit, readJson } from "./http.js";
@@ -8,7 +8,13 @@ function normalizeRole(role) {
     if (text === "founder") return "Founder";
     if (text === "developer") return "developer";
     if (text === "tester") return "tester";
+    if (text === "activated") return "activated";
     return "member";
+}
+
+function resolveSelectedRole(value) {
+    const text = String(value || "").trim();
+    return AUTH_ROLES.find((role) => role.toLowerCase() === text.toLowerCase()) || null;
 }
 
 function publicUser(user) {
@@ -62,7 +68,28 @@ export function requireFounder(user) {
     if (normalizeRole(user.role) !== "Founder") throw forbidden();
 }
 
+export function requireRole(user, roles) {
+    const role = normalizeRole(user?.role);
+    const allowed = Array.isArray(roles) ? roles.map(normalizeRole) : [];
+    if (!allowed.includes(role)) throw forbidden();
+}
+
 export async function handleAuth(request, env, repository, pathname) {
+    if (FEATURE_ROLE_COMBO_ENABLED && pathname === "/api/auth/select-role" && request.method === "POST") {
+        rateLimit(request, "auth");
+        const body = await readJson(request);
+        const selected = resolveSelectedRole(body.role);
+        if (!selected) throw badRequest("Rol no válido.");
+        const user = {
+            id: `role-${selected.toLowerCase()}`,
+            username: `role-${selected.toLowerCase()}`,
+            role: selected,
+            active: true
+        };
+        const token = await signToken(env, user, SESSION_TTL_SECONDS);
+        return json(request, env, { token, user }, 200);
+    }
+
     if (pathname !== "/api/auth/login" || request.method !== "POST") return null;
     rateLimit(request, "auth");
     const body = await readJson(request);
