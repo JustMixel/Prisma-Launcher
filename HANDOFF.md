@@ -1119,3 +1119,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - `tests/agent-root.mjs`: `AGENT_ROOT` ahora resuelve `../tools/tigris` desde `tests/`; `PRISMA_AGENT_ROOT` sigue permitiendo apuntar a otra copia. Los contratos de `sigv4.test.mjs` leen el agente local.
 - Verificación: `node --check` en `tools/tigris/provision-agent.cjs`, `provision/gmail-mailbox.cjs`, el shim y `tests/agent-root.mjs`; `npm test` exit 0.
 - Commit selectivo: solo los archivos copiados, `tests/agent-root.mjs` y este `HANDOFF.md`. No se stagea la eliminación previa de `tools/tigris/verify-upload.mjs` ni los ~100 archivos del resto del bloque. `Bucket Worker/` queda intacto, sin borrados. Sin push.
+
+---
+
+## 79. lib.rs prioriza la copia local del agente (03/12)
+
+- `provision_agent_script()` en `src-tauri/src/lib.rs` ahora prueba primero `tools/tigris/provision-agent.cjs` y deja `Bucket Worker/provision-agent.cjs` como respaldo. Antes, el working tree del bloque tenía el orden invertido: el binario compilado resolvía la copia externa aunque el repo ya tuviera el agente versionado.
+- El ascenso desde el ejecutable subió de 4 a 6 niveles y el mensaje de error nombra ambas rutas en el orden nuevo. `PRISMA_AGENT_ROOT` no interviene: la resolución es por `cwd` y por el directorio del ejecutable.
+- Verificación Rust: `cargo check` exit 0 y `cargo build` exit 0. Único warning: PDB de `libsodium` ausente, preexistente y sin relación.
+- Commit selectivo: solo el hunk de `provision_agent_script()` y este `HANDOFF.md`; el resto de los cambios de `lib.rs` (helpers de proxy, comandos de arranque) sigue sin stagear. Sin push. `Bucket Worker/` intacto.

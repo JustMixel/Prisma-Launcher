@@ -1205,26 +1205,38 @@ fn agent_alive(pid: u32) -> bool {
 }
 
 fn provision_agent_script() -> Result<PathBuf, String> {
-    let relative = PathBuf::from("tools").join("tigris").join("provision-agent.cjs");
+    // La copia versionada en `tools/tigris/` manda: es la que viaja con el repo.
+    // `Bucket Worker/` queda solo como respaldo para instalaciones antiguas que
+    // todavía no tienen el agente local.
+    let relatives = [
+        PathBuf::from("tools").join("tigris").join("provision-agent.cjs"),
+        PathBuf::from("Bucket Worker").join("provision-agent.cjs"),
+    ];
     if let Ok(cwd) = std::env::current_dir() {
-        let candidate = cwd.join(&relative);
-        if candidate.is_file() {
-            return Ok(candidate);
+        for relative in &relatives {
+            let candidate = cwd.join(relative);
+            if candidate.is_file() {
+                return Ok(candidate);
+            }
         }
     }
     if let Ok(executable) = std::env::current_exe() {
         let mut directory = executable.parent();
-        for _ in 0..4 {
+        for _ in 0..6 {
             if let Some(parent) = directory {
-                let candidate = parent.join(&relative);
-                if candidate.is_file() {
-                    return Ok(candidate);
+                for relative in &relatives {
+                    let candidate = parent.join(relative);
+                    if candidate.is_file() {
+                        return Ok(candidate);
+                    }
                 }
                 directory = parent.parent();
             }
         }
     }
-    Err(String::from("No se encontró tools/tigris/provision-agent.cjs."))
+    Err(String::from(
+        "No se encontró tools/tigris/provision-agent.cjs ni Bucket Worker/provision-agent.cjs.",
+    ))
 }
 
 #[tauri::command]
