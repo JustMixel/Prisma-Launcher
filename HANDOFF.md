@@ -2522,3 +2522,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/fr/ja/zh-Hans/ar con interpolación); `tests/testingKanban.test.mjs` y `tests/testingReports.test.mjs` actualizados a las claves vigentes.
 - **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
 - **Checklist §4:** el ítem i18n se reescribe sin `Testing`; sigue abierto por Creator, TestingReports y cuerpo de Configuración/colores.
+
+## 246. i18n de TestingReports: lista, alta, detalle, To-Do y modales (§4, tanda 246)
+
+- **Alcance:** `src/components/UpdateMod/TestingReports.jsx` completo: 99 claves `reports.*` × 15 idiomas (paridad verificada) más reutilización de `common.*`, `testing.*`, `dlcPublish.*` y `updateMod.*`. `SEARCH_FIELDS` pasa a `labelKey`, `reportCountLabel()` se reemplaza por `reportCountKey()` con plurales por idioma, y `formatReportDate` usa el locale del idioma activo. La descripción por defecto de imagen dejó de persistir un literal en español (ahora vacío; la galería sólo muestra el span si existe).
+- **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/de/pt/ja/ar); `tests/testingReports.test.mjs` actualizado en 13 guardas a las claves vigentes.
+- **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
+- **Checklist §4:** el ítem i18n se reescribe sin `TestingReports`; sigue abierto por Creator (proyectos/grupos) y cuerpo de Configuración/colores.

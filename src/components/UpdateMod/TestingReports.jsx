@@ -19,6 +19,7 @@ import ResizeHandles from "../ResizeHandles.jsx";
 import useFloatingWindow from "../../hooks/useFloatingWindow.js";
 import styles from "./Testing.module.css";
 import { shrinkImageDataUrl } from "../../utils/imageResize.js";
+import { useLanguage } from "../../hooks/useLanguage.js";
 
 const REPORT_PLACEHOLDER = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='360'%3E%3Crect width='640' height='360' fill='%23111111'/%3E%3Ctext x='320' y='188' fill='%23777777' font-family='sans-serif' font-size='24' text-anchor='middle'%3ESin%20imagen%3C/text%3E%3C/svg%3E";
 
@@ -30,11 +31,11 @@ const ALL_SECTIONS = "all";
 const NO_SECTION = "none";
 
 const SEARCH_FIELDS = [
-    { value: "name", label: "Nombre" },
-    { value: "tester", label: "Usuario" },
-    { value: "body", label: "Descripción" },
-    { value: "tags", label: "Tags/Etiquetas" },
-    { value: "date", label: "Fecha" }
+    { value: "name", labelKey: "reports.searchName" },
+    { value: "tester", labelKey: "reports.searchTester" },
+    { value: "body", labelKey: "reports.searchBody" },
+    { value: "tags", labelKey: "reports.searchTags" },
+    { value: "date", labelKey: "reports.searchDate" }
 ];
 
 const INLINE_IMAGE_MD = /!\[([^\]]*)\]\((data:image\/[^)\s]+)\)/g;
@@ -46,7 +47,7 @@ function pad(value) {
     return String(value).padStart(2, "0");
 }
 
-function formatReportDate(value) {
+function formatReportDate(value, language) {
     if (!value) {
         return "";
     }
@@ -54,7 +55,9 @@ function formatReportDate(value) {
     if (Number.isNaN(date.getTime())) {
         return String(value);
     }
-    return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} · ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return date.toLocaleString(language || undefined, {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+    });
 }
 
 function reportDateInput(value) {
@@ -68,8 +71,8 @@ function reportDateInput(value) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-function reportCountLabel(count) {
-    return `${count} reporte${count === 1 ? "" : "s"}`;
+function reportCountKey(count) {
+    return count === 1 ? "reports.countOne" : "reports.countMany";
 }
 
 function createLocalId(prefix) {
@@ -105,9 +108,10 @@ function nextImageIndex(list) {
     return max + 1;
 }
 
+// Si no hay descripción se devuelve vacío: la galería sólo muestra el span
+// cuando existe, así no se persiste un literal en español fijo (§246).
 function normalizeImageDescription(value) {
-    const text = String(value || "").trim().slice(0, 400);
-    return text || "Sin descripción";
+    return String(value || "").trim().slice(0, 400);
 }
 
 // El texto guarda tokens cortos (report-image://id); la galería conserva la
@@ -187,6 +191,7 @@ function TestingReports({
     canManage = false,
     onKanbanChange
 }) {
+    const { t, language } = useLanguage();
     const [sections, setSections] = useState([]);
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -266,7 +271,7 @@ function TestingReports({
     const hasFilters = Boolean(reportDate || searchTerm.trim() || activeSectionId !== ALL_SECTIONS);
 
     function sectionLabel(sectionId) {
-        return sections.find((section) => section.id === sectionId)?.name || "Sin sección";
+        return sections.find((section) => section.id === sectionId)?.name || t("reports.noSection");
     }
 
     function reportsInSection(sectionId) {
@@ -296,7 +301,7 @@ function TestingReports({
             } else if (searchField === "tags") {
                 haystack = Array.isArray(report.tags) ? report.tags.join(" ") : "";
             } else if (searchField === "date") {
-                haystack = `${formatReportDate(report.createdAt)} ${report.createdAt || ""}`;
+                haystack = `${formatReportDate(report.createdAt, language)} ${report.createdAt || ""}`;
             }
             return String(haystack || "").toLocaleLowerCase("es").includes(needle);
         });
@@ -474,7 +479,7 @@ function TestingReports({
             const data = await createReportSection(projectId, name);
             if (data?.section) {
                 setSections((previous) => [...previous, data.section]);
-                setNotice(`Sección «${data.section.name}» creada.`);
+                setNotice(t("reports.sectionCreated", { name: data.section.name }));
             }
             setCreatingSection(false);
             setNewSectionName("");
@@ -576,7 +581,7 @@ function TestingReports({
             }
             setDeleteSectionTarget(null);
             setRenamingSectionId(null);
-            setNotice(`Sección «${section.name}» eliminada.`);
+            setNotice(t("reports.sectionDeleted", { name: section.name }));
         } catch (deleteError) {
             setConfirmError(mapApiError(deleteError));
             setError(mapApiError(deleteError));
@@ -624,14 +629,14 @@ function TestingReports({
         try {
             let dataUrl = await invoke("read_file_as_data_url", { path });
             if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
-                setComposerError("El archivo elegido no es una imagen válida.");
+                setComposerError(t("reports.invalidImage"));
                 return;
             }
             if (dataUrl.length > REPORT_IMAGE_MAX_CHARS) {
                 dataUrl = await shrinkImageDataUrl(dataUrl, { max: 1920, quality: 0.88, type: dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg" }) || dataUrl;
             }
             if (dataUrl.length > REPORT_IMAGE_MAX_CHARS) {
-                setComposerError("La imagen es demasiado grande para un reporte (máximo 3 MB).");
+                setComposerError(t("reports.imageTooBig"));
                 return;
             }
             if (target === "cover") {
@@ -654,11 +659,11 @@ function TestingReports({
     function insertBodyImage(url, details = {}) {
         const raw = String(url || "").trim();
         if (!raw) {
-            setComposerError("Elegí un archivo o pegá la URL de una imagen.");
+            setComposerError(t("reports.insertNeedImage"));
             return false;
         }
         if (composerImages.length >= 8) {
-            setComposerError("El cuerpo del reporte admite hasta 8 imágenes.");
+            setComposerError(t("reports.maxBodyImages"));
             return false;
         }
         const entry = {
@@ -673,7 +678,7 @@ function TestingReports({
             alt: entry.name,
             token: `report-image://${entry.id}`
         }) === false) {
-            setComposerError("La imagen no se pudo insertar en el texto.");
+            setComposerError(t("reports.insertFailed"));
             return false;
         }
         setComposerImages((previous) => [...previous, entry]);
@@ -697,7 +702,7 @@ function TestingReports({
             alt: image.name,
             token: `report-image://${image.id}`
         }) === false) {
-            setComposerError("La imagen no se pudo insertar en el texto.");
+            setComposerError(t("reports.insertFailed"));
             return;
         }
         setComposerError("");
@@ -713,14 +718,14 @@ function TestingReports({
 
     async function submitReport(payload) {
         if (!canCreateReport) {
-            throw new Error("Solo el creador del proyecto y sus testers agregados pueden reportar.");
+            throw new Error(t("reports.onlyCreatorTesters"));
         }
         const name = composerName.trim();
         if (!name) {
-            throw new Error("Escribí un nombre para el reporte.");
+            throw new Error(t("reports.needReportName"));
         }
         if (!payload.source.trim()) {
-            throw new Error("Escribí el contenido del reporte.");
+            throw new Error(t("reports.needReportContent"));
         }
         const inline = collectInlineImages(payload.source, payload.format, composerImages);
         const data = await createReport(projectId, {
@@ -741,7 +746,7 @@ function TestingReports({
                 data.report,
                 ...previous.filter((report) => report.id !== data.report.id)
             ]);
-            setNotice(`Reporte «${data.report.name}» creado.`);
+            setNotice(t("reports.reportCreated", { name: data.report.name }));
         }
         closeComposer();
     }
@@ -801,7 +806,7 @@ function TestingReports({
             setReports((previous) => previous.map((report) => (
                 selectedIds.includes(report.id) ? { ...report, sectionId } : report
             )));
-            setNotice(`${reportCountLabel(data?.moved || selectedIds.length)} movidos a «${sectionLabel(sectionId)}».`);
+            setNotice(t("reports.movedCount", { count: data?.moved || selectedIds.length, section: sectionLabel(sectionId) }));
             clearSelection();
         } catch (moveError) {
             setError(mapApiError(moveError));
@@ -836,7 +841,7 @@ function TestingReports({
             const removing = new Set(deleteReports);
             setReports((previous) => previous.filter((report) => !removing.has(report.id)));
             setSelectedIds((previous) => previous.filter((id) => !removing.has(id)));
-            setNotice(`${reportCountLabel(removing.size)} eliminado${removing.size === 1 ? "" : "s"}.`);
+            setNotice(t("reports.deletedCount", { count: removing.size }));
             setDeleteReports(null);
         } catch (deleteError) {
             setConfirmError(mapApiError(deleteError));
@@ -878,7 +883,7 @@ function TestingReports({
                     report.id === detailReport.id ? { ...report, sectionId: data.report.sectionId } : report
                 )));
             }
-            setNotice(`Reporte movido a «${sectionLabel(sectionId)}».`);
+            setNotice(t("reports.reportMoved", { section: sectionLabel(sectionId) }));
         } catch (moveError) {
             setDetailError(mapApiError(moveError));
         } finally {
@@ -939,11 +944,11 @@ function TestingReports({
         }
         const wantsNewSection = todoCreateSection || kanbanSections.length === 0;
         if (wantsNewSection && !todoNewSectionName.trim()) {
-            setTodoError("Escribí un nombre para la nueva sección del Kanban.");
+            setTodoError(t("reports.todoSectionNameNeeded"));
             return;
         }
         if (!wantsNewSection && !todoSectionId) {
-            setTodoError("Elegí una sección del Kanban.");
+            setTodoError(t("reports.todoChooseSection"));
             return;
         }
         setSavingTodo(true);
@@ -959,7 +964,7 @@ function TestingReports({
                 payload.kanbanSectionId = todoSectionId;
             }
             const data = await bulkReports(projectId, payload);
-            setNotice(`${data?.created || todoIds.length} tarea${(data?.created || todoIds.length) === 1 ? "" : "s"} añadida${(data?.created || todoIds.length) === 1 ? "" : "s"} al Kanban.`);
+            setNotice(t("reports.todoAdded", { count: data?.created || todoIds.length }));
             setSelectedIds((previous) => previous.filter((id) => !todoIds.includes(id)));
             closeTodo();
             if (typeof onKanbanChange === "function") {
@@ -984,7 +989,7 @@ function TestingReports({
                 <div className={styles.reportErrorBar} role="alert">
                     <span>{error}</span>
                     <button type="button" className={styles.smallButton} onClick={reloadReports}>
-                        Reintentar
+                        t("reports.retry")
                     </button>
                 </div>
             )}
@@ -995,7 +1000,7 @@ function TestingReports({
                     <div className={styles.reportsToolbar}>
                         <div className={styles.filterGroup}>
                             <label className={styles.filterField}>
-                                <span>Fecha</span>
+                                <span>{t("reports.searchDate")}</span>
                                 <input
                                     className={styles.input}
                                     type="date"
@@ -1004,20 +1009,20 @@ function TestingReports({
                                 />
                             </label>
                             <label className={styles.filterField}>
-                                <span>Buscar por</span>
+                                <span>{t("reports.searchBy")}</span>
                                 <select
                                     className={styles.select}
                                     value={searchField}
                                     onChange={(event) => setSearchField(event.target.value)}
                                 >
                                     {SEARCH_FIELDS.map((field) => (
-                                        <option key={field.value} value={field.value}>{field.label}</option>
+                                        <option key={field.value} value={field.value}>{t(field.labelKey)}</option>
                                     ))}
                                 </select>
                             </label>
                             {hasFilters && (
                                 <button type="button" className={styles.clearFilters} onClick={clearFilters}>
-                                    Limpiar filtros
+                                    t("reports.clearFilters")
                                 </button>
                             )}
                         </div>
@@ -1030,15 +1035,15 @@ function TestingReports({
                                 <input
                                     className={styles.searchInput}
                                     type="search"
-                                    placeholder={`Buscar por: ${SEARCH_FIELDS.find((field) => field.value === searchField)?.label || "Reportes"}`}
-                                    aria-label={`Buscar por ${SEARCH_FIELDS.find((field) => field.value === searchField)?.label || "reportes"}`}
+                                    placeholder={t("reports.searchPlaceholder", { field: SEARCH_FIELDS.find((field) => field.value === searchField) ? t(SEARCH_FIELDS.find((field) => field.value === searchField).labelKey) : t("reports.searchFallback") })}
+                                    aria-label={t("reports.searchAria", { field: SEARCH_FIELDS.find((field) => field.value === searchField) ? t(SEARCH_FIELDS.find((field) => field.value === searchField).labelKey) : t("reports.searchFallback") })}
                                     value={searchTerm}
                                     onChange={(event) => setSearchTerm(event.target.value)}
                                 />
                             </div>
                             {canCreateReport && (
                                 <button type="button" className={styles.primaryButton} onClick={openComposer}>
-                                    Crear reporte
+                                    t("reports.createReport")
                                 </button>
                             )}
                         </div>
@@ -1047,7 +1052,7 @@ function TestingReports({
                     {isOwner && selectedReports.length > 0 && (
                         <div className={styles.selectionBar}>
                             <span className={styles.selectionCount}>
-                                {selectedReports.length} seleccionado{selectedReports.length === 1 ? "" : "s"}
+                                {t("reports.selectedCount", { count: selectedReports.length })}
                             </span>
                             <div className={styles.selectionActions}>
                                 <button
@@ -1055,16 +1060,16 @@ function TestingReports({
                                     className={styles.selectionButton}
                                     onClick={() => openTodo(selectedReports.map((report) => report.id))}
                                 >
-                                    Añadir a To-Do List
+                                    t("reports.addToTodo")
                                 </button>
                                 <select
                                     className={styles.selectionSelect}
-                                    aria-label="Sección de destino"
+                                    aria-label={t("reports.targetSectionAria")}
                                     value={moveTarget}
                                     onChange={(event) => setMoveTarget(event.target.value)}
                                 >
-                                    <option value="">Mover a…</option>
-                                    <option value={NO_SECTION}>Sin sección</option>
+                                    <option value="">{t("reports.moveTo")}</option>
+                                    <option value={NO_SECTION}>{t("reports.noSection")}</option>
                                     {sections.map((section) => (
                                         <option key={section.id} value={section.id}>{section.name}</option>
                                     ))}
@@ -1075,17 +1080,17 @@ function TestingReports({
                                     onClick={moveSelected}
                                     disabled={!moveTarget || saving}
                                 >
-                                    Mover
+                                    t("reports.move")
                                 </button>
                                 <button
                                     type="button"
                                     className={styles.dangerButton}
                                     onClick={() => askDeleteReports(selectedReports.map((report) => report.id))}
                                 >
-                                    Eliminar reporte
+                                    t("reports.deleteReport")
                                 </button>
                                 <button type="button" className={styles.smallButton} onClick={clearSelection}>
-                                    Limpiar
+                                    t("reports.clear")
                                 </button>
                             </div>
                         </div>
@@ -1101,31 +1106,31 @@ function TestingReports({
                                     onChange={toggleSelectAll}
                                     disabled={visibleReports.length === 0}
                                 />
-                                <span>Seleccionar visibles</span>
+                                <span>{t("reports.selectVisible")}</span>
                             </label>
                         ) : (
-                            <span className={styles.reportCount}>Reportes de testeo</span>
+                            <span className={styles.reportCount}>{t("reports.testingReportsTitle")}</span>
                         )}
-                        <span className={styles.reportCount}>{reportCountLabel(visibleReports.length)}</span>
+                        <span className={styles.reportCount}>{t(reportCountKey(visibleReports.length), { count: visibleReports.length })}</span>
                     </div>
 
                     {loading ? (
-                        <p className={styles.boardEmptyText}>Cargando reportes…</p>
+                        <p className={styles.boardEmptyText}>{t("reports.loadingReports")}</p>
                     ) : visibleReports.length === 0 ? (
                         <div className={styles.reportEmpty}>
                             <p className={styles.boardEmptyTitle}>
-                                {reports.length === 0 ? "Todavía no hay reportes" : "Sin coincidencias"}
+                                {reports.length === 0 ? t("reports.noReportsTitle") : t("reports.noMatches")}
                             </p>
                             <p className={styles.boardEmptyText}>
                                 {reports.length === 0
                                     ? (isOwner
-                                        ? "Los reportes que envíen los testers aparecerán acá."
-                                        : "Cuando envíes un reporte, aparecerá acá.")
-                                    : "Probá con otra búsqueda, otra fecha u otra sección."}
+                                        ? t("reports.noReportsOwner")
+                                        : t("reports.noReportsTester"))
+                                    : t("reports.noMatchesHint")}
                             </p>
                             {hasFilters && (
                                 <button type="button" className={styles.smallButton} onClick={clearFilters}>
-                                    Limpiar filtros
+                                    t("reports.clearFilters")
                                 </button>
                             )}
                         </div>
@@ -1139,7 +1144,7 @@ function TestingReports({
                                         className={`${styles.reportCard} ${selected ? styles["reportCard-selected"] : ""}`}
                                         role="button"
                                         tabIndex={0}
-                                        aria-label={`Abrir reporte ${report.name}`}
+                                        aria-label={t("reports.openReportAria", { name: report.name })}
                                         onClick={() => openDetail(report)}
                                         onKeyDown={(event) => {
                                             if (event.target !== event.currentTarget) {
@@ -1160,7 +1165,7 @@ function TestingReports({
                                                     className={styles.reportCheckbox}
                                                     type="checkbox"
                                                     checked={selected}
-                                                    aria-label={`Seleccionar ${report.name}`}
+                                                    aria-label={t("reports.selectReportAria", { name: report.name })}
                                                     onChange={() => toggleSelected(report.id)}
                                                 />
                                             </label>
@@ -1174,7 +1179,7 @@ function TestingReports({
                                         <div className={styles.reportInfo}>
                                             <h3 className={styles.reportName}>{report.name}</h3>
                                             <p className={styles.reportMeta}>
-                                                {report.tester || "Usuario"} · {formatReportDate(report.createdAt)}
+                                                {report.tester || t("reports.userFallback")} · {formatReportDate(report.createdAt, language)}
                                             </p>
                                             <span className={styles.reportSectionTag}>{sectionLabel(report.sectionId)}</span>
                                             {Array.isArray(report.tags) && report.tags.length > 0 && (
@@ -1192,10 +1197,10 @@ function TestingReports({
                     )}
                 </div>
 
-                <aside className={styles.sectionSidebar} aria-label="Secciones de reportes">
+                <aside className={styles.sectionSidebar} aria-label={t("reports.sectionsAria")}>
                     {isOwner && (
                         <button type="button" className={styles.newSectionButton} onClick={startSectionCreate}>
-                            Crear nueva sección
+                            t("testing.createSection")
                         </button>
                     )}
 
@@ -1206,8 +1211,8 @@ function TestingReports({
                                 type="text"
                                 autoFocus
                                 maxLength={80}
-                                placeholder="Nombre de la sección"
-                                aria-label="Nombre de la nueva sección de reportes"
+                                placeholder={t("testing.sectionNamePlaceholder")}
+                                aria-label={t("reports.newReportSectionAria")}
                                 value={newSectionName}
                                 onChange={(event) => setNewSectionName(event.target.value)}
                                 onKeyDown={handleSectionCreateKeyDown}
@@ -1219,10 +1224,10 @@ function TestingReports({
                                     onClick={commitSectionCreate}
                                     disabled={!newSectionName.trim() || saving}
                                 >
-                                    Crear
+                                    t("testing.create")
                                 </button>
                                 <button type="button" className={styles.smallButton} onClick={cancelSectionCreate}>
-                                    Cancelar
+                                    t("common.cancel")
                                 </button>
                             </div>
                         </div>
@@ -1236,7 +1241,7 @@ function TestingReports({
                                 aria-pressed={activeSectionId === ALL_SECTIONS}
                                 onClick={() => selectSection(ALL_SECTIONS)}
                             >
-                                <span className={styles.sectionName}>Todas</span>
+                                <span className={styles.sectionName}>{t("reports.allSections")}</span>
                                 <span className={styles.sectionCount}>{reports.length}</span>
                             </button>
                         </li>
@@ -1247,7 +1252,7 @@ function TestingReports({
                                 aria-pressed={activeSectionId === NO_SECTION}
                                 onClick={() => selectSection(NO_SECTION)}
                             >
-                                <span className={styles.sectionName}>Sin sección</span>
+                                <span className={styles.sectionName}>{t("reports.noSection")}</span>
                                 <span className={styles.sectionCount}>{reportsInSection(null)}</span>
                             </button>
                         </li>
@@ -1260,17 +1265,17 @@ function TestingReports({
                                             type="text"
                                             autoFocus
                                             maxLength={80}
-                                            aria-label={`Nuevo nombre para ${section.name}`}
+                                            aria-label={t("testing.renameInputAria", { name: section.name })}
                                             value={renameValue}
                                             onChange={(event) => setRenameValue(event.target.value)}
                                             onKeyDown={handleSectionRenameKeyDown}
                                         />
                                         <div className={styles.sectionComposerActions}>
                                             <button type="button" className={styles.smallButton} onClick={commitSectionRename}>
-                                                Guardar
+                                                t("common.save")
                                             </button>
                                             <button type="button" className={styles.smallButton} onClick={cancelSectionRename}>
-                                                Cancelar
+                                                t("common.cancel")
                                             </button>
                                         </div>
                                     </div>
@@ -1291,8 +1296,8 @@ function TestingReports({
                                                     <button
                                                         type="button"
                                                         className={styles.iconButton}
-                                                        aria-label={`Renombrar ${section.name}`}
-                                                        title="Renombrar sección"
+                                                        aria-label={t("testing.renameSectionAria", { name: section.name })}
+                                                        title={t("testing.renameSectionTitle")}
                                                         onClick={() => startSectionRename(section)}
                                                     >
                                                         {RENAME_ICON}
@@ -1300,8 +1305,8 @@ function TestingReports({
                                                     <button
                                                         type="button"
                                                         className={styles.iconButton}
-                                                        aria-label={`Borrar ${section.name}`}
-                                                        title="Borrar sección"
+                                                        aria-label={t("testing.deleteSectionAria", { name: section.name })}
+                                                        title={t("testing.deleteSectionTitle")}
                                                         onClick={() => requestDeleteSection(section)}
                                                     >
                                                         {DELETE_ICON}
@@ -1316,7 +1321,7 @@ function TestingReports({
                     </ul>
 
                     {sections.length === 0 && (
-                        <p className={styles.sidebarEmpty}>Todavía no hay secciones personalizadas.</p>
+                        <p className={styles.sidebarEmpty}>{t("reports.noCustomSections")}</p>
                     )}
                 </aside>
             </div>
@@ -1342,11 +1347,11 @@ function TestingReports({
                         <header className={styles.modalHeader} onPointerDown={composeWindow.startDrag}>
                             <div>
                                 <p className={styles.modalKicker}>
-                                    Nuevo reporte de {viewer?.displayName || viewer?.username || "usuario"}
+                                    {t("reports.composerKicker", { name: viewer?.displayName || viewer?.username || t("reports.userFallback") })}
                                 </p>
-                                <h2 id="report-compose-title" className={styles.modalTitle}>Crear reporte</h2>
+                                <h2 id="report-compose-title" className={styles.modalTitle}>{t("reports.createReport")}</h2>
                             </div>
-                            <button type="button" className={styles.modalClose} aria-label="Cerrar formulario" onClick={closeComposer}>
+                            <button type="button" className={styles.modalClose} aria-label={t("dlcPublish.closeForm")} onClick={closeComposer}>
                                 ×
                             </button>
                         </header>
@@ -1359,11 +1364,11 @@ function TestingReports({
                             onSubmit={submitReport}
                             onCancel={closeComposer}
                             onError={() => {}}
-                            heading="Contenido del reporte"
-                            hint="Markdown o HTML con vista previa. Las imágenes del cuerpo se insertan en la posición del cursor; en modo Visual podés arrastrarlas dentro del texto."
-                            submitLabel="Crear reporte"
-                            busyLabel="Creando…"
-                            successNotice="Reporte creado."
+                            heading={t("reports.editorHeading")}
+                            hint={t("reports.editorHint")}
+                            submitLabel={t("reports.createReport")}
+                            busyLabel={t("reports.creating")}
+                            successNotice={t("reports.createdNotice")}
                             resetOnSubmit={false}
                             showVisibility={false}
                             showAttachments={false}
@@ -1373,25 +1378,25 @@ function TestingReports({
                             headerFields={(
                                 <div className={styles.composeFields}>
                                     <label className={styles.composeField}>
-                                        <span>Nombre del reporte</span>
+                                        <span>{t("reports.reportNameLabel")}</span>
                                         <input
                                             className={styles.input}
                                             type="text"
                                             maxLength={240}
-                                            placeholder="Resumen del problema o sugerencia"
+                                            placeholder={t("reports.reportNamePlaceholder")}
                                             value={composerName}
                                             onChange={(event) => setComposerName(event.target.value)}
                                         />
                                     </label>
 
                                     <label className={styles.composeField}>
-                                        <span>Sección</span>
+                                        <span>{t("reports.sectionLabel")}</span>
                                         <select
                                             className={styles.select}
                                             value={composerSectionId}
                                             onChange={(event) => setComposerSectionId(event.target.value)}
                                         >
-                                            <option value={NO_SECTION}>Sin sección</option>
+                                            <option value={NO_SECTION}>{t("reports.noSection")}</option>
                                             {sections.map((section) => (
                                                 <option key={section.id} value={section.id}>{section.name}</option>
                                             ))}
@@ -1399,16 +1404,16 @@ function TestingReports({
                                     </label>
 
                                     <div className={styles.composeField}>
-                                        <span>Portada principal</span>
+                                        <span>{t("reports.coverTitle")}</span>
                                         <div className={styles.coverRow}>
                                             {composerCover ? (
                                                 <img
                                                     className={styles.coverPreview}
                                                     src={composerCover}
-                                                    alt="Portada del reporte"
+                                                    alt={t("reports.coverAlt")}
                                                 />
                                             ) : (
-                                                <div className={styles.coverEmpty}>Sin portada</div>
+                                                <div className={styles.coverEmpty}>{t("reports.noCover")}</div>
                                             )}
                                             <div className={styles.coverActions}>
                                                 <button
@@ -1416,7 +1421,7 @@ function TestingReports({
                                                     className={styles.smallButton}
                                                     onClick={() => setFileTarget("cover")}
                                                 >
-                                                    Elegir imagen
+                                                    {t("updateMod.chooseImage")}
                                                 </button>
                                                 {composerCover && (
                                                     <button
@@ -1424,7 +1429,7 @@ function TestingReports({
                                                         className={styles.textButton}
                                                         onClick={() => setComposerCover("")}
                                                     >
-                                                        Quitar
+                                                        {t("reports.remove")}
                                                     </button>
                                                 )}
                                             </div>
@@ -1435,9 +1440,9 @@ function TestingReports({
                             footerFields={(
                                 <div className={styles.composeImages}>
                                     <div className={styles.composeImagesHead}>
-                                        <span>Imágenes del cuerpo</span>
+                                        <span>{t("reports.bodyImages")}</span>
                                         <span className={styles.sectionHint}>
-                                            {composerImages.length}/8 · se insertan donde está el cursor, en el orden que quieras.
+                                            {t("reports.bodyImagesHint", { count: composerImages.length })}
                                         </span>
                                     </div>
                                     <div className={styles.composeImageForm}>
@@ -1447,14 +1452,14 @@ function TestingReports({
                                             value={composerDraft.url}
                                             onChange={(event) => setComposerDraft((previous) => ({ ...previous, url: event.target.value }))}
                                             placeholder="https://…/imagen.png (opcional)"
-                                            aria-label="URL de la imagen del cuerpo"
+                                            aria-label={t("reports.bodyImageUrlAria")}
                                         />
                                         <button
                                             type="button"
                                             className={styles.smallButton}
                                             onClick={() => setFileTarget("body")}
                                         >
-                                            Subir imagen
+                                            {t("reports.uploadImage")}
                                         </button>
                                         <input
                                             className={styles.input}
@@ -1462,8 +1467,8 @@ function TestingReports({
                                             maxLength={120}
                                             value={composerDraft.name}
                                             onChange={(event) => setComposerDraft((previous) => ({ ...previous, name: event.target.value }))}
-                                            placeholder="Nombre (opcional)"
-                                            aria-label="Nombre de la imagen del cuerpo"
+                                            placeholder={t("dlcPublish.nameOptional")}
+                                            aria-label={t("reports.bodyImageNameAria")}
                                         />
                                         <input
                                             className={styles.input}
@@ -1471,12 +1476,12 @@ function TestingReports({
                                             maxLength={400}
                                             value={composerDraft.description}
                                             onChange={(event) => setComposerDraft((previous) => ({ ...previous, description: event.target.value }))}
-                                            placeholder="Descripción (opcional)"
-                                            aria-label="Descripción de la imagen del cuerpo"
+                                            placeholder={t("dlcPublish.descriptionOptional")}
+                                            aria-label={t("reports.bodyImageDescAria")}
                                         />
                                         {composerDraft.url.trim() && !composerDraft.url.startsWith("data:") && (
                                             <button type="button" className={styles.smallButton} onClick={addBodyImageByUrl}>
-                                                Insertar en el texto
+                                                {t("reports.insertInText")}
                                             </button>
                                         )}
                                     </div>
@@ -1494,21 +1499,21 @@ function TestingReports({
                                                         className={styles.textButton}
                                                         onClick={() => insertBodyImageAgain(image)}
                                                     >
-                                                        Insertar de nuevo
+                                                        {t("reports.insertAgain")}
                                                     </button>
                                                     <button
                                                         type="button"
                                                         className={styles.textButton}
                                                         onClick={() => removeBodyImage(image.id)}
                                                     >
-                                                        Quitar
+                                                        {t("reports.remove")}
                                                     </button>
                                                 </li>
                                             ))}
                                         </ul>
                                     )}
                                     <p className={styles.sectionHint}>
-                                        En modo Visual, arrastrá una imagen dentro del texto para moverla. En Markdown, cortá y pegá su bloque.
+                                        {t("reports.dragHint")}
                                     </p>
                                 </div>
                             )}
@@ -1538,13 +1543,13 @@ function TestingReports({
                         >
                         <header className={styles.modalHeader} onPointerDown={detailWindow.startDrag}>
                             <div>
-                                <p className={styles.modalKicker}>Reporte de {detailReport.tester || "usuario"}</p>
+                                <p className={styles.modalKicker}>{t("reports.detailKicker", { name: detailReport.tester || t("reports.userFallback") })}</p>
                                 <h2 id="report-detail-title" className={styles.modalTitle}>{detailReport.name}</h2>
                                 <p className={styles.reportDetailMeta}>
-                                    {formatReportDate(detailReport.createdAt)} · {sectionLabel(detailReport.sectionId)}
+                                    {formatReportDate(detailReport.createdAt, language)} · {sectionLabel(detailReport.sectionId)}
                                 </p>
                             </div>
-                            <button type="button" className={styles.modalClose} aria-label="Cerrar reporte" onClick={closeDetail}>
+                            <button type="button" className={styles.modalClose} aria-label={t("reports.closeReportAria")} onClick={closeDetail}>
                                 ×
                             </button>
                         </header>
@@ -1570,7 +1575,7 @@ function TestingReports({
                                 dangerouslySetInnerHTML={{ __html: detailReport.html }}
                             />
                         ) : (
-                            <p className={styles.reportDetailBody}>{detailReport.body || "Sin descripción."}</p>
+                            <p className={styles.reportDetailBody}>{detailReport.body || t("reports.noDescription")}</p>
                         )}
 
                         {(() => {
@@ -1588,7 +1593,7 @@ function TestingReports({
                                     .map((attachment, index) => ({
                                         key: attachment.id || `attachment-${index}`,
                                         url: attachment.url,
-                                        name: attachment.alt || "Imagen adjunta",
+                                        name: attachment.alt || t("reports.attachedImage"),
                                         description: ""
                                     }))
                             ].filter((entry) => entry.url);
@@ -1618,13 +1623,13 @@ function TestingReports({
                         {isOwner && (
                             <div className={styles.reportDetailMove}>
                                 <label className={styles.filterField}>
-                                    <span>Sección</span>
+                                    <span>{t("reports.sectionLabel")}</span>
                                     <select
                                         className={styles.select}
                                         value={detailSectionId}
                                         onChange={(event) => setDetailSectionId(event.target.value)}
                                     >
-                                        <option value={NO_SECTION}>Sin sección</option>
+                                        <option value={NO_SECTION}>{t("reports.noSection")}</option>
                                         {sections.map((section) => (
                                             <option key={section.id} value={section.id}>{section.name}</option>
                                         ))}
@@ -1636,7 +1641,7 @@ function TestingReports({
                                     onClick={saveDetailSection}
                                     disabled={saving || detailSectionId === (detailReport.sectionId || NO_SECTION)}
                                 >
-                                    Mover
+                                    t("reports.move")
                                 </button>
                             </div>
                         )}
@@ -1650,14 +1655,14 @@ function TestingReports({
                                     className={styles.primaryButton}
                                     onClick={() => openTodo([detailReport.id])}
                                 >
-                                    Añadir a To-Do List
+                                    t("reports.addToTodo")
                                 </button>
                                 <button
                                     type="button"
                                     className={styles.dangerButton}
                                     onClick={() => askDeleteReports([detailReport.id])}
                                 >
-                                    Eliminar reporte
+                                    t("reports.deleteReport")
                                 </button>
                             </footer>
                         )}
@@ -1686,42 +1691,42 @@ function TestingReports({
                         >
                         <header className={styles.modalHeader} onPointerDown={todoWindow.startDrag}>
                             <div>
-                                <h2 id="report-todo-title" className={styles.modalTitle}>Añadir a To-Do List</h2>
+                                <h2 id="report-todo-title" className={styles.modalTitle}>{t("reports.addToTodo")}</h2>
                                 <p className={styles.modalText}>
                                     {todoReports.length === 1
-                                        ? `Se creará una tarea para «${todoReports[0].name}».`
-                                        : `Se creará una tarea por cada uno de los ${todoReports.length} reportes seleccionados.`}
+                                        ? t("reports.todoOneTask", { name: todoReports[0].name })
+                                        : t("reports.todoManyTasks", { count: todoReports.length })}
                                 </p>
                             </div>
-                            <button type="button" className={styles.modalClose} aria-label="Cerrar" onClick={closeTodo}>
+                            <button type="button" className={styles.modalClose} aria-label={t("common.close")} onClick={closeTodo}>
                                 ×
                             </button>
                         </header>
 
                         <label className={styles.todoField}>
-                            <span>{todoReports.length === 1 ? "Nombre de la tarea" : "Nombre base de las tareas (opcional)"}</span>
+                            <span>{todoReports.length === 1 ? t("reports.todoTaskName") : t("reports.todoBaseName")}</span>
                             <input
                                 className={styles.input}
                                 type="text"
                                 maxLength={240}
-                                placeholder={todoReports.length === 1 ? "Nombre de la tarea" : "Se usa el nombre de cada reporte si queda vacío"}
+                                placeholder={todoReports.length === 1 ? t("reports.todoTaskName") : t("reports.todoBaseNameHint")}
                                 value={todoTitle}
                                 onChange={(event) => setTodoTitle(event.target.value)}
                             />
                         </label>
 
                         <div className={styles.todoField}>
-                            <span>Sección del Kanban</span>
+                            <span>{t("reports.todoKanbanSection")}</span>
                             {kanbanLoading ? (
-                                <p className={styles.sidebarEmpty}>Cargando secciones del Kanban…</p>
+                                <p className={styles.sidebarEmpty}>{t("reports.loadingKanbanSections")}</p>
                             ) : wantsNewKanbanSection ? (
                                 <input
                                     className={styles.input}
                                     type="text"
                                     autoFocus
                                     maxLength={80}
-                                    placeholder="Nombre de la nueva sección"
-                                    aria-label="Nombre de la nueva sección del Kanban"
+                                    placeholder={t("testing.sectionNamePlaceholder")}
+                                    aria-label={t("reports.todoNewSectionAria")}
                                     value={todoNewSectionName}
                                     onChange={(event) => setTodoNewSectionName(event.target.value)}
                                 />
@@ -1738,7 +1743,7 @@ function TestingReports({
                             )}
                             {kanbanSections.length > 0 && (
                                 <button type="button" className={styles.textButton} onClick={toggleTodoCreateSection}>
-                                    {todoCreateSection ? "Usar una sección existente" : "Crear nueva sección"}
+                                    {todoCreateSection ? t("reports.useExistingSection") : t("testing.createSection")}
                                 </button>
                             )}
                         </div>
@@ -1752,10 +1757,10 @@ function TestingReports({
                                 onClick={submitTodo}
                                 disabled={todoSubmitDisabled}
                             >
-                                {savingTodo ? "Añadiendo…" : "Añadir a To-Do List"}
+                                {savingTodo ? t("reports.adding") : t("reports.addToTodo")}
                             </button>
                             <button type="button" className={styles.smallButton} onClick={closeTodo}>
-                                Cancelar
+                                t("common.cancel")
                             </button>
                         </footer>
                     </div>
@@ -1771,13 +1776,13 @@ function TestingReports({
                 >
                     <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="report-delete-title">
                         <h2 id="report-delete-title" className={styles.modalTitle}>
-                            {deleteReports.length === 1 ? "Eliminar reporte" : "Eliminar reportes"}
+                            {deleteReports.length === 1 ? t("reports.deleteReport") : t("reports.deleteReportsTitle")}
                         </h2>
                         <p className={styles.modalText}>
                             {deleteReports.length === 1
-                                ? `¿Eliminar «${reports.find((report) => report.id === deleteReports[0])?.name || "este reporte"}»?`
-                                : `¿Eliminar ${deleteReports.length} reportes seleccionados?`}
-                            {" "}Esta acción no se puede deshacer.
+                                ? t("reports.deleteReportQuestion", { name: reports.find((report) => report.id === deleteReports[0])?.name || t("reports.noReportsTitle") })
+                                : t("reports.deleteReportsQuestion", { count: deleteReports.length })}
+                            {" "}{t("reports.irreversible")}
                         </p>
                         {confirmError && <p className={styles.modalError} role="alert">{confirmError}</p>}
                         <footer className={styles.modalActions}>
@@ -1787,14 +1792,14 @@ function TestingReports({
                                 onClick={confirmDeleteReports}
                                 disabled={saving}
                             >
-                                {saving ? "Eliminando…" : "Eliminar"}
+                                {saving ? t("reports.deleting") : t("reports.deleteBtn")}
                             </button>
                             <button
                                 type="button"
                                 className={styles.smallButton}
                                 onClick={() => { setDeleteReports(null); setConfirmError(""); }}
                             >
-                                Cancelar
+                                t("common.cancel")
                             </button>
                         </footer>
                     </div>
@@ -1808,10 +1813,9 @@ function TestingReports({
                     onMouseDown={(event) => { if (event.target === event.currentTarget) { setDeleteSectionTarget(null); setConfirmError(""); } }}
                 >
                     <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="report-section-delete-title">
-                        <h2 id="report-section-delete-title" className={styles.modalTitle}>Borrar sección</h2>
+                        <h2 id="report-section-delete-title" className={styles.modalTitle}>{t("testing.deleteSectionTitle")}</h2>
                         <p className={styles.modalText}>
-                            La sección «{deleteSectionTarget.section.name}» tiene {reportCountLabel(deleteSectionTarget.count)}.
-                            {" "}Si la borrás, esos reportes quedan en «Sin sección».
+                            {t("reports.sectionDeleteText", { name: deleteSectionTarget.section.name, count: t(deleteSectionTarget.count === 1 ? "reports.countOne" : "reports.countMany", { count: deleteSectionTarget.count }) })}
                         </p>
                         {confirmError && <p className={styles.modalError} role="alert">{confirmError}</p>}
                         <footer className={styles.modalActions}>
@@ -1821,14 +1825,14 @@ function TestingReports({
                                 onClick={() => runDeleteSection(deleteSectionTarget.section)}
                                 disabled={saving}
                             >
-                                {saving ? "Borrando…" : "Borrar sección"}
+                                {saving ? t("testing.deleting") : t("testing.deleteSectionTitle")}
                             </button>
                             <button
                                 type="button"
                                 className={styles.smallButton}
                                 onClick={() => { setDeleteSectionTarget(null); setConfirmError(""); }}
                             >
-                                Cancelar
+                                t("common.cancel")
                             </button>
                         </footer>
                     </div>
@@ -1838,8 +1842,8 @@ function TestingReports({
             {fileTarget && (
                 <CustomFileDialog
                     title={fileTarget === "cover"
-                        ? "Seleccioná la portada del reporte"
-                        : "Seleccioná una imagen para el cuerpo"}
+                        ? t("reports.coverDialog")
+                        : t("reports.bodyImageDialog")}
                     filters={IMAGE_FILTERS}
                     onSelect={handleFileSelected}
                     onCancel={() => setFileTarget(null)}

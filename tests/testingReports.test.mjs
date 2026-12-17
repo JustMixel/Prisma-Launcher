@@ -50,7 +50,7 @@ record("el tab Reportes carga desde la API y persiste cada cambio",
 record("el propietario puede borrar reportes sueltos y en lote",
     reportsView.includes("askDeleteReports")
     && reportsView.includes("confirmDeleteReports")
-    && reportsView.includes("Eliminar reporte")
+    && reportsView.includes('t("reports.deleteReport")')
     && api.includes('reportsUrl(projectId, "/bulk")')
     && routes.includes("router.delete('/creator/projects/:id/reports/:reportId'")
     && routes.includes("router.post('/creator/projects/:id/reports/bulk'"));
@@ -59,15 +59,15 @@ record("la selección múltiple tiene checkbox por reporte, seleccionar visibles
     reportsView.includes("reportCheckbox")
     && reportsView.includes("toggleSelectAll")
     && reportsView.includes("selectionBar")
-    && reportsView.includes("Añadir a To-Do List")
-    && reportsView.includes("Eliminar reporte"));
+    && reportsView.includes('t("reports.addToTodo")')
+    && reportsView.includes('t("reports.deleteReport")'));
 
 record("las secciones de reportes viven en un sidebar a la derecha",
     reportsView.indexOf("styles.reportsMain") !== -1
     && reportsView.indexOf("styles.reportsMain") < reportsView.indexOf("styles.sectionSidebar")
-    && reportsView.includes("Crear nueva sección")
-    && reportsView.includes("Todas")
-    && reportsView.includes("Sin sección"));
+    && reportsView.includes('t("testing.createSection")')
+    && reportsView.includes('t("reports.allSections")')
+    && reportsView.includes('t("reports.noSection")'));
 
 record("las secciones se crean, renombran y borran contra la API",
     reportsView.includes("createReportSection(projectId, name)")
@@ -78,8 +78,8 @@ record("las secciones se crean, renombran y borran contra la API",
 
 record("borrar una sección con reportes pide confirmación y muestra la cantidad",
     reportsView.includes("deleteSectionTarget")
-    && reportsView.includes("reportCountLabel(deleteSectionTarget.count)")
-    && reportsView.includes("quedan en «Sin sección»")
+    && reportsView.includes("reports.sectionDeleteText")
+    && reportsView.includes("reports.countOne")
     && reportsView.includes('role="dialog"')
     && testingCss.includes(".modalOverlay"));
 
@@ -97,7 +97,7 @@ record("el detalle permite añadir a To-Do List, mover de sección y eliminar",
 
 record("«Añadir a To-Do List» pide el nombre de la tarea y la sección del Kanban",
     reportsView.includes("todoTitle")
-    && reportsView.includes("Nombre de la tarea")
+    && reportsView.includes('t("reports.todoTaskName")')
     && reportsView.includes("kanbanSections")
     && reportsView.includes("fetchKanban(projectId)")
     && reportsView.includes("newSectionName")
@@ -114,8 +114,8 @@ record("el alta reutiliza el editor de Comunidad, la portada y la galería del c
     && reportsView.includes('import CustomFileDialog, { IMAGE_FILTERS } from "../CustomFileDialog.jsx"')
     && reportsView.includes('invoke("read_file_as_data_url"')
     && reportsView.includes("createReport(projectId")
-    && reportsView.includes("Portada principal")
-    && reportsView.includes("Imágenes del cuerpo")
+    && reportsView.includes('t("reports.coverTitle")')
+    && reportsView.includes('t("reports.bodyImages")')
     && reportsView.includes("reportBodyImages"),
     "el formulario de reportes no reutiliza PostEditor o le faltan portada/galería");
 
@@ -139,10 +139,10 @@ record("los reportes no ofrecen visibilidad: el alta fija público",
     "el contrato de reportes sigue negociando visibilidad");
 
 record("las etiquetas se buscan, se muestran en la tarjeta y en el buscador",
-    reportsView.includes('{ value: "tags", label: "Tags/Etiquetas" }')
+    reportsView.includes('{ value: "tags", labelKey: "reports.searchTags" }')
     && reportsView.includes('searchField === "tags"')
     && reportsView.includes('Array.isArray(report.tags) ? report.tags.join(" ") : ""')
-    && reportsView.includes("Buscar por: ${SEARCH_FIELDS")
+    && reportsView.includes("reports.searchPlaceholder")
     && reportsView.includes("reportCardTags")
     && testingCss.includes(".reportCardTag"),
     "falta el filtro por etiquetas o la etiqueta visible en la tarjeta");
@@ -154,9 +154,9 @@ record("las imágenes del cuerpo se insertan en el cursor y viajan como token",
     && reportsView.includes("report-image://")
     && reportsView.includes("imageTokens={composerImages}")
     && reportsView.includes('defaultFormat="html"')
-    && reportsView.includes("Subir imagen")
+    && reportsView.includes('t("reports.uploadImage")')
     && reportsView.includes('composerDraft.url.trim() && !composerDraft.url.startsWith("data:")')
-    && reportsView.includes("Sin descripción")
+    && !reportsView.includes("Sin descripción")
     && reportsView.includes("Imagen${")
     && reportsView.includes("addBodyImageByUrl")
     && postEditorSource.includes("insertImageAtCursor")
@@ -177,11 +177,11 @@ record("subir un archivo inserta la imagen sin pasar por un botón aparte",
     && reportsView.includes("insertBodyImage(dataUrl")
     && reportsView.includes("normalizeImageDescription")
     && reportsView.includes("REPORT_IMAGE_MAX_CHARS")
-    && reportsView.includes("demasiado grande para un reporte")
+    && reportsView.includes("reports.imageTooBig")
     && !reportsView.includes("Elegir archivo")
     && reportsView.includes("placeholder=\"https://…/imagen.png (opcional)\"")
-    && reportsView.includes("placeholder=\"Nombre (opcional)\"")
-    && reportsView.includes("placeholder=\"Descripción (opcional)\""),
+    && reportsView.includes('placeholder={t("dlcPublish.nameOptional")}')
+    && reportsView.includes('placeholder={t("dlcPublish.descriptionOptional")}'),
     "el alta de reportes todavía exige un botón para insertar el archivo elegido");
 
 record("un 404 sin JSON se informa como ruta no montada en el backend",
@@ -258,7 +258,7 @@ record("el alta se valida en los manejadores y reconoce al tester por id o por u
     reportsView.includes("const isViewerTester")
     && reportsView.includes("viewerUsername")
     && (reportsView.match(/if \(!canCreateReport\)/g) || []).length >= 2
-    && reportsView.includes("Solo el creador del proyecto y sus testers agregados pueden reportar."),
+    && reportsView.includes("reports.onlyCreatorTesters"),
     "el formulario no se blinda con canCreateReport o no resuelve testers por id/usuario");
 
 // ---------------------------------------------------------------------------

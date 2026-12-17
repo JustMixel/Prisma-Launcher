@@ -187,6 +187,16 @@ record("la vista de Testing consume el diccionario (§245)",
     && source("../src/components/UpdateMod/Testing.jsx").includes("const { t } = useLanguage();")
     && source("../src/components/UpdateMod/Testing.jsx").includes("t(CODE_STATUS_KEYS[status])"));
 
+record("la vista de Reportes de Testing consume el diccionario (§246)",
+    translate("es", "reports.createReport") === "Crear reporte"
+    && translate("en", "reports.irreversible") === "This action cannot be undone."
+    && translate("de", "reports.countMany", { count: 3 }) === "{count} Berichte".replace("{count}", "3")
+    && translate("pt", "reports.moveTo") === "Mover para…"
+    && translate("ja", "reports.todoKanbanSection") === "Kanban セクション"
+    && translate("ar", "reports.uploadImage") === "ارفع صورة"
+    && source("../src/components/UpdateMod/TestingReports.jsx").includes('t("reports.createReport")')
+    && source("../src/components/UpdateMod/TestingReports.jsx").includes("reportCountKey("));
+
 if (failed) {
     process.exit(1);
 }
