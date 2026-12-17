@@ -40,7 +40,7 @@ record("normalizeAssets persiste shadowColor",
 
 const creator = source("../src/components/Creator.jsx");
 record("formulario de assets incluye la sombra",
-    creator.includes("Color de sombra del escritorio") && creator.includes("onShadowColorChange"));
+    creator.includes('t("creator.shadowColor")') && creator.includes("onShadowColorChange"));
 
 const home = source("../src/components/Home.jsx");
 record("escritorio original usa el gradiente de sombra y texto negro fijo",

@@ -295,7 +295,7 @@ record("gate del dashboard usa el rol del token del Worker",
     configSource.includes("selectStorageRole(role)"));
 record("Nuevo proyecto vuelve al formulario sin overlay",
     creatorSource.includes('setView("form")') &&
-    creatorSource.includes("+ Nuevo proyecto") &&
+    creatorSource.includes('t("creator.newProject")') &&
     !creatorSource.includes("dashboardOpen") &&
     !creatorSource.includes("PrismaDashboardManager"));
 record("dashboard es vista principal con autorización real",

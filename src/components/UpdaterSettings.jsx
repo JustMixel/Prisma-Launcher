@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { useLanguage } from "../hooks/useLanguage.js";
 import { readSetting, writeSetting, SETTINGS_KEYS } from "../utils/settings.js";
 import styles from "./UpdaterSettings.module.css";
 
@@ -29,6 +30,7 @@ function readBool(key) {
 // instalador) y se actualiza reemplazando ese ejecutable por uno nuevo
 // verificado contra el manifiesto remoto.
 export default function UpdaterSettings() {
+    const { t } = useLanguage();
     const [enabled, setEnabled] = useState(() => readBool(SETTINGS_KEYS.updaterEnabled));
     const [autoCheck, setAutoCheck] = useState(() => readBool(SETTINGS_KEYS.updaterAutoCheck));
     const [autoDownload, setAutoDownload] = useState(() => readBool(SETTINGS_KEYS.updaterAutoDownload));
@@ -69,7 +71,7 @@ export default function UpdaterSettings() {
             }
             return info;
         } catch (checkError) {
-            setError(`No se pudo buscar actualizaciones: ${String(checkError?.message || checkError)}`);
+            setError(t("updater.checkError", { error: String(checkError?.message || checkError) }));
             return null;
         } finally {
             setBusy("");
@@ -87,9 +89,9 @@ export default function UpdaterSettings() {
                 version: info.latestVersion
             });
             setStaged({ version: String(version) });
-            setNotice(`Actualización ${version} descargada y verificada. Se aplica al reiniciar con «Aplicar y reiniciar».`);
+            setNotice(t("updater.downloaded", { version }));
         } catch (downloadError) {
-            setError(`La descarga falló: ${String(downloadError?.message || downloadError)}`);
+            setError(t("updater.downloadError", { error: String(downloadError?.message || downloadError) }));
         } finally {
             setBusy("");
         }
@@ -101,7 +103,7 @@ export default function UpdaterSettings() {
         try {
             await invoke("apply_staged_update");
         } catch (applyError) {
-            setError(`No se pudo aplicar: ${String(applyError?.message || applyError)}`);
+            setError(t("updater.applyError", { error: String(applyError?.message || applyError) }));
             setBusy("");
         }
     }
@@ -113,9 +115,9 @@ export default function UpdaterSettings() {
             await invoke("discard_staged_update");
             setStaged(null);
             setConfirmApply(false);
-            setNotice("Descarga descartada.");
+            setNotice(t("updater.discarded"));
         } catch (discardError) {
-            setError(`No se pudo descartar: ${String(discardError?.message || discardError)}`);
+            setError(t("updater.discardError", { error: String(discardError?.message || discardError) }));
         } finally {
             setBusy("");
         }
@@ -127,30 +129,30 @@ export default function UpdaterSettings() {
     return (
         <div className={styles.updater}>
             <section className={styles.block}>
-                <h3 className={styles.blockTitle}>General</h3>
+                <h3 className={styles.blockTitle}>{t("updater.general")}</h3>
                 <SwitchRow
-                    label="Activar el actualizador"
-                    hint="Apaga todas las comprobaciones y descargas automáticas."
+                    label={t("updater.enable")}
+                    hint={t("updater.enableHint")}
                     checked={enabled}
                     onChange={(value) => { setEnabled(value); persist(SETTINGS_KEYS.updaterEnabled, value); }}
                 />
                 <SwitchRow
-                    label="Buscar actualizaciones al iniciar"
-                    hint="Consulta el manifiesto al abrir el launcher."
+                    label={t("updater.autoCheck")}
+                    hint={t("updater.autoCheckHint")}
                     checked={autoCheck}
                     disabled={!enabled}
                     onChange={(value) => { setAutoCheck(value); persist(SETTINGS_KEYS.updaterAutoCheck, value); }}
                 />
                 <SwitchRow
-                    label="Descargar actualizaciones automáticamente"
-                    hint="Si hay una versión nueva, se descarga y verifica sola; la aplicación sigue siendo manual."
+                    label={t("updater.autoDownload")}
+                    hint={t("updater.autoDownloadHint")}
                     checked={autoDownload}
                     disabled={!enabled || !autoCheck}
                     onChange={(value) => { setAutoDownload(value); persist(SETTINGS_KEYS.updaterAutoDownload, value); }}
                 />
                 <div className={styles.row}>
                     <label className={styles.field}>
-                        <span className={styles.label}>Canal</span>
+                        <span className={styles.label}>{t("updater.channel")}</span>
                         <select
                             className={styles.select}
                             value={channel}
@@ -160,12 +162,12 @@ export default function UpdaterSettings() {
                                 persist(SETTINGS_KEYS.updaterChannel, event.target.value);
                             }}
                         >
-                            <option value="stable">Estable</option>
-                            <option value="beta">Beta</option>
+                            <option value="stable">{t("updater.stable")}</option>
+                            <option value="beta">{t("updater.beta")}</option>
                         </select>
                     </label>
                     <label className={styles.field}>
-                        <span className={styles.label}>URL del manifiesto</span>
+                        <span className={styles.label}>{t("updater.manifestUrl")}</span>
                         <input
                             className={styles.input}
                             type="url"
@@ -182,11 +184,11 @@ export default function UpdaterSettings() {
             </section>
 
             <section className={styles.block}>
-                <h3 className={styles.blockTitle}>Estado</h3>
+                <h3 className={styles.blockTitle}>{t("updater.status")}</h3>
                 <p className={styles.statusLine}>
-                    Versión actual: <strong>{currentVersion || "…"}</strong>
-                    {result?.latestVersion ? <> · Última publicada: <strong>{result.latestVersion}</strong></> : null}
-                    {stagedVersion ? <> · Descargada y lista para aplicar: <strong>{stagedVersion}</strong></> : null}
+                    {t("updater.currentVersion")} <strong>{currentVersion || "…"}</strong>
+                    {result?.latestVersion ? <> · {t("updater.latestVersion")} <strong>{result.latestVersion}</strong></> : null}
+                    {stagedVersion ? <> · {t("updater.stagedVersion")} <strong>{stagedVersion}</strong></> : null}
                 </p>
                 {result?.notes && <p className={styles.hint}>{result.notes}</p>}
                 {error && <p className={styles.error} role="alert">{error}</p>}
@@ -199,7 +201,7 @@ export default function UpdaterSettings() {
                         disabled={!enabled || busy !== ""}
                         onClick={runCheck}
                     >
-                        {busy === "check" ? "Buscando…" : "Buscar actualizaciones ahora"}
+                        {busy === "check" ? t("updater.checking") : t("updater.checkNow")}
                     </button>
                     {hasUpdate && !stagedVersion && (
                         <button
@@ -208,7 +210,7 @@ export default function UpdaterSettings() {
                             disabled={busy !== ""}
                             onClick={() => runDownload(result)}
                         >
-                            {busy === "download" ? "Descargando…" : `Descargar ${result.latestVersion}`}
+                            {busy === "download" ? t("updater.downloading") : t("updater.downloadVersion", { version: result.latestVersion })}
                         </button>
                     )}
                     {stagedVersion && !confirmApply && (
@@ -218,19 +220,19 @@ export default function UpdaterSettings() {
                             disabled={busy !== ""}
                             onClick={() => setConfirmApply(true)}
                         >
-                            Aplicar y reiniciar
+                            {t("updater.applyRestart")}
                         </button>
                     )}
                     {stagedVersion && confirmApply && (
                         <>
-                            <span className={styles.confirmText}>¿Aplicar {stagedVersion} y reiniciar ahora?</span>
+                            <span className={styles.confirmText}>{t("updater.applyConfirm", { version: stagedVersion })}</span>
                             <button
                                 type="button"
                                 className={styles.dangerButton}
                                 disabled={busy !== ""}
                                 onClick={runApply}
                             >
-                                {busy === "apply" ? "Aplicando…" : "Sí, aplicar"}
+                                {busy === "apply" ? t("updater.applying") : t("updater.applyYes")}
                             </button>
                             <button
                                 type="button"
@@ -238,7 +240,7 @@ export default function UpdaterSettings() {
                                 disabled={busy !== ""}
                                 onClick={() => setConfirmApply(false)}
                             >
-                                No
+                                {t("updater.no")}
                             </button>
                         </>
                     )}
@@ -249,12 +251,12 @@ export default function UpdaterSettings() {
                             disabled={busy !== ""}
                             onClick={runDiscard}
                         >
-                            {busy === "discard" ? "Descartando…" : "Descartar descarga"}
+                            {busy === "discard" ? t("updater.discarding") : t("updater.discard")}
                         </button>
                     )}
                 </div>
                 {result && !hasUpdate && !stagedVersion && (
-                    <p className={styles.hint}>Estás al día: no hay actualizaciones para este canal.</p>
+                    <p className={styles.hint}>{t("updater.upToDate")}</p>
                 )}
             </section>
         </div>

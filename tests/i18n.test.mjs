@@ -214,6 +214,50 @@ record("el panel de Carpetas Workshop consume el diccionario (§250)",
     && source("../src/components/WorkshopFolders.jsx").includes("const { t } = useLanguage();")
     && source("../src/components/WorkshopFolders.jsx").includes('t("workshop.lostHint")'));
 
+record("el panel de Filtros visuales consume el diccionario (§251)",
+    translate("es", "filters.blur") === "Desenfoque"
+    && translate("en", "filters.hueRotate") === "Hue rotation"
+    && translate("de", "filters.grayscale") === "Graustufen"
+    && translate("ja", "filters.applyFilter") === "フィルターを適用"
+    && translate("ko", "filters.affects") === "적용 대상"
+    && translate("ar", "filters.presets") === "إعدادات مسبقة"
+    && source("../src/components/VisualFilters.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/VisualFilters.jsx").includes("t(target.labelKey)")
+    && source("../src/utils/visualFilters.js").includes('labelKey: "filters.targetSidebar"'));
+
+record("el panel de Notificaciones consume el diccionario (§251)",
+    translate("es", "notifications.enable") === "Activar notificaciones"
+    && translate("en", "notifications.positionTopLeft") === "Top left"
+    && translate("fr", "notifications.categoryWorkshop") === "Dossiers Workshop"
+    && translate("ja", "notifications.eventDownloadCompleted") === "ダウンロード完了時"
+    && translate("pl", "notifications.stickyCompletedHint") === "Zakończone pobierania nie zamykają się same."
+    && translate("ar", "notifications.previewHint") === "هكذا تظهر الإشعارات بإعداداتك الحالية."
+    && source("../src/components/NotificationSettings.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/NotificationSettings.jsx").includes("t(NOTIFICATION_POSITION_KEYS[position])")
+    && source("../src/utils/notifications.js").includes('labelKey: "notifications.categoryDownloads"')
+    && source("../src/utils/notifications.js").includes('labelKey: "notifications.eventDownloadStarted"'));
+
+record("el panel de Actualizaciones consume el diccionario (§251)",
+    translate("es", "updater.checkNow") === "Buscar actualizaciones ahora"
+    && translate("en", "updater.downloadVersion", { version: "1.2.3" }) === "Download 1.2.3"
+    && translate("de", "updater.channel") === "Kanal"
+    && translate("ja", "updater.channel") === "チャンネル"
+    && translate("ru", "updater.applyConfirm", { version: "1.2.3" }) === "Применить 1.2.3 и перезапустить сейчас?"
+    && translate("ar", "updater.discard") === "تجاهل التنزيل"
+    && source("../src/components/UpdaterSettings.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/UpdaterSettings.jsx").includes('t("updater.checkNow")'));
+
+record("el panel de Creator consume el diccionario (§252)",
+    translate("es", "creator.newProject") === "+ Nuevo proyecto"
+    && translate("en", "creator.saveChanges") === "Save changes"
+    && translate("de", "creator.visibilityConfirm", { name: "X", action: "veröffentlichen" }) === "Möchtest du „X“ wirklich veröffentlichen?"
+    && translate("ja", "creator.noResults", { query: "abc" }) === "このセクションに「abc」の結果はありません。"
+    && translate("pt", "creator.packageFilterMods", { exts: "*.zip, *.rar" }) === "Pacotes de mod (*.zip, *.rar)"
+    && translate("ar", "creator.accept") === "قبول"
+    && source("../src/components/Creator.jsx").includes('t("creator.newProject")')
+    && source("../src/components/Creator.jsx").includes("labelKey")
+    && source("../src/components/Creator.jsx").includes("const { t } = useLanguage();"));
+
 if (failed) {
     process.exit(1);
 }

@@ -2,9 +2,11 @@ import { useNotifications } from "../context/NotificationsContext.jsx";
 import {
     NOTIFICATION_CATEGORIES,
     NOTIFICATION_EVENTS,
+    NOTIFICATION_POSITION_KEYS,
     NOTIFICATION_POSITIONS,
     previewToasts
 } from "../utils/notifications.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import { ToastCard } from "./Toasts.jsx";
 import styles from "./NotificationSettings.module.css";
 
@@ -26,6 +28,7 @@ function SwitchRow({ label, hint, checked, onChange }) {
 }
 
 function NotificationSettings() {
+    const { t } = useLanguage();
     const { settings, updateSettings } = useNotifications();
 
     const eventsByCategory = NOTIFICATION_CATEGORIES.map((category) => ({
@@ -36,18 +39,18 @@ function NotificationSettings() {
     return (
         <div className={styles["notifications"]}>
             <section className={styles["block"]}>
-                <h3 className={styles["blockTitle"]}>General</h3>
+                <h3 className={styles["blockTitle"]}>{t("notifications.general")}</h3>
 
                 <SwitchRow
-                    label="Activar notificaciones"
-                    hint="Apaga todos los avisos emergentes del launcher."
+                    label={t("notifications.enable")}
+                    hint={t("notifications.enableHint")}
                     checked={settings.enabled}
                     onChange={(value) => updateSettings({ enabled: value })}
                 />
 
                 <div className={styles["row"]}>
                     <label className={styles["field"]}>
-                        <span className={styles["label"]}>Posición en pantalla</span>
+                        <span className={styles["label"]}>{t("notifications.position")}</span>
                         <select
                             className={styles["select"]}
                             value={settings.position}
@@ -55,17 +58,14 @@ function NotificationSettings() {
                         >
                             {NOTIFICATION_POSITIONS.map((position) => (
                                 <option key={position} value={position}>
-                                    {position === "top-right" ? "Arriba a la derecha"
-                                        : position === "top-left" ? "Arriba a la izquierda"
-                                        : position === "bottom-right" ? "Abajo a la derecha"
-                                        : "Abajo a la izquierda"}
+                                    {t(NOTIFICATION_POSITION_KEYS[position])}
                                 </option>
                             ))}
                         </select>
                     </label>
 
                     <label className={styles["field"]}>
-                        <span className={styles["label"]}>Duración visible: {settings.durationSeconds} s</span>
+                        <span className={styles["label"]}>{t("notifications.duration", { seconds: settings.durationSeconds })}</span>
                         <input
                             className={styles["range"]}
                             type="range"
@@ -78,7 +78,7 @@ function NotificationSettings() {
                     </label>
 
                     <label className={styles["field"]}>
-                        <span className={styles["label"]}>Máximo simultáneas: {settings.maxVisible}</span>
+                        <span className={styles["label"]}>{t("notifications.maxVisible", { count: settings.maxVisible })}</span>
                         <input
                             className={styles["range"]}
                             type="range"
@@ -92,24 +92,24 @@ function NotificationSettings() {
                 </div>
 
                 <SwitchRow
-                    label="Animaciones de entrada y salida"
+                    label={t("notifications.animations")}
                     checked={settings.animations}
                     onChange={(value) => updateSettings({ animations: value })}
                 />
                 <SwitchRow
-                    label="Los procesos completados quedan hasta descartarlos"
-                    hint="Las descargas terminadas no se cierran solas."
+                    label={t("notifications.stickyCompleted")}
+                    hint={t("notifications.stickyCompletedHint")}
                     checked={settings.stickyCompleted}
                     onChange={(value) => updateSettings({ stickyCompleted: value })}
                 />
             </section>
 
             <section className={styles["block"]}>
-                <h3 className={styles["blockTitle"]}>Categorías</h3>
+                <h3 className={styles["blockTitle"]}>{t("notifications.categories")}</h3>
                 {NOTIFICATION_CATEGORIES.map((category) => (
                     <SwitchRow
                         key={category.id}
-                        label={category.label}
+                        label={t(category.labelKey)}
                         checked={settings.categories[category.id] !== false}
                         onChange={(value) => updateSettings({ categories: { [category.id]: value } })}
                     />
@@ -117,18 +117,17 @@ function NotificationSettings() {
             </section>
 
             <section className={styles["block"]}>
-                <h3 className={styles["blockTitle"]}>Eventos individuales</h3>
+                <h3 className={styles["blockTitle"]}>{t("notifications.events")}</h3>
                 <p className={styles["hint"]}>
-                    Control fino por evento. Por ejemplo, podés avisar cuando una descarga
-                    termina sin avisar cuando empieza.
+                    {t("notifications.eventsHint")}
                 </p>
                 {eventsByCategory.map((group) => (
                     <div key={group.id} className={styles["eventGroup"]}>
-                        <h4 className={styles["eventGroupTitle"]}>{group.label}</h4>
+                        <h4 className={styles["eventGroupTitle"]}>{t(group.labelKey)}</h4>
                         {group.events.map((event) => (
                             <SwitchRow
                                 key={event.id}
-                                label={event.label}
+                                label={t(event.labelKey)}
                                 checked={settings.events[event.id] !== false}
                                 onChange={(value) => updateSettings({ events: { [event.id]: value } })}
                             />
@@ -138,13 +137,21 @@ function NotificationSettings() {
             </section>
 
             <section className={styles["block"]}>
-                <h3 className={styles["blockTitle"]}>Vista previa</h3>
+                <h3 className={styles["blockTitle"]}>{t("notifications.preview")}</h3>
                 <p className={styles["hint"]}>
-                    Así se ven los avisos con tu configuración actual.
+                    {t("notifications.previewHint")}
                 </p>
                 <div className={styles["preview"]}>
                     {previewToasts().map((toast) => (
-                        <ToastCard key={toast.id} toast={toast} interactive={false} />
+                        <ToastCard
+                            key={toast.id}
+                            toast={{
+                                ...toast,
+                                title: toast.titleKey ? t(toast.titleKey) : toast.title,
+                                description: toast.descriptionKey ? t(toast.descriptionKey) : toast.description
+                            }}
+                            interactive={false}
+                        />
                     ))}
                 </div>
             </section>

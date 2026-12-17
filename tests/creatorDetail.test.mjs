@@ -30,7 +30,7 @@ const detailEnd = creator.indexOf('\n    if (view === "stats") {', detailStart);
 const detail = detailStart === -1 || detailEnd === -1 ? "" : creator.slice(detailStart, detailEnd);
 
 record("la vista de detalle conserva Volver y ya no muestra la ProjectCard",
-    detail.includes("Volver")
+    detail.includes('t("common.back")')
     && !detail.includes("<ProjectCard")
     && !detail.includes("detail-card-trigger"),
     detail.slice(0, 120));
@@ -70,20 +70,20 @@ record("visibilidad queda reducida a Oculto y Publicado",
 record("el cambio de visibilidad pide confirmación antes de ejecutarse",
     detail.includes('styles["confirm-overlay"]')
     && detail.includes('role="dialog"')
-    && detail.includes("¿Seguro que querés")
+    && detail.includes('t("creator.visibilityConfirm"')
     && detail.includes("onClick={confirmVisibilityChange}")
     && /async function confirmVisibilityChange\(\)[\s\S]*?await changeVisibility\(target\)/.test(creator));
 
 record("el formulario de edición vive debajo de la visibilidad",
-    detail.indexOf(">Visibilidad<") !== -1
-    && detail.indexOf(">Visibilidad<") < detail.indexOf("renderModForm(true)")
+    detail.indexOf('t("creator.visibility")') !== -1
+    && detail.indexOf('t("creator.visibility")') < detail.indexOf("renderModForm(true)")
     && detail.includes("renderModForm(true)"));
 
 record("«Editar mod» es el encabezado del formulario embebido",
     (() => {
         const formStart = creator.indexOf("function renderModForm(embedded = false) {");
-        const headerIndex = creator.indexOf('{embedded && <h2 className={styles["form-header"]}>Editar mod</h2>}');
-        const infoIndex = creator.indexOf('<span className={styles["group-title"]}>Información</span>', formStart);
+        const headerIndex = creator.indexOf('{embedded && <h2 className={styles["form-header"]}>{t("creator.editMod")}</h2>}');
+        const infoIndex = creator.indexOf('<span className={styles["group-title"]}>{t("creator.info")}</span>', formStart);
         return formStart !== -1
             && headerIndex > formStart
             && headerIndex < infoIndex;

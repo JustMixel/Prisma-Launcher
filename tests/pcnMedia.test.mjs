@@ -266,7 +266,7 @@ record("el panel de Actualizar Mod usa los colores de Nuevo Mod (meta-panel)",
 
 record("el engranaje del PCN abre la configuración de la cuenta sin duplicar el perfil",
     creator.includes('setView("accountSettings")')
-    && creator.includes('aria-label="Configuración de la cuenta"')
+    && creator.includes('aria-label={t("creator.accountSettings")}')
     && creator.includes("<AccountSettings")
     && accountSettings.includes("updateAccountPassword")
     && accountSettings.includes('t("accountSettings.statusTitle")')

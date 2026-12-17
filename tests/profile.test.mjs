@@ -235,7 +235,7 @@ record("El recuadro de seguidores en común sólo muestra el total",
     && !userProfileCss.includes(".commonFollowerList")
     && !userProfileCss.includes(".commonFollower {"));
 
-const configButton = creator.match(/title="Configuración de la cuenta"[\s\S]*?<\/button>/)?.[0] ?? "";
+const configButton = creator.match(/title=\{t\("creator\.accountSettings"\)\}[\s\S]*?<\/button>/)?.[0] ?? "";
 
 record("El encabezado de Creator Network ya no expone el botón Perfil",
     !creator.includes('title="Perfil"')

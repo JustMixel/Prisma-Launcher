@@ -46,25 +46,27 @@ const API = CREATOR_API;
 
 const PACKAGE_FILTERS = [
     {
-        label: `Paquetes de mod (${ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ")})`,
+        labelKey: "creator.packageFilterMods",
+        exts: ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", "),
         extensions: ARCHIVE_EXTENSIONS
     },
-    { label: "Todos los archivos (*.*)", extensions: [] }
+    { labelKey: "creator.packageFilterAll", exts: "", extensions: [] }
 ];
 
 const VISIBILITY_OPTIONS = [
-    { value: "draft", label: "Borrador" },
-    { value: "hidden", label: "Oculto" },
-    { value: "published", label: "Publicado" }
+    { value: "draft", label: "Borrador", labelKey: "creator.visibilityDraft" },
+    { value: "hidden", label: "Oculto", labelKey: "creator.visibilityHidden" },
+    { value: "published", label: "Publicado", labelKey: "creator.visibilityPublished" }
 ];
 
-const ROLE_LABELS = {
-    member: "Miembro",
-    activated: "Miembro activado",
-    tester: "Tester",
-    developer: "Desarrollador",
-    administrator: "Administrador",
-    Founder: "Founder"
+// `label` se conserva como dato estable; la UI traduce `labelKey`.
+const ROLE_LABEL_KEYS = {
+    member: "creator.roleMember",
+    activated: "creator.roleActivated",
+    tester: "creator.roleTester",
+    developer: "creator.roleDeveloper",
+    administrator: "creator.roleAdministrator",
+    Founder: "creator.roleFounder"
 };
 
 const EMPTY_FORM = {
@@ -102,13 +104,13 @@ const EMPTY_ASSETS = {
 };
 
 const ASSET_FIELDS = [
-    { key: "banner", label: "Banner de Store", hint: "Recomendado: 1920 × 480 px (banner ancho 4:1)" },
-    { key: "icon", label: "Icono / ejecutable del launcher", hint: "Recomendado: 512 × 512 px, PNG con alfa" },
-    { key: "projectCardImage", label: "Imagen de ProjectCard", hint: "Recomendado: 320 × 192 px (card 160 × 96 @2x); se usa en Tus mods, Actualizar Mod y Testing" },
-    { key: "logo", label: "Logo (ModPlayView)", hint: "Recomendado: PNG con alfa, ancho mínimo 1920 px (escala hasta 3528 × 1197)" },
-    { key: "libraryImage", label: "Imagen de Library", hint: "Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)" },
-    { key: "hoverImage", label: "Hover image", hint: "Recomendado: 440 × 640 px (misma proporción que la card)" },
-    { key: "hoverMusic", label: "Hover music (audio)", hint: "Obligatorio: formato .ogg, duración máxima 60 s" }
+    { key: "banner", label: "Banner de Store", labelKey: "creator.assetBanner", hint: "Recomendado: 1920 × 480 px (banner ancho 4:1)", hintKey: "creator.assetBannerHint" },
+    { key: "icon", label: "Icono / ejecutable del launcher", labelKey: "creator.assetIcon", hint: "Recomendado: 512 × 512 px, PNG con alfa", hintKey: "creator.assetIconHint" },
+    { key: "projectCardImage", label: "Imagen de ProjectCard", labelKey: "creator.assetProjectCard", hint: "Recomendado: 320 × 192 px (card 160 × 96 @2x); se usa en Tus mods, Actualizar Mod y Testing", hintKey: "creator.assetProjectCardHint" },
+    { key: "logo", label: "Logo (ModPlayView)", labelKey: "creator.assetLogo", hint: "Recomendado: PNG con alfa, ancho mínimo 1920 px (escala hasta 3528 × 1197)", hintKey: "creator.assetLogoHint" },
+    { key: "libraryImage", label: "Imagen de Library", labelKey: "creator.assetLibrary", hint: "Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)", hintKey: "creator.assetLibraryHint" },
+    { key: "hoverImage", label: "Hover image", labelKey: "creator.assetHoverImage", hint: "Recomendado: 440 × 640 px (misma proporción que la card)", hintKey: "creator.assetHoverImageHint" },
+    { key: "hoverMusic", label: "Hover music (audio)", labelKey: "creator.assetHoverMusic", hint: "Obligatorio: formato .ogg, duración máxima 60 s", hintKey: "creator.assetHoverMusicHint" }
 ];
 
 function makeSessionId() {
@@ -285,7 +287,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
     const selectedGroup = form.publishAs !== "self"
         ? groups.find((group) => String(group.id) === String(form.publishAs))
         : null;
-    const entityName = selectedGroup?.name || session?.displayName || "Creador";
+    const entityName = selectedGroup?.name || session?.displayName || t("creator.creatorFallback");
     const entityAvatar = selectedGroup?.logo || selectedGroup?.avatar
         || assets.logo || assets.icon || session?.avatar || defaultStudioLogo;
 
@@ -329,8 +331,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             type: "info",
                             category: "community",
                             eventId: "invitation_received",
-                            title: "Nueva invitación",
-                            description: request.groupName || request.group_name || "Tenés una invitación pendiente en PCN."
+                            title: t("creator.invitationTitle"),
+                            description: request.groupName || request.group_name || t("creator.invitationDesc")
                         });
                     }
                     seenRequestIdsRef.current.add(key);
@@ -491,7 +493,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     type: "success",
                     category: "mods",
                     eventId: "media_published",
-                    title: "Multimedia publicada",
+                    title: t("creator.mediaPublished"),
                     description: project.name
                 });
             }
@@ -570,7 +572,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     type: "success",
                     category: "mods",
                     eventId: "dlc_created",
-                    title: "DLC creado",
+                    title: t("creator.dlcCreated"),
                     description: payload.title || ""
                 });
             }
@@ -601,7 +603,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 type: "info",
                 category: "mods",
                 eventId: "dlc_deleted",
-                title: "DLC eliminado",
+                title: t("creator.dlcDeleted"),
                 description: project?.name || ""
             });
         } catch (dlcError) {
@@ -702,8 +704,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     appendTestLog(
                         "info",
                         typeof payload.code === "number"
-                            ? `Proceso finalizado con código ${payload.code}.`
-                            : "Proceso finalizado."
+                            ? t("creator.testExitCode", { code: payload.code })
+                            : t("creator.testExit")
                     );
                 });
 
@@ -778,7 +780,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 status: ok ? "ready" : "invalid",
                 checks
             }));
-            appendTestLog("info", ok ? "Validación correcta. Listo para lanzar." : "Validación con errores.");
+            appendTestLog("info", ok ? t("creator.testValidOk") : t("creator.testValidErrors"));
         } catch (validationError) {
             const message = String(validationError);
             setTestState((previous) => ({
@@ -799,7 +801,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         const sessionId = makeSessionId();
         testSessionRef.current = sessionId;
         setTestState((previous) => ({ ...previous, running: true, pid: null, exitCode: null, error: "" }));
-        appendTestLog("info", `— Sesión de prueba ${sessionId.slice(0, 8)} —`);
+        appendTestLog("info", t("creator.testSession", { id: sessionId.slice(0, 8) }));
 
         try {
             const pid = await invoke("run_test_session", {
@@ -820,7 +822,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         }
         try {
             await invoke("stop_test_process", { pid: testState.pid });
-            appendTestLog("warn", "Solicitud de detención enviada.");
+            appendTestLog("warn", t("creator.testStopSent"));
         } catch (stopError) {
             appendTestLog("error", String(stopError));
         }
@@ -852,7 +854,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         } catch (loginError) {
             const message = String(loginError?.message || loginError);
             setError(message === "invalid"
-                ? "Usuario o contraseña incorrectos."
+                ? t("creator.invalidCredentials")
                 : mapError(loginError));
         } finally {
             setAccountBusy(false);
@@ -1322,7 +1324,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 type: "success",
                 category: "mods",
                 eventId: editingId ? "mod_updated" : "mod_created",
-                title: editingId ? "Mod actualizado" : "Mod creado",
+                title: editingId ? t("creator.modUpdated") : t("creator.modCreated"),
                 description: form.name
             });
             setView("detail");
@@ -1354,10 +1356,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 uploadedMain = await uploadPackage(formData.download.file.path, { title: project.name });
             }
             if (formData.patch?.file?.path) {
-                uploadedPatch = await uploadPackage(formData.patch.file.path, { title: `${project.name} (parche)` });
+                uploadedPatch = await uploadPackage(formData.patch.file.path, { title: `${project.name}${t("creator.patchSuffix")}` });
             }
         } catch (uploadError) {
-            setError(`No se pudo subir el paquete al fileserver: ${String(uploadError?.message || uploadError)}`);
+            setError(t("creator.uploadError", { error: String(uploadError?.message || uploadError) }));
             setSaving(false);
             return;
         }
@@ -1485,7 +1487,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 try {
                     await createProjectMedia(selectedId, formData.mediaPublication);
                 } catch (mediaError) {
-                    setError(`La versión se guardó, pero la multimedia no se publicó: ${mapError(mediaError)}`);
+                    setError(t("creator.mediaPublishError", { error: mapError(mediaError) }));
                 }
             }
 
@@ -1495,7 +1497,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 type: "success",
                 category: "mods",
                 eventId: "version_published",
-                title: "Versión publicada",
+                title: t("creator.versionPublished"),
                 description: `${project.name} · v${versionPayload.version}`
             });
             // Se queda en Actualizar Mod: la pestaña Versiones ya muestra el
@@ -1550,7 +1552,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 type: action === "accept" ? "success" : "info",
                 category: "community",
                 eventId: action === "accept" ? "invitation_accepted" : "invitation_declined",
-                title: action === "accept" ? "Invitación aceptada" : "Invitación rechazada",
+                title: action === "accept" ? t("creator.invitationAccepted") : t("creator.invitationDeclined"),
                 description: ""
             });
             reload();
@@ -1577,8 +1579,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         <button
                             type="button"
                             className={styles["icon-btn"]}
-                            title="Grupos de desarrollo"
-                            aria-label="Grupos de desarrollo"
+                            title={t("creator.devGroups")}
+                            aria-label={t("creator.devGroups")}
                             onClick={() => { setError(""); setView("groups"); }}
                         >
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1592,8 +1594,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     <button
                         type="button"
                         className={styles["icon-btn"]}
-                        title="Configuración de la cuenta"
-                        aria-label="Configuración de la cuenta"
+                        title={t("creator.accountSettings")}
+                        aria-label={t("creator.accountSettings")}
                         onClick={() => { setError(""); setAccountReturnView(view); setView("accountSettings"); }}
                     >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1604,8 +1606,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     <button
                         type="button"
                         className={`${styles["icon-btn"]} ${styles["icon-btn-danger"]}`}
-                        title="Salir"
-                        aria-label="Salir"
+                        title={t("common.signOut")}
+                        aria-label={t("common.signOut")}
                         onClick={handleLogout}
                     >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1852,7 +1854,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         {t("account.sectionRestricted")}
                     </p>
                     <p className={styles["state-text"]}>
-                        {t("account.currentSession", { name: session.displayName, role: ROLE_LABELS[session.role] || session.role })}
+                        {t("account.currentSession", { name: session.displayName, role: ROLE_LABEL_KEYS[session.role] ? t(ROLE_LABEL_KEYS[session.role]) : session.role })}
                     </p>
                     {session.activated === false && (
                         <>
@@ -1880,7 +1882,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         return (
             <div className={styles["creator"]}>
                 <div className={styles["state-block"]}>
-                    <p className={styles["state-text"]}>Cargando proyectos…</p>
+                    <p className={styles["state-text"]}>{t("creator.loadingProjects")}</p>
                 </div>
             </div>
         );
@@ -1890,7 +1892,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         return (
             <div className={styles["creator"]}>
                 <div className={styles["state-block"]}>
-                    <p className={styles["state-text"]}>{error || "No se pudo conectar con el servidor."}</p>
+                    <p className={styles["state-text"]}>{error || t("creator.connectionError")}</p>
                     <button
                         type="button"
                         className={styles["retry-btn"]}
@@ -1900,7 +1902,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             reload();
                         }}
                     >
-                        Reintentar
+                        {t("creator.retry")}
                     </button>
                 </div>
             </div>
@@ -1916,24 +1918,24 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         ? `${styles["meta-panel"]} ${styles["meta-panel-embedded"]}`
                         : styles["meta-panel"]}
                 >
-                    {embedded && <h2 className={styles["form-header"]}>Editar mod</h2>}
+                    {embedded && <h2 className={styles["form-header"]}>{t("creator.editMod")}</h2>}
 
-                    <span className={styles["group-title"]}>Información</span>
+                    <span className={styles["group-title"]}>{t("creator.info")}</span>
 
                     <label className={styles["label"]}>
-                        Nombre del proyecto
+                        {t("creator.projectName")}
                         <input className={styles["input"]} type="text" name="name" value={form.name} onChange={handleFormChange} required />
                     </label>
 
                     <div className={styles["label"]}>
                         <div className={styles["label-head"]}>
-                            Descripción (Markdown + HTML)
+                            {t("creator.descriptionLabel")}
                             <button
                                 type="button"
                                 className={styles["preview-toggle"]}
                                 onClick={() => setShowDescPreview((previous) => !previous)}
                             >
-                                {showDescPreview ? "Editar" : "Vista previa"}
+                                {showDescPreview ? t("creator.edit") : t("creator.previewLabel")}
                             </button>
                         </div>
                         {showDescPreview ? (
@@ -1947,7 +1949,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     </div>
 
                     <label className={styles["label"]}>
-                        Categoría
+                        {t("creator.category")}
                         <select className={styles["input"]} name="category" value={form.category} onChange={handleFormChange}>
                             {CATEGORIES.map((category) => (
                                 <option key={category} value={category}>{category}</option>
@@ -1956,7 +1958,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     </label>
 
                     <div className={styles["label"]}>
-                        Portada (URL o archivo local)
+                        {t("creator.coverLabel")}
                         <div className={styles["row-inline"]}>
                             <input
                                 className={styles["input"]}
@@ -1967,13 +1969,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 placeholder="https://..."
                             />
                             <button type="button" className={styles["browse-btn"]} onClick={() => setCoverDialog(true)}>
-                                Examinar
+                                {t("creator.browse")}
                             </button>
                             {coverPath && (
                                 <button
                                     type="button"
                                     className={styles["clear-btn"]}
-                                    title="Quitar portada local"
+                                    title={t("creator.removeCover")}
                                     onClick={() => { setCoverDataUrl(""); setCoverPath(""); }}
                                 >
                                     ✕
@@ -1981,37 +1983,37 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             )}
                         </div>
                         {coverPath && <p className={styles["field-hint"]}>{coverPath}</p>}
-                        <p className={styles["field-hint"]}>Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)</p>
+                        <p className={styles["field-hint"]}>{t("creator.coverHint")}</p>
                     </div>
 
                     <div className={styles["label"]}>
-                        Ruta del ejecutable
+                        {t("creator.executablePath")}
                         <div className={styles["row-inline"]}>
                             <input
                                 className={styles["input"]}
                                 type="text"
                                 value={form.executablePath}
                                 onChange={(event) => setForm((previous) => ({ ...previous, executablePath: event.target.value }))}
-                                placeholder="Selecciona el archivo..."
+                                placeholder={t("creator.selectFile")}
                                 readOnly
                             />
                             <button type="button" className={styles["browse-btn"]} onClick={() => setExecutableDialog(true)}>
-                                Explorar
+                                {t("creator.explore")}
                             </button>
                         </div>
                     </div>
 
                     <label className={styles["label"]}>
-                        Versión
+                        {t("creator.versionLabel")}
                         <input className={styles["input"]} type="text" name="version" value={form.version} onChange={handleFormChange} placeholder="0.1.0" />
                     </label>
 
                     <label className={styles["label"]}>
-                        Tags (separados por coma)
+                        {t("creator.tags")}
                         <input className={styles["input"]} type="text" name="tags" value={form.tags} onChange={handleFormChange} placeholder="GTA SA, Total Conversion" />
                     </label>
 
-                    <span className={styles["group-title"]}>Lanzamiento</span>
+                    <span className={styles["group-title"]}>{t("creator.release")}</span>
 
                     <div className={styles["radio-row"]}>
                         <label className={styles["radio-label"]}>
@@ -2021,7 +2023,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 checked={form.releaseMode === "today"}
                                 onChange={() => setForm((previous) => ({ ...previous, releaseMode: "today" }))}
                             />
-                            Lanzar hoy
+                            {t("creator.releaseToday")}
                         </label>
                         <label className={styles["radio-label"]}>
                             <input
@@ -2030,14 +2032,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 checked={form.releaseMode === "scheduled"}
                                 onChange={() => setForm((previous) => ({ ...previous, releaseMode: "scheduled" }))}
                             />
-                            Fecha programada
+                            {t("creator.releaseScheduled")}
                         </label>
                     </div>
 
                     {form.releaseMode === "scheduled" && (
                         <>
                             <label className={styles["label"]}>
-                                Fecha y hora de lanzamiento
+                                {t("creator.releaseDate")}
                                 <input
                                     className={styles["input"]}
                                     type="datetime-local"
@@ -2054,7 +2056,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                         checked={form.countdownBadge}
                                         onChange={() => setForm((previous) => ({ ...previous, countdownBadge: true }))}
                                     />
-                                    Mostrar badge de cuenta regresiva
+                                    {t("creator.countdownBadge")}
                                 </label>
                                 <label className={styles["radio-label"]}>
                                     <input
@@ -2063,40 +2065,40 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                         checked={!form.countdownBadge}
                                         onChange={() => setForm((previous) => ({ ...previous, countdownBadge: false }))}
                                     />
-                                    Conteo silencioso
+                                    {t("creator.countdownSilent")}
                                 </label>
                             </div>
                         </>
                     )}
 
-                    <span className={styles["group-title"]}>Detalles</span>
+                    <span className={styles["group-title"]}>{t("creator.details")}</span>
 
                     <label className={styles["label"]}>
-                        Publicar como
+                        {t("creator.publishAs")}
                         <select className={styles["input"]} name="publishAs" value={form.publishAs} onChange={handleFormChange}>
-                            <option value="self">{session.displayName} (mi nombre)</option>
+                            <option value="self">{t("creator.publishAsSelf", { name: session.displayName })}</option>
                             {groups.map((group) => (
-                                <option key={group.id} value={group.id}>{group.name} (grupo)</option>
+                                <option key={group.id} value={group.id}>{t("creator.publishAsGroup", { name: group.name })}</option>
                             ))}
                         </select>
                         <p className={styles["field-hint"]}>
-                            Si pertenecés a un grupo de desarrollo, podés publicar el proyecto con su nombre.
+                            {t("creator.publishAsHint")}
                         </p>
                     </label>
 
                     <label className={styles["label"]}>
-                        Créditos (equipo / colaboradores)
+                        {t("creator.credits")}
                         <textarea
                             className={styles["textarea"]}
                             name="credits"
                             value={form.credits}
                             onChange={handleFormChange}
-                            placeholder={"Equipo: ...\nColaboradores: ..."}
+                            placeholder={t("creator.creditsPlaceholder")}
                         />
                     </label>
 
                     <label className={styles["label"]}>
-                        Enlaces (uno por línea)
+                        {t("creator.links")}
                         <textarea
                             className={styles["textarea"]}
                             name="links"
@@ -2107,7 +2109,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     </label>
 
                     <label className={styles["label"]}>
-                        Requisitos / dependencias
+                        {t("creator.requirements")}
                         <textarea
                             className={styles["textarea"]}
                             name="requirements"
@@ -2118,7 +2120,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     </label>
 
                     <div className={styles["label"]}>
-                        Idioma(s)
+                        {t("creator.languages")}
                         {form.languages.length > 0 && (
                             <div className={styles["lang-chips"]}>
                                 {form.languages.map((lang) => (
@@ -2127,7 +2129,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                         <button
                                             type="button"
                                             className={styles["lang-chip-remove"]}
-                                            title={`Quitar ${lang}`}
+                                            title={t("creator.removeLanguage", { language: lang })}
                                             onClick={() => removeLanguage(lang)}
                                         >
                                             ✕
@@ -2147,10 +2149,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         >
                             <option value="" disabled>
                                 {languageOptions.length === 0
-                                    ? "Cargando idiomas..."
+                                    ? t("creator.languagesLoading")
                                     : (languageOptions.every((lang) => form.languages.includes(lang))
-                                        ? "Ya agregaste todos los idiomas"
-                                        : "Elegí un idioma para agregarlo...")}
+                                        ? t("creator.languagesAllAdded")
+                                        : t("creator.languagePlaceholder"))}
                             </option>
                             {languageOptions
                                 .filter((lang) => !form.languages.includes(lang))
@@ -2158,29 +2160,29 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     <option key={lang} value={lang}>{lang}</option>
                                 ))}
                         </select>
-                        <p className={styles["field-hint"]}>Elegí el idioma de la lista; ✕ en el chip para quitarlo.</p>
+                        <p className={styles["field-hint"]}>{t("creator.languagesHint")}</p>
                     </div>
 
-                    <span className={styles["group-title"]}>Archivos</span>
+                    <span className={styles["group-title"]}>{t("creator.files")}</span>
 
                     <div className={styles["label"]}>
-                        Archivo del mod
+                        {t("creator.modFile")}
                         <div className={styles["row-inline"]}>
                             <input
                                 className={styles["input"]}
                                 type="text"
                                 value={form.packagePath}
-                                placeholder="Selecciona el paquete del mod..."
+                                placeholder={t("creator.selectModPackage")}
                                 readOnly
                             />
                             <button type="button" className={styles["browse-btn"]} onClick={() => setArchiveDialog(true)}>
-                                Examinar
+                                {t("creator.browse")}
                             </button>
                             {form.packagePath && (
                                 <button
                                     type="button"
                                     className={styles["clear-btn"]}
-                                    title="Quitar archivo del mod"
+                                    title={t("creator.removeModFile")}
                                     onClick={() => setForm((previous) => ({ ...previous, packagePath: "" }))}
                                 >
                                     ✕
@@ -2188,17 +2190,16 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             )}
                         </div>
                         <p className={styles["field-hint"]}>
-                            El launcher acepta solo archivos comprimidos (
-                            {ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).
+                            {t("creator.archiveHint", { exts: ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ") })}
                         </p>
                     </div>
 
-                    <span className={styles["group-title"]}>Assets</span>
+                    <span className={styles["group-title"]}>{t("creator.assets")}</span>
 
                     {ASSET_FIELDS.map((asset) => (
                         <div className={styles["asset-block"]} key={asset.key}>
                             <div className={styles["asset-row"]}>
-                                <span className={styles["asset-label"]}>{asset.label}</span>
+                                <span className={styles["asset-label"]}>{t(asset.labelKey)}</span>
                                 <div className={styles["asset-controls"]}>
                                     {asset.key !== "hoverMusic" && assets[asset.key] && (
                                         <div className={styles["asset-thumb"]}>
@@ -2210,16 +2211,16 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                         type="text"
                                         value={assets[asset.key] || ""}
                                         onChange={(event) => setAssets((previous) => ({ ...previous, [asset.key]: event.target.value }))}
-                                        placeholder={asset.key === "hoverMusic" ? "Archivo de audio..." : "https://..."}
+                                        placeholder={asset.key === "hoverMusic" ? t("creator.audioFile") : "https://..."}
                                     />
                                     <button type="button" className={styles["browse-btn"]} onClick={() => setAssetDialog(asset.key)}>
-                                        Examinar
+                                        {t("creator.browse")}
                                     </button>
                                     {assets[asset.key] && (
                                         <button
                                             type="button"
                                             className={styles["clear-btn"]}
-                                            title="Quitar asset"
+                                            title={t("creator.removeAsset")}
                                             onClick={() => setAssets((previous) => ({ ...previous, [asset.key]: "" }))}
                                         >
                                             ✕
@@ -2227,20 +2228,20 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     )}
                                 </div>
                             </div>
-                            <p className={styles["asset-hint"]}>{asset.hint}</p>
+                            <p className={styles["asset-hint"]}>{t(asset.hintKey)}</p>
                         </div>
                     ))}
 
                     <div className={styles["asset-block"]}>
                         <div className={styles["asset-row"]}>
-                            <span className={styles["asset-label"]}>Color de sombra del escritorio</span>
+                            <span className={styles["asset-label"]}>{t("creator.shadowColor")}</span>
                             <div className={styles["asset-controls"]}>
                                 <input
                                     type="color"
                                     className={styles["color-input"]}
                                     value={normalizeShadowColor(assets.shadowColor)}
                                     onChange={(event) => setAssets((previous) => ({ ...previous, shadowColor: event.target.value }))}
-                                    title="Color del gradiente al pie de la imagen en la preview del escritorio"
+                                    title={t("creator.shadowColorTitle")}
                                 />
                                 <input
                                     className={styles["input"]}
@@ -2252,7 +2253,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             </div>
                         </div>
                         <p className={styles["asset-hint"]}>
-                            Aplica el degradado al pie de la imagen y el gif del hover. El nombre y la descripción mantienen su sombra negra.
+                            {t("creator.shadowColorHint")}
                         </p>
                     </div>
 
@@ -2261,13 +2262,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         className={styles["browse-btn"]}
                         onClick={() => setPreviewOpen(true)}
                     >
-                        Previsualizar vistas del mod
+                        {t("creator.previewViews")}
                     </button>
 
-                    <span className={styles["group-title"]}>Videos e imágenes</span>
+                    <span className={styles["group-title"]}>{t("creator.videosAndImages")}</span>
 
                     <label className={styles["label"]}>
-                        Trailer (URL)
+                        {t("creator.trailer")}
                         <input
                             className={styles["input"]}
                             type="url"
@@ -2279,13 +2280,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                     <div className={styles["label"]}>
                         <div className={styles["label-head"]}>
-                            Galería de screenshots
+                            {t("creator.gallery")}
                             <button type="button" className={styles["preview-toggle"]} onClick={() => setShotsDialog(true)}>
-                                + Agregar imagen
+                                {t("creator.addImage")}
                             </button>
                         </div>
                         <p className={styles["field-hint"]}>
-                            Arrastrá las imágenes para reordenarlas. Recomendado: 1920 × 1080 px (16:9). Clic en una imagen para ponerle nombre y descripción.
+                            {t("creator.galleryHint")}
                         </p>
                         {screenshots.length > 0 && (
                             <div className={styles["shots-grid"]}>
@@ -2301,14 +2302,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                             }
                                             setShotEditIndex((previous) => (previous === index ? null : index));
                                         }}
-                                        title="Clic para editar · arrastrar para reordenar"
+                                        title={t("creator.shotTitle")}
                                     >
-                                        <img src={shot.src} alt={shot.name || `Screenshot ${index + 1}`} draggable={false} />
+                                        <img src={shot.src} alt={shot.name || t("creator.screenshotAlt", { index: index + 1 })} draggable={false} />
                                         <span className={styles["shot-index"]}>{index + 1}</span>
                                         <button
                                             type="button"
                                             className={styles["shot-remove"]}
-                                            title="Quitar screenshot"
+                                            title={t("creator.removeScreenshot")}
                                             onClick={(event) => { event.stopPropagation(); removeShot(index); }}
                                         >
                                             ✕
@@ -2328,34 +2329,33 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         )}
                         {shotEditIndex !== null && screenshots[shotEditIndex] && (
                             <div className={styles["shot-editor"]}>
-                                <p className={styles["shot-editor-title"]}>Screenshot {shotEditIndex + 1}</p>
+                                <p className={styles["shot-editor-title"]}>{t("creator.screenshotTitle", { index: shotEditIndex + 1 })}</p>
                                 <label className={styles["label"]}>
-                                    Nombre (opcional)
+                                    {t("creator.shotName")}
                                     <input
                                         className={styles["input"]}
                                         type="text"
                                         value={screenshots[shotEditIndex].name}
                                         onChange={(event) => updateShotField(shotEditIndex, "name", event.target.value)}
-                                        placeholder="Ej: Gameplay en el centro"
+                                        placeholder={t("creator.shotNamePlaceholder")}
                                     />
                                 </label>
                                 <label className={styles["label"]}>
-                                    Descripción (opcional)
+                                    {t("creator.shotDescription")}
                                     <textarea
                                         className={styles["textarea"]}
                                         value={screenshots[shotEditIndex].description}
                                         onChange={(event) => updateShotField(shotEditIndex, "description", event.target.value)}
-                                        placeholder="Ej: Vista del mapa durante la misión 3"
+                                        placeholder={t("creator.shotDescriptionPlaceholder")}
                                     />
                                 </label>
                             </div>
                         )}
                     </div>
 
-                    <span className={styles["group-title"]}>DLCs / Contenido adicional</span>
+                    <span className={styles["group-title"]}>{t("creator.dlcs")}</span>
                     <p className={styles["field-hint"]}>
-                        Contenido descargable independiente de la versión principal. Se guarda
-                        junto con el proyecto al enviar el formulario.
+                        {t("creator.dlcsHint")}
                     </p>
                     <DlcPublishing
                         modId={String(modOptions[0]?.id || "")}
@@ -2370,17 +2370,17 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                     <div className={styles["actions"]}>
                         <button type="button" className={styles["cancel-btn"]} onClick={embedded ? discardDetailChanges : goBackFromForm}>
-                            Cancelar
+                            {t("common.cancel")}
                         </button>
                         <button type="submit" className={styles["submit-btn"]} disabled={saving || !form.name.trim()}>
-                            {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Enviar"}
+                            {saving ? t("creator.saving") : editingId ? t("creator.saveChanges") : t("creator.submit")}
                         </button>
                     </div>
                 </form>
 
                 {executableDialog && (
                     <CustomFileDialog
-                        title="Selecciona el ejecutable del proyecto"
+                        title={t("creator.selectExecutable")}
                         onSelect={(path) => {
                             setForm((previous) => ({ ...previous, executablePath: path }));
                             setExecutableDialog(false);
@@ -2391,7 +2391,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                 {coverDialog && (
                     <CustomFileDialog
-                        title="Selecciona la portada del proyecto"
+                        title={t("creator.selectCover")}
                         filters={IMAGE_FILTERS}
                         onSelect={handleSelectCover}
                         onCancel={() => setCoverDialog(false)}
@@ -2400,7 +2400,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                 {assetDialog && (
                     <CustomFileDialog
-                        title={assetDialog === "hoverMusic" ? "Selecciona hover music (.ogg, máx. 60 s)" : "Selecciona el asset"}
+                        title={assetDialog === "hoverMusic" ? t("creator.selectHoverMusic") : t("creator.selectAsset")}
                         filters={assetDialog === "hoverMusic" ? HOVER_MUSIC_FILTERS : IMAGE_FILTERS}
                         validateSelection={assetDialog === "hoverMusic" ? validateHoverMusicSelection : undefined}
                         onSelect={handleSelectAsset}
@@ -2410,11 +2410,11 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                 {archiveDialog && (
                     <CustomFileDialog
-                        title="Selecciona el archivo del mod (comprimido)"
-                        filters={PACKAGE_FILTERS}
+                        title={t("creator.selectArchive")}
+                        filters={PACKAGE_FILTERS.map((entry) => ({ label: t(entry.labelKey, { exts: entry.exts }), extensions: entry.extensions }))}
                         validateSelection={(path) => isArchivePath(path)
                             ? ""
-                            : `Formato no admitido. Usa un archivo comprimido (${ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).`}
+                            : t("creator.archiveInvalid", { exts: ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ") })}
                         onSelect={handleSelectArchive}
                         onCancel={() => setArchiveDialog(false)}
                     />
@@ -2422,7 +2422,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                 {shotsDialog && (
                     <CustomFileDialog
-                        title="Agregar screenshots"
+                        title={t("creator.addScreenshots")}
                         filters={IMAGE_FILTERS}
                         multiple
                         onSelect={handleAddScreenshot}
@@ -2465,9 +2465,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                 <section className={styles["pcn-section"]}>
                     <div className={styles["form-head"]}>
-                        <h1 className={styles["form-title"]}>Nuevo Mod</h1>
+                        <h1 className={styles["form-title"]}>{t("creator.newMod")}</h1>
                         <p className={styles["form-subtitle"]}>
-                            Crea un proyecto dentro de la Prisma Creator Network. Se generará un código de activación inicial.
+                            {t("creator.newModSubtitle")}
                         </p>
                     </div>
 
@@ -2475,12 +2475,12 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         <div className={styles["preview-frame"]}>
                             <img
                                 src={coverDataUrl || form.cover.trim() || testCrop}
-                                alt="Vista previa"
+                                alt={t("creator.previewLabel")}
                                 onError={(event) => { event.currentTarget.src = testCrop; }}
                             />
                         </div>
                         <div className={styles["preview-info"]}>
-                            <p className={styles["preview-name"]}>{form.name || "Nombre del proyecto"}</p>
+                            <p className={styles["preview-name"]}>{form.name || t("creator.projectName")}</p>
                             <p className={styles["preview-creator"]}>{session.displayName}</p>
                         </div>
                     </div>
@@ -2499,38 +2499,38 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
             return (
                 <div className={styles["creator"]}>
                     <div className={styles["state-block"]}>
-                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label="Volver">
+                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label={t("common.backTitle")}>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
-                            Volver
+                            {t("common.back")}
                         </button>
-                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
+                        <p className={styles["state-text"]}>{t("creator.projectNotFound")}</p>
                     </div>
                 </div>
             );
         }
 
-        const visibilityLabel = visibilityConfirm === "published" ? "publicar" : "ocultar";
+        const visibilityLabel = visibilityConfirm === "published" ? t("creator.publishAction") : t("creator.hideAction");
 
         return (
             <div className={styles["creator"]}>
                 <div className={styles["detail-panel"]}>
                     <div className={styles["panel-head"]}>
-                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label="Volver">
+                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label={t("common.backTitle")}>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
-                            Volver
+                            {t("common.back")}
                         </button>
                     </div>
 
                     {error && <p className={styles["error"]}>{error}</p>}
 
                     <section className={styles["section"]}>
-                        <h2 className={styles["section-title"]}>Visibilidad</h2>
+                        <h2 className={styles["section-title"]}>{t("creator.visibility")}</h2>
                         <div className={styles["visibility-row"]}>
                             <button
                                 type="button"
@@ -2538,7 +2538,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 disabled={actionBusy || project.visibility === "hidden"}
                                 onClick={() => setVisibilityConfirm("hidden")}
                             >
-                                Oculto
+                                {t("creator.visibilityHidden")}
                             </button>
                             <button
                                 type="button"
@@ -2546,11 +2546,11 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 disabled={actionBusy || project.visibility === "published"}
                                 onClick={() => setVisibilityConfirm("published")}
                             >
-                                Publicado
+                                {t("creator.visibilityPublished")}
                             </button>
                         </div>
                         <p className={styles["hint"]}>
-                            Oculto: solo accesible por código. Publicado: aparecerá en la Store (integración pendiente F5).
+                            {t("creator.visibilityHint")}
                         </p>
                     </section>
 
@@ -2571,9 +2571,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             aria-labelledby="visibility-confirm-title"
                             onClick={(event) => event.stopPropagation()}
                         >
-                            <h2 id="visibility-confirm-title" className={styles["confirm-title"]}>Cambiar visibilidad</h2>
+                            <h2 id="visibility-confirm-title" className={styles["confirm-title"]}>{t("creator.changeVisibility")}</h2>
                             <p className={styles["confirm-text"]}>
-                                ¿Seguro que querés {visibilityLabel} «{project.name}»?
+                                {t("creator.visibilityConfirm", { action: visibilityLabel, name: project.name })}
                             </p>
                             <div className={styles["confirm-actions"]}>
                                 <button
@@ -2582,7 +2582,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     disabled={actionBusy}
                                     onClick={() => setVisibilityConfirm(null)}
                                 >
-                                    Cancelar
+                                    {t("common.cancel")}
                                 </button>
                                 <button
                                     type="button"
@@ -2591,7 +2591,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     disabled={actionBusy}
                                     onClick={confirmVisibilityChange}
                                 >
-                                    {actionBusy ? "Guardando…" : "Sí, cambiar"}
+                                    {actionBusy ? t("creator.saving") : t("creator.yesChange")}
                                 </button>
                             </div>
                         </div>
@@ -2608,14 +2608,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
             return (
                 <div className={styles["creator"]}>
                     <div className={styles["state-block"]}>
-                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label="Volver">
+                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label={t("common.backTitle")}>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
-                            Volver
+                            {t("common.back")}
                         </button>
-                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
+                        <p className={styles["state-text"]}>{t("creator.projectNotFound")}</p>
                     </div>
                 </div>
             );
@@ -2636,14 +2636,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
             return (
                 <div className={styles["creator"]}>
                     <div className={styles["state-block"]}>
-                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label="Volver">
+                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label={t("common.backTitle")}>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
-                            Volver
+                            {t("common.back")}
                         </button>
-                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
+                        <p className={styles["state-text"]}>{t("creator.projectNotFound")}</p>
                     </div>
                 </div>
             );
@@ -2706,14 +2706,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
             return (
                 <div className={styles["creator"]}>
                     <div className={styles["state-block"]}>
-                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label="Volver">
+                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label={t("common.backTitle")}>
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
-                            Volver
+                            {t("common.back")}
                         </button>
-                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
+                        <p className={styles["state-text"]}>{t("creator.projectNotFound")}</p>
                     </div>
                 </div>
             );
@@ -2725,13 +2725,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     type="button"
                     className={styles["testingBack"]}
                     onClick={() => { setView("list"); setError(""); }}
-                    aria-label="Volver a la lista"
+                    aria-label={t("creator.backToList")}
                 >
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M19 12H5" />
                         <path d="M12 19l-7-7 7-7" />
                     </svg>
-                    Volver
+                    {t("common.back")}
                 </button>
                 <Testing
                     projectId={project.id}
@@ -2803,16 +2803,16 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                         <div className={styles["row-info"]}>
                                             <p className={styles["row-name"]}>{project.name}</p>
                                             <p className={styles["row-meta"]}>
-                                                {project.category} · v{project.version || "—"} · {project.testers.length} tester(s)
+                                                {project.category} · v{project.version || "—"} · {t(project.testers.length === 1 ? "creator.testerCountOne" : "creator.testerCountMany", { count: project.testers.length })}
                                             </p>
                                         </div>
-                                        <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>En testeo</span>
+                                        <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>{t("creator.inTesting")}</span>
                                         <div className={styles["row-actions"]}>
                                             <button
                                                 type="button"
                                                 className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
-                                                aria-label={`Reportes de ${project.name}`}
-                                                title="Reportes"
+                                                aria-label={t("creator.reportsOf", { name: project.name })}
+                                                title={t("creator.reports")}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     openTesting(project);
@@ -2833,8 +2833,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         ) : (
                             <p className={styles["empty-text"]}>
                                 {String(sectionQueries.testing || "").trim()
-                                    ? `Sin resultados para «${sectionQueries.testing.trim()}» en esta sección.`
-                                    : "Todavía no te agregaron a ninguna sesión de testeo."}
+                                    ? t("creator.noResults", { query: sectionQueries.testing.trim() })
+                                    : t("creator.noTestingSessions")}
                             </p>
                         )}
                         </>)}
@@ -2859,10 +2859,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 </svg>
                             </div>
                             <div className={styles["request-info"]}>
-                                <p className={styles["request-title"]}>Invitación a grupo de desarrollo</p>
+                                <p className={styles["request-title"]}>{t("creator.groupInvitation")}</p>
                                 <p className={styles["request-sub"]}>{request.groupName}</p>
                                 <p className={styles["request-meta"]}>
-                                    Te invitó {request.invitedBy?.displayName || "—"} · {request.memberCount} miembro(s)
+                                    {t("creator.requestMeta", {
+                                        name: request.invitedBy?.displayName || "—",
+                                        members: t(request.memberCount === 1 ? "creator.memberCountOne" : "creator.memberCountMany", { count: request.memberCount })
+                                    })}
                                 </p>
                             </div>
                             <div className={styles["request-actions"]}>
@@ -2872,7 +2875,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     disabled={actionBusy}
                                     onClick={() => handleRespondRequest(request.id, "accept")}
                                 >
-                                    Aceptar
+                                    {t("creator.accept")}
                                 </button>
                                 <button
                                     type="button"
@@ -2880,7 +2883,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     disabled={actionBusy}
                                     onClick={() => handleRespondRequest(request.id, "decline")}
                                 >
-                                    Rechazar
+                                    {t("creator.decline")}
                                 </button>
                             </div>
                         </div>
@@ -2888,8 +2891,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 ) : (
                     <p className={styles["hint"]}>
                         {String(sectionQueries.requests || "").trim()
-                            ? `Sin resultados para «${sectionQueries.requests.trim()}» en esta sección.`
-                            : "No tenés invitaciones pendientes."}
+                            ? t("creator.noResults", { query: sectionQueries.requests.trim() })
+                            : t("creator.noRequests")}
                     </p>
                 )}
                 </>)}
@@ -2902,7 +2905,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         {renderSectionSearch("ownMods", t("pcn.ownMods"))}
                         {!collapsedSections.ownMods && (
                             <button type="button" className={styles["new-btn"]} onClick={openCreate}>
-                                + Nuevo proyecto
+                                {t("creator.newProject")}
                             </button>
                         )}
                     </div>
@@ -2933,18 +2936,20 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{project.name}</p>
                                     <p className={styles["row-meta"]}>
-                                        {project.category} · v{project.version || "—"} · {project.codes.length} código(s) · {project.testers.length} tester(s)
+                                        {project.category} · v{project.version || "—"} · {t(project.codes.length === 1 ? "creator.codeCountOne" : "creator.codeCountMany", { count: project.codes.length })} · {t(project.testers.length === 1 ? "creator.testerCountOne" : "creator.testerCountMany", { count: project.testers.length })}
                                     </p>
                                 </div>
                                 <span className={`${styles["badge"]} ${styles[`badge-${project.visibility}`]}`}>
-                                    {VISIBILITY_OPTIONS.find((option) => option.value === project.visibility)?.label || project.visibility}
+                                    {VISIBILITY_OPTIONS.find((option) => option.value === project.visibility)?.labelKey
+                                        ? t(VISIBILITY_OPTIONS.find((option) => option.value === project.visibility).labelKey)
+                                        : project.visibility}
                                 </span>
                                 <div className={styles["row-actions"]}>
                                     <button
                                         type="button"
                                         className={`${styles["row-action-btn"]} ${styles["update-action"]} ${hasPendingUpdate(project.versions) ? styles["update-action-pending"] : ""}`}
-                                        aria-label={`Actualizar ${project.name}`}
-                                        title={hasPendingUpdate(project.versions) ? "Actualizar · versión programada pendiente" : "Actualizar"}
+                                        aria-label={t("creator.updateOf", { name: project.name })}
+                                        title={hasPendingUpdate(project.versions) ? t("creator.updatePending") : t("creator.update")}
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             openUpdate(project);
@@ -2962,8 +2967,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                     <button
                                         type="button"
                                         className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
-                                        aria-label={`Testing de ${project.name}`}
-                                        title="Testing"
+                                        aria-label={t("creator.testingOf", { name: project.name })}
+                                        title={t("creator.testing")}
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             openTest(project);
@@ -2986,8 +2991,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 ) : (
                     <p className={styles["empty-text"]}>
                         {String(sectionQueries.ownMods || "").trim()
-                            ? `Sin resultados para «${sectionQueries.ownMods.trim()}» en esta sección.`
-                            : "Todavía no tenés proyectos. Creá uno con “+ Nuevo proyecto”."}
+                            ? t("creator.noResults", { query: sectionQueries.ownMods.trim() })
+                            : t("creator.noProjects")}
                     </p>
                 )}
                 </>)}
@@ -3025,16 +3030,16 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{project.name}</p>
                                     <p className={styles["row-meta"]}>
-                                        {project.category} · v{project.version || "—"} · {project.testers.length} tester(s)
+                                        {project.category} · v{project.version || "—"} · {t(project.testers.length === 1 ? "creator.testerCountOne" : "creator.testerCountMany", { count: project.testers.length })}
                                     </p>
                                 </div>
-                                <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>En testeo</span>
+                                <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>{t("creator.inTesting")}</span>
                                 <div className={styles["row-actions"]}>
                                     <button
                                         type="button"
                                         className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
-                                        aria-label={`Reportes de ${project.name}`}
-                                        title="Reportes"
+                                        aria-label={t("creator.reportsOf", { name: project.name })}
+                                        title={t("creator.reports")}
                                         onClick={(event) => {
                                             event.stopPropagation();
                                             openTesting(project);
@@ -3055,8 +3060,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 ) : (
                     <p className={styles["empty-text"]}>
                         {String(sectionQueries.testing || "").trim()
-                            ? `Sin resultados para «${sectionQueries.testing.trim()}» en esta sección.`
-                            : "Todavía no te agregaron a ningún proyecto como tester."}
+                            ? t("creator.noResults", { query: sectionQueries.testing.trim() })
+                            : t("creator.noTestingProjects")}
                     </p>
                 )}
                 </>)}

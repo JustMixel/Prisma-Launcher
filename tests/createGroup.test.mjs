@@ -319,8 +319,8 @@ record("reintento y selección de archivo siguen los patrones de Creator",
     && fileButtonBlock.includes("font-size: 14px;"));
 
 record("botón Grupos de desarrollo abre la vista nueva",
-    creator.includes('title="Grupos de desarrollo"')
-    && creator.includes('aria-label="Grupos de desarrollo"')
+    creator.includes('title={t("creator.devGroups")}')
+    && creator.includes('aria-label={t("creator.devGroups")}')
     && /onClick=\{\(\) => \{ setError\(""\); setView\("groups"\); \}\}/.test(creator)
     && /if \(view === "groups"\)[\s\S]*?<CreateGroup[\s\S]*?users=\{users\}[\s\S]*?session=\{session\}[\s\S]*?onCreated=\{reload\}/.test(creator));
 

@@ -2555,3 +2555,17 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Alcance:** `WorkshopFolders.jsx` completo, incluidos los toasts del panel: 32 claves `workshop.*` × 15 idiomas (paridad verificada). Reutiliza `dlcPublish.yes/no` y `common.delete`. «Sí/No/Predeterminada» ya no son literales.
 - **Contratos:** `tests/workshopFolders.test.mjs` actualizado en cuatro guardas a las claves vigentes; registro nuevo en `tests/i18n.test.mjs` (es/en/de/ja/ar). `workshopFolders` y `notifications` ✅, `npm run build` ✅.
 - **Resto §4:** Creator (proyectos/grupos) y los paneles Filtros, Actualizaciones y Notificaciones.
+
+## 251. i18n de los paneles Filtros, Notificaciones y Actualizaciones (§4, tanda 251)
+
+- **Alcance:** `VisualFilters.jsx` completo (los 7 sliders pasan a `labelKey` y los destinos a `labelKey` en `visualFilters.js`, conservando `label` como dato); `NotificationSettings.jsx` completo más `notifications.js` (`labelKey` en 9 categorías y 28 eventos, mapa `NOTIFICATION_POSITION_KEYS` y claves de título/descripción en los toasts de preview, con los textos originales intactos como datos); `UpdaterSettings.jsx` completo. 138 claves nuevas (`filters.*` 43, `notifications.*` 62, `updater.*` 33) × 15 idiomas, paridad verificada.
+- **Contratos:** registro nuevo en `tests/i18n.test.mjs` con muestreos es/en/de/ja/ko/ar, es/en/fr/ja/pl/ar y es/en/de/ja/ru/ar; `configTabs`, `notifications` y `updater` siguen verdes sin cambios de contrato.
+- **Verificación:** `npm test` ✅ completo (exit 0), `npm run build` ✅. Sin español visible residual en los tres componentes (sólo comentarios).
+
+## 252. i18n de Creator (§4, tanda 252)
+
+- **Alcance:** `src/components/Creator.jsx` completo: 160 claves `creator.*` × 15 idiomas (paridad verificada), reutilizando `common.*`, `pcn.*` y `account.*` ya existentes. Constantes con datos estables conservados y claves de presentación: `PACKAGE_FILTERS` a `labelKey`, `VISIBILITY_OPTIONS` a `labelKey`, `ROLE_LABELS` a `ROLE_LABEL_KEYS` y `ASSET_FIELDS` a `labelKey`/`hintKey`. Conteos de testers/códigos/miembros con variantes `One`/`Many`. Se tradujeron todas las vistas (lista, formulario, detalle, stats, update, testing, grupos), toasts, logs de prueba y errores propios.
+- **Contratos actualizados:** `sigv4` («+ Nuevo proyecto» → `t("creator.newProject")`), `createGroup` (título/aria de grupos → `t("creator.devGroups")`), `creatorDetail` (Volver, confirmación de visibilidad y título Visibilidad), `desktopShadow` (color de sombra), `profile` (botón de configuración de cuenta) y `pcnMedia` (aria-label de la cuenta). Registro nuevo en `tests/i18n.test.mjs` con muestreos es/en/de/ja/pt/ar.
+- **Verificación:** `npm test` ✅ completo (exit 0, 40 suites), `npm run build` ✅. Sin español visible residual en `Creator.jsx` (sólo comentarios y los campos `label`/`hint` conservados como datos).
+- **Checklist §4:** el ítem de cobertura i18n se elimina. Al barrer aparecieron hijos aún sin traducir (`CreatorPreview.jsx`, `CustomFileDialog.jsx`): se agrega un ítem nuevo y acotado a `RELEASE_CHECKLIST.md` con evidencia y criterio de aceptación.
+- **Árbol de trabajo:** además de estos cambios había modificaciones previas sin commitear en `tools/yeap/` (README y package.json) y archivos untracked; no se tocaron ni se incluyeron en el commit.

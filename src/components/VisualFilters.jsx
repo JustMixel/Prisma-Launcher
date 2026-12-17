@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "../hooks/useLanguage.js";
 import { SETTINGS_KEYS } from "../utils/settings.js";
 import {
     FILTER_PARAM_LIMITS,
@@ -12,17 +13,18 @@ import {
 import styles from "./VisualFilters.module.css";
 
 const SLIDERS = [
-    { key: "blur", label: "Desenfoque", step: 0.5, unit: "px" },
-    { key: "brightness", label: "Brillo", step: 0.05, unit: "" },
-    { key: "contrast", label: "Contraste", step: 0.05, unit: "" },
-    { key: "saturate", label: "Saturación", step: 0.05, unit: "" },
-    { key: "grayscale", label: "Escala de grises", step: 0.05, unit: "" },
-    { key: "sepia", label: "Sepia", step: 0.05, unit: "" },
-    { key: "hueRotate", label: "Rotación de tono", step: 1, unit: "°" }
+    { key: "blur", labelKey: "filters.blur", step: 0.5, unit: "px" },
+    { key: "brightness", labelKey: "filters.brightness", step: 0.05, unit: "" },
+    { key: "contrast", labelKey: "filters.contrast", step: 0.05, unit: "" },
+    { key: "saturate", labelKey: "filters.saturate", step: 0.05, unit: "" },
+    { key: "grayscale", labelKey: "filters.grayscale", step: 0.05, unit: "" },
+    { key: "sepia", labelKey: "filters.sepia", step: 0.05, unit: "" },
+    { key: "hueRotate", labelKey: "filters.hueRotate", step: 1, unit: "°" }
 ];
 
 function VisualFilters({ settings, onSettingChange })
 {
+    const { t } = useLanguage();
     const filters = useMemo(() => parseFilterList(settings.customFilters), [settings.customFilters]);
     const activeId = settings.activeFilterId || "";
     const [selectedId, setSelectedId] = useState(activeId || filters[0]?.id || "");
@@ -54,21 +56,21 @@ function VisualFilters({ settings, onSettingChange })
         const filter = createFilter({ ...preset, id: `${preset.id}-${Date.now()}` });
         const next = [...filters, filter];
         persist(next, filter.id, filter.id);
-        setNotice(`Filtro «${filter.name}» añadido.`);
+        setNotice(t("filters.added", { name: filter.name }));
     }
 
     function handleCreateBlank()
     {
         const filter = createFilter({
             id: `custom-${Date.now()}`,
-            name: "Filtro nuevo",
+            name: t("filters.newName"),
             params: {},
             overlay: "none",
             targets: ["mainscreen"]
         });
         const next = [...filters, filter];
         persist(next, filter.id, filter.id);
-        setNotice("Filtro creado. Ajusta sus parámetros.");
+        setNotice(t("filters.created"));
     }
 
     function handleDuplicate()
@@ -76,7 +78,7 @@ function VisualFilters({ settings, onSettingChange })
         if (!selected) {
             return;
         }
-        const copy = createFilter({ ...selected, id: `${selected.id}-copy-${Date.now()}`, name: `${selected.name} copia` });
+        const copy = createFilter({ ...selected, id: `${selected.id}-copy-${Date.now()}`, name: `${selected.name} ${t("filters.copySuffix")}` });
         const next = [...filters, copy];
         persist(next, copy.id, copy.id);
     }
@@ -91,7 +93,7 @@ function VisualFilters({ settings, onSettingChange })
     function handleApply(id)
     {
         onSettingChange(SETTINGS_KEYS.activeFilterId, activeId === id ? "" : id);
-        setNotice(activeId === id ? "Filtro desactivado." : "Filtro aplicado.");
+        setNotice(activeId === id ? t("filters.deactivated") : t("filters.applied"));
     }
 
     function updateSelected(patch)
@@ -134,29 +136,29 @@ function VisualFilters({ settings, onSettingChange })
         try {
             parsed = JSON.parse(importText);
         } catch {
-            setError("El texto no es JSON válido.");
+            setError(t("filters.invalidJson"));
             return;
         }
         if (!parsed || typeof parsed !== "object") {
-            setError("El filtro importado no tiene el formato esperado.");
+            setError(t("filters.invalidFormat"));
             return;
         }
-        const filter = createFilter(parsed, `imported-${Date.now()}`);
+        const filter = createFilter({ ...parsed, name: parsed.name || t("filters.defaultName") }, `imported-${Date.now()}`);
         const next = [...filters, filter];
         persist(next, filter.id, filter.id);
         setImportText("");
         setShowImport(false);
-        setNotice(`Filtro «${filter.name}» importado.`);
+        setNotice(t("filters.imported", { name: filter.name }));
     }
 
     return (
         <div className={styles["filters"]}>
             <div className={styles["toolbar"]}>
-                <button className={styles["btn"]} type="button" onClick={handleCreateBlank}>Crear filtro</button>
-                <button className={styles["btn"]} type="button" onClick={() => setShowImport((value) => !value)}>Importar JSON</button>
+                <button className={styles["btn"]} type="button" onClick={handleCreateBlank}>{t("filters.create")}</button>
+                <button className={styles["btn"]} type="button" onClick={() => setShowImport((value) => !value)}>{t("filters.importJson")}</button>
                 {activeId && (
                     <button className={styles["btn-ghost"]} type="button" onClick={() => onSettingChange(SETTINGS_KEYS.activeFilterId, "")}>
-                        Desactivar filtros
+                        {t("filters.disableAll")}
                     </button>
                 )}
             </div>
@@ -167,17 +169,17 @@ function VisualFilters({ settings, onSettingChange })
                         className={styles["textarea"]}
                         value={importText}
                         onChange={(event) => setImportText(event.target.value)}
-                        placeholder='{"name":"Mi filtro","params":{"contrast":1.2},"overlay":"vignette","targets":["mainscreen"]}'
+                        placeholder={t("filters.importPlaceholder")}
                     />
                     <p className={styles["hint"]}>
-                        Sólo se aceptan parámetros numéricos y destinos conocidos. No se ejecuta código.
+                        {t("filters.importHint")}
                     </p>
-                    <button className={styles["btn"]} type="button" onClick={handleImport}>Importar</button>
+                    <button className={styles["btn"]} type="button" onClick={handleImport}>{t("filters.import")}</button>
                 </div>
             )}
 
             <div className={styles["presets"]}>
-                <span className={styles["label"]}>Presets</span>
+                <span className={styles["label"]}>{t("filters.presets")}</span>
                 <div className={styles["preset-row"]}>
                     {FILTER_PRESETS.map((preset) => (
                         <button key={preset.id} className={styles["preset"]} type="button" onClick={() => handleAddPreset(preset)}>
@@ -190,7 +192,7 @@ function VisualFilters({ settings, onSettingChange })
             <div className={styles["layout"]}>
                 <ul className={styles["list"]}>
                     {filters.length === 0 ? (
-                        <li className={styles["empty"]}>No hay filtros guardados.</li>
+                        <li className={styles["empty"]}>{t("filters.empty")}</li>
                     ) : filters.map((filter) => {
                         const isActive = filter.id === activeId;
                         return (
@@ -201,14 +203,14 @@ function VisualFilters({ settings, onSettingChange })
                                     onClick={() => setSelectedId(filter.id)}
                                 >
                                     <span className={styles["row-name"]}>{filter.name}</span>
-                                    {isActive && <span className={styles["badge"]}>Activo</span>}
+                                    {isActive && <span className={styles["badge"]}>{t("filters.active")}</span>}
                                 </button>
                                 <div className={styles["row-actions"]}>
                                     <button className={styles["mini"]} type="button" onClick={() => handleApply(filter.id)}>
-                                        {isActive ? "Quitar" : "Usar"}
+                                        {isActive ? t("filters.remove") : t("filters.use")}
                                     </button>
                                     <button className={styles["mini-danger"]} type="button" onClick={() => handleDelete(filter.id)}>
-                                        Eliminar
+                                        {t("common.delete")}
                                     </button>
                                 </div>
                             </li>
@@ -218,11 +220,11 @@ function VisualFilters({ settings, onSettingChange })
 
                 <div className={styles["editor"]}>
                     {!selected ? (
-                        <p className={styles["hint"]}>Selecciona o crea un filtro para editarlo.</p>
+                        <p className={styles["hint"]}>{t("filters.selectPrompt")}</p>
                     ) : (
                         <>
                             <label className={styles["field"]}>
-                                <span className={styles["label"]}>Nombre</span>
+                                <span className={styles["label"]}>{t("filters.name")}</span>
                                 <input
                                     className={styles["input"]}
                                     type="text"
@@ -239,7 +241,7 @@ function VisualFilters({ settings, onSettingChange })
                                     return (
                                         <label key={slider.key} className={styles["slider"]}>
                                             <span className={styles["slider-head"]}>
-                                                <span>{slider.label}</span>
+                                                <span>{t(slider.labelKey)}</span>
                                                 <strong>{value}{slider.unit}</strong>
                                             </span>
                                             <input
@@ -256,20 +258,20 @@ function VisualFilters({ settings, onSettingChange })
                             </div>
 
                             <label className={styles["field"]}>
-                                <span className={styles["label"]}>Overlay</span>
+                                <span className={styles["label"]}>{t("filters.overlay")}</span>
                                 <select
                                     className={styles["input"]}
                                     value={selected.overlay}
                                     onChange={(event) => updateSelected({ overlay: event.target.value })}
                                 >
-                                    <option value="none">Ninguno</option>
+                                    <option value="none">{t("filters.overlayNone")}</option>
                                     <option value="vignette">Vignette</option>
                                     <option value="scanlines">Scanlines</option>
                                 </select>
                             </label>
 
                             <div className={styles["field"]}>
-                                <span className={styles["label"]}>Afecta a</span>
+                                <span className={styles["label"]}>{t("filters.affects")}</span>
                                 <div className={styles["targets"]}>
                                     {FILTER_TARGETS.map((target) => (
                                         <label key={target.key} className={styles["target"]}>
@@ -278,21 +280,21 @@ function VisualFilters({ settings, onSettingChange })
                                                 checked={selected.targets.includes(target.key)}
                                                 onChange={() => toggleTarget(target.key)}
                                             />
-                                            {target.label}
+                                            {t(target.labelKey)}
                                         </label>
                                     ))}
                                 </div>
                             </div>
 
                             <div className={styles["preview"]} style={{ filter: filterCssValue(selected.params) || undefined }}>
-                                <span>Vista previa del filtro</span>
+                                <span>{t("filters.preview")}</span>
                             </div>
 
                             <div className={styles["editor-actions"]}>
                                 <button className={styles["btn"]} type="button" onClick={() => handleApply(selected.id)}>
-                                    {activeId === selected.id ? "Quitar filtro" : "Aplicar filtro"}
+                                    {activeId === selected.id ? t("filters.removeFilter") : t("filters.applyFilter")}
                                 </button>
-                                <button className={styles["btn-ghost"]} type="button" onClick={handleDuplicate}>Duplicar</button>
+                                <button className={styles["btn-ghost"]} type="button" onClick={handleDuplicate}>{t("filters.duplicate")}</button>
                             </div>
                         </>
                     )}

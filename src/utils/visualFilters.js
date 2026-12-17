@@ -2,13 +2,14 @@
 // un objeto con parámetros numéricos acotados, un overlay de una lista cerrada y
 // un conjunto de destinos conocidos. El único consumidor es el generador de CSS.
 
+// `label` se conserva como dato estable; la UI traduce `labelKey`.
 export const FILTER_TARGETS = [
-    { key: "sidebar", label: "Sidebar", selector: ".sidebar" },
-    { key: "mainscreen", label: "Pantalla principal", selector: ".main-content" },
-    { key: "buttons", label: "Botones", selector: ".container button" },
-    { key: "home", label: "Escritorio", selector: "[data-prisma-view=\"home\"]" },
-    { key: "library", label: "Library", selector: "[data-prisma-view=\"library\"]" },
-    { key: "store", label: "Store", selector: "[data-prisma-view=\"store\"]" }
+    { key: "sidebar", label: "Sidebar", labelKey: "filters.targetSidebar", selector: ".sidebar" },
+    { key: "mainscreen", label: "Pantalla principal", labelKey: "filters.targetMainscreen", selector: ".main-content" },
+    { key: "buttons", label: "Botones", labelKey: "filters.targetButtons", selector: ".container button" },
+    { key: "home", label: "Escritorio", labelKey: "filters.targetHome", selector: "[data-prisma-view=\"home\"]" },
+    { key: "library", label: "Library", labelKey: "filters.targetLibrary", selector: "[data-prisma-view=\"library\"]" },
+    { key: "store", label: "Store", labelKey: "filters.targetStore", selector: "[data-prisma-view=\"store\"]" }
 ];
 
 export const FILTER_TARGET_KEYS = FILTER_TARGETS.map((target) => target.key);
