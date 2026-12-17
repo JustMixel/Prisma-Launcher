@@ -49,6 +49,9 @@ record("perfil y contraseña de la protegida sólo responden a su sesión o a la
     && social.includes("validFounderAssertionFromRequest(req)")
     && social.includes("SET @prisma_allow_protected_founder_change = 1"));
 
+record("la ruta de rol resuelve el actor desde la sesión, no desde el body (§237)",
+    moderation.includes("const viewer = req.sessionUser || await userByUsername(req.tenant.id, creator)"));
+
 record("la cabecera de aserción se verifica server-side contra la pública del reino",
     founderUtil.includes("x-prisma-founder-assertion")
     && founderUtil.includes("verifyGlobalFounderAssertion(String(header).trim(), options)"));

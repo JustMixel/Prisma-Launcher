@@ -502,7 +502,10 @@ const authenticate = sessionAuth(getTenant);
 
     router.patch('/users/:userId/role', tenant, authenticate, requireSession, requireClaimMatchesSession, async (req, res) => {
         const { creator, role } = req.body || {};
-        const viewer = await userByUsername(req.tenant.id, creator);
+        // El actor sale de la sesión (§221/§237), nunca del body: declarar
+        // el username de un Founder en `creator` no puede convertir a un
+        // administrador en Founder a ojos de esta ruta.
+        const viewer = req.sessionUser || await userByUsername(req.tenant.id, creator);
         if (!viewer) {
             return res.status(401).json({ error: 'unknown_creator' });
         }
