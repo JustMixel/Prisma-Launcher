@@ -2508,3 +2508,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Alcance:** `src/components/UpdateMod/DlcPublishing.jsx` completo: 93 claves `dlcPublish.*` × 15 idiomas (paridad verificada). `STATUS_LABELS` pasa a `STATUS_KEYS`, `DLC_PLACEMENT_LABELS` se consume por clave (`placementOwn/Mod/Both`), `PACKAGE_FILTERS` se construye en el componente (los filtros del diálogo de paquetes salen del diccionario) y `formatDate` usa el locale del idioma activo. Sin español visible residual (sólo comentarios).
 - **Contratos:** registro nuevo en `tests/i18n.test.mjs` con muestreos es/en/fr/ja/ar; `tests/storeDlcs.test.mjs` actualizado a las claves vigentes (estructura del formulario y ubicación de multimedia). Verificación: `npm test` ✅ exit 0 completo, `npm run build` ✅.
 - **Checklist §4:** el ítem i18n se reescribe sin `DlcPublishing`; sigue abierto por Creator, UpdateMod/Testing/TestingReports y cuerpo de Configuración/colores.
+
+## 244. i18n de Actualizar Mod (UpdateMod completo) (§4, tanda 244)
+
+- **Alcance:** `src/components/UpdateMod/UpdateMod.jsx` completo: 74 claves `updateMod.*` × 15 idiomas (paridad verificada), reutilizando `dlcPublish.*` y `common.*` en los textos compartidos (badges, editor de capturas, diálogos de archivo, «Cancelar»/«Volver»/«Eliminar»). Los filtros del diálogo de paquetes salen del diccionario; `LANGUAGE_OPTIONS` (fallback de `/languages`) pasa a nombres nativos. Los mensajes de `hoverMusic.js` (util en español, compartido con Creator) se muestran traducidos vía `hoverMusicMessage()` sin tocar el util. `VersionHistory` ya estaba traducido; queda sólo su default de prop inerte.
+- **Contratos:** registro nuevo en `tests/i18n.test.mjs` (muestreos es/en/de/ja/ko/ru con interpolación); `tests/pcnMedia.test.mjs` actualizado a las claves vigentes del botón Volver y de la sección integrada.
+- **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
+- **Checklist §4:** el ítem i18n se reescribe sin `UpdateMod`; sigue abierto por Creator, Testing/TestingReports y cuerpo de Configuración/colores.

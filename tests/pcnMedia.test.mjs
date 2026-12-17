@@ -331,7 +331,7 @@ record("las secciones de la home del PCN se pueden contraer y desplegar",
 
 record("Actualizar Mod tiene botón Volver a la lista de proyectos",
     updateMod.includes('className={styles["backBtn"]}')
-    && updateMod.includes("Volver a la lista de proyectos")
+    && updateMod.includes('aria-label={t("updateMod.backAria")}')
     && updateMod.includes("onClick={onCancel}"));
 
 record("el historial sólo muestra acciones en la más reciente y en las programadas",
@@ -341,15 +341,15 @@ record("el historial sólo muestra acciones en la más reciente y en las program
     && !versionHistoryUi.includes("disabled={!editable"));
 
 record("UpdateMod integra la multimedia en la sección Videos e imágenes, sin tab separado",
-    updateMod.includes('{ key: "version", label: "Versiones" }')
+    updateMod.includes('{ key: "version", label: t("updateMod.tabVersions") }')
     && !updateMod.includes('label: "Versiones creadas"')
-    && updateMod.includes("+ Nueva Versión")
+    && updateMod.includes('t("updateMod.newVersion")')
     && updateMod.includes("startEditVersion")
     && creatorRoutes.includes("targetRelease > Date.now()")
-    && updateMod.includes(">Videos e imágenes</h2>")
-    && updateMod.includes("Puedes agregar más contenido promocional a tu mod sin necesidad de")
-    && updateMod.includes("+ Nueva Imagen")
-    && updateMod.includes("+ Nuevo Vídeo")
+    && updateMod.includes('{t("dlcPublish.videosImages")}</h2>')
+    && updateMod.includes('t("updateMod.mediaEmptySubtitle")')
+    && updateMod.includes('t("dlcPublish.newImageTile")')
+    && updateMod.includes('t("dlcPublish.newVideoTile")')
     && updateMod.includes("isUpdateFormEmpty")
     && updateMod.includes("handlePublishMediaOnly")
     && !updateMod.includes("{ key: \"media\"")

@@ -166,6 +166,17 @@ record("el formulario y la lista de DLCs consumen el diccionario (§243)",
     && source("../src/components/UpdateMod/DlcPublishing.jsx").includes('t("dlcPublish.lead")')
     && source("../src/components/UpdateMod/DlcPublishing.jsx").includes("useLanguage"));
 
+record("el formulario de Actualizar Mod consume el diccionario (§244)",
+    translate("es", "updateMod.title") === "Actualizar Mod"
+    && translate("en", "updateMod.createVersion") === "Create version"
+    && translate("de", "updateMod.mediaPublished") === "Medien veröffentlicht. Die Mod-Version hat sich nicht geändert."
+    && translate("ja", "updateMod.releaseToday") === "今日リリース"
+    && translate("ko", "updateMod.duplicateVersion") === "같은 이름 또는 번호의 버전이 이미 있습니다."
+    && translate("ru", "updateMod.hoverFormatError") === "Hover music должен быть файлом .ogg."
+    && translate("es", "updateMod.subtitle", { name: "Syndicate" }) === "Prepara una nueva versión de Syndicate."
+    && source("../src/components/UpdateMod/UpdateMod.jsx").includes('t("updateMod.title")')
+    && source("../src/components/UpdateMod/UpdateMod.jsx").includes("hoverMusicMessage"));
+
 if (failed) {
     process.exit(1);
 }

@@ -3,26 +3,35 @@ import { invoke } from "@tauri-apps/api/core";
 import CreatorPreview from "../CreatorPreview.jsx";
 import CustomFileDialog, { IMAGE_FILTERS } from "../CustomFileDialog.jsx";
 import { ARCHIVE_EXTENSIONS } from "../../utils/archiveFiles.js";
-import { HOVER_MUSIC_FILTERS, HOVER_MUSIC_READ_ERROR, validateHoverMusic } from "../../utils/hoverMusic.js";
+import {
+    HOVER_MUSIC_DURATION_ERROR,
+    HOVER_MUSIC_FILTERS,
+    HOVER_MUSIC_FORMAT_ERROR,
+    HOVER_MUSIC_INVALID_ERROR,
+    HOVER_MUSIC_READ_ERROR,
+    validateHoverMusic
+} from "../../utils/hoverMusic.js";
 import { isDuplicateVersion, normalizeVersionEntry } from "../../utils/versionHistory.js";
 import { boundedImageDataUrl } from "../../utils/imageResize.js";
 import VersionHistory from "./VersionHistory.jsx";
 import DlcPublishing from "./DlcPublishing.jsx";
+import { useLanguage } from "../../hooks/useLanguage.js";
 import styles from "./UpdateMod.module.css";
 
 const DEFAULT_THUMBNAIL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 96'%3E%3Crect width='160' height='96' fill='%23121211'/%3E%3Cpath d='M32 68h96' stroke='%23d9cd00' stroke-width='4'/%3E%3C/svg%3E";
 
+// Nombres nativos: la lista del backend (/languages) manda; esto es el fallback.
 const LANGUAGE_OPTIONS = [
     "Español",
-    "Inglés",
-    "Francés",
-    "Alemán",
+    "English",
+    "Français",
+    "Deutsch",
     "Italiano",
-    "Portugués",
-    "Japonés",
-    "Coreano",
-    "Chino",
-    "Ruso"
+    "Português",
+    "日本語",
+    "한국어",
+    "中文",
+    "Русский"
 ];
 
 const INITIAL_FORM = {
@@ -43,14 +52,6 @@ const INITIAL_FORM = {
     trailerUrls: "",
     newImages: []
 };
-
-const PACKAGE_FILTERS = [
-    {
-        label: `Paquetes de mod (${ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ")})`,
-        extensions: ARCHIVE_EXTENSIONS
-    },
-    { label: "Todos los archivos (*.*)", extensions: [] }
-];
 
 function basename(path)
 {
@@ -155,6 +156,15 @@ function UpdateMod({
 })
 {
     const formId = useId();
+    const { t } = useLanguage();
+    const archiveExtensions = ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ");
+    const packageFilters = [
+        {
+            label: t("dlcPublish.packageFilter", { exts: ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ") }),
+            extensions: ARCHIVE_EXTENSIONS
+        },
+        { label: t("dlcPublish.allFilesFilter"), extensions: [] }
+    ];
     const [activeTab, setActiveTab] = useState("version");
     const [formOpen, setFormOpen] = useState(false);
     const [form, setForm] = useState(() => ({
@@ -428,7 +438,7 @@ function UpdateMod({
                 kind: "video",
                 url,
                 thumb: url,
-                title: `Video ${videoOrderOf(url) + 1}`,
+                title: t("dlcPublish.videoNamed", { n: videoOrderOf(url) + 1 }),
                 provider: "youtube",
                 order: videoOrderOf(url)
             }))
@@ -445,7 +455,7 @@ function UpdateMod({
             return;
         }
         if (!mediaModId) {
-            setAssetError("Elegí el mod publicado destino para publicar la multimedia.");
+            setAssetError(t("updateMod.mediaTargetMissing"));
             return;
         }
         setMediaBusy(true);
@@ -455,7 +465,7 @@ function UpdateMod({
             setForm((previous) => ({ ...previous, newImages: [], trailerUrls: "" }));
             setMediaReleaseMode("today");
             setMediaReleaseDate("");
-            setMediaNotice("Multimedia publicada. La versión del mod no cambió.");
+            setMediaNotice(t("updateMod.mediaPublished"));
         } catch (publishError) {
             setAssetError(String(publishError?.message || publishError));
         } finally {
@@ -522,14 +532,27 @@ function UpdateMod({
         }));
     }
 
+    // El util de hover music devuelve mensajes en español: acá se muestran
+    // traducidos por su clave i18n (Creator tiene su propio pendiente).
+    function hoverMusicMessage(message)
+    {
+        const keys = {
+            [HOVER_MUSIC_FORMAT_ERROR]: "updateMod.hoverFormatError",
+            [HOVER_MUSIC_DURATION_ERROR]: "updateMod.hoverDurationError",
+            [HOVER_MUSIC_INVALID_ERROR]: "updateMod.hoverInvalidError",
+            [HOVER_MUSIC_READ_ERROR]: "updateMod.hoverReadError"
+        };
+        return t(keys[message] || "updateMod.hoverReadError");
+    }
+
     async function validateHoverMusicSelection(path)
     {
         try {
             const dataUrl = await invoke("read_file_as_data_url", { path });
             const file = { name: basename(path) };
-            return await validateHoverMusic(file.name, dataUrl);
+            return hoverMusicMessage(await validateHoverMusic(file.name, dataUrl));
         } catch {
-            return HOVER_MUSIC_READ_ERROR;
+            return hoverMusicMessage(HOVER_MUSIC_READ_ERROR);
         }
     }
 
@@ -540,7 +563,7 @@ function UpdateMod({
             updateField("hoverMusic", { name: basename(path), dataUrl });
             setAssetError("");
         } catch (error) {
-            setAssetError(error instanceof Error ? error.message : HOVER_MUSIC_READ_ERROR);
+            setAssetError(error instanceof Error ? error.message : hoverMusicMessage(HOVER_MUSIC_READ_ERROR));
         } finally {
             setDialog(null);
         }
@@ -652,7 +675,7 @@ function UpdateMod({
         // Una versión no puede repetir nombre ni número con otra ya creada.
         // Al editar, la propia entrada no cuenta como duplicada.
         if (isDuplicateVersion(versions, { name: form.updateName, version: form.version }, editingVersionId || null)) {
-            setAssetError("Ya existe una versión con ese nombre o número.");
+            setAssetError(t("updateMod.duplicateVersion"));
             return;
         }
 
@@ -695,7 +718,7 @@ function UpdateMod({
         } catch (submitError) {
             setAssetError(typeof submitError?.message === "string" && submitError.message.includes(" ")
                 ? submitError.message
-                : "No se pudo guardar la versión.");
+                : t("updateMod.saveVersionFailed"));
             return;
         }
         // Guardado: el formulario se cierra y queda la lista de versiones.
@@ -766,16 +789,16 @@ function UpdateMod({
                     type="button"
                     className={styles["backBtn"]}
                     onClick={onCancel}
-                    aria-label="Volver a la lista de proyectos"
+                    aria-label={t("updateMod.backAria")}
                 >
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M19 12H5" />
                         <path d="M12 19l-7-7 7-7" />
                     </svg>
-                    Volver
+                    t("common.back")
                 </button>
-                <h1 className={styles["title"]} id="update-mod-title">Actualizar Mod</h1>
-                <p className={styles["subtitle"]}>Prepará una nueva versión de {projectName}.</p>
+                <h1 className={styles["title"]} id="update-mod-title">{t("updateMod.title")}</h1>
+                <p className={styles["subtitle"]}>{t("updateMod.subtitle", { name: projectName })}</p>
             </header>
 
             <div className={styles["projectCard"]}>
@@ -796,10 +819,10 @@ function UpdateMod({
                 </div>
             </div>
 
-            <nav className={styles["tabs"]} role="tablist" aria-label="Secciones de actualización">
+            <nav className={styles["tabs"]} role="tablist" aria-label={t("updateMod.tabsAria")}>
                 {[
-                    { key: "version", label: "Versiones" },
-                    { key: "dlcs", label: "DLCs" }
+                    { key: "version", label: t("updateMod.tabVersions") },
+                    { key: "dlcs", label: t("updateMod.tabDlcs") }
                 ].map((tab) => (
                     <button
                         key={tab.key}
@@ -829,7 +852,7 @@ function UpdateMod({
             <div className={styles["versionsTab"]}>
                 <div className={styles["toolbar"]}>
                     <button className={styles["newVersionBtn"]} type="button" onClick={openNewVersionVersion}>
-                        + Nueva Versión
+                        {t("updateMod.newVersion")}
                     </button>
                 </div>
 
@@ -838,10 +861,10 @@ function UpdateMod({
                 <form className={styles["formScroll"]} id={formId} onSubmit={handleSubmit}>
                     <div className={styles["formGrid"]}>
                         <section className={styles["formSection"]} aria-labelledby="update-mod-version">
-                            <h2 className={styles["sectionTitle"]} id="update-mod-version">{editingVersionId ? "Editar versión" : "Nueva versión"}</h2>
+                            <h2 className={styles["sectionTitle"]} id="update-mod-version">{editingVersionId ? t("updateMod.sectionEditVersion") : t("updateMod.sectionNewVersion")}</h2>
 
                             <div className={styles["field"]}>
-                                <label className={styles["label"]} htmlFor="update-version">Número de versión</label>
+                                <label className={styles["label"]} htmlFor="update-version">{t("updateMod.versionNumber")}</label>
                                 <input
                                     className={styles["input"]}
                                     id="update-version"
@@ -853,17 +876,17 @@ function UpdateMod({
                             </div>
 
                             <div className={styles["field"]}>
-                                <label className={styles["label"]} htmlFor="update-name">Nombre de la actualización</label>
+                                <label className={styles["label"]} htmlFor="update-name">{t("updateMod.updateName")}</label>
                                 <input
                                     className={styles["input"]}
                                     id="update-name"
                                     type="text"
                                     value={form.updateName}
                                     onChange={(event) => updateField("updateName", event.target.value)}
-                                    placeholder="Opcional: Nuevas misiones"
+                                    placeholder={t("updateMod.updateNamePlaceholder")}
                                 />
                                 <p className={styles["fieldHint"]}>
-                                    Si queda vacío, los changelogs muestran solo el número de versión.
+                                    {t("updateMod.updateNameHint")}
                                 </p>
                             </div>
                         </section>
@@ -872,7 +895,7 @@ function UpdateMod({
                             <h2 className={styles["sectionTitle"]} id="update-mod-assets">Assets</h2>
 
                             <div className={styles["field"]}>
-                                <span className={styles["label"]}>Imagen de portada</span>
+                                <span className={styles["label"]}>{t("updateMod.coverImage")}</span>
                                 <button type="button" className={styles["fileButton"]} onClick={() => setDialog("cover")}>
                                     Elegir imagen
                                 </button>
@@ -880,7 +903,7 @@ function UpdateMod({
                             </div>
 
                             <div className={styles["field"]}>
-                                <span className={styles["label"]}>Imagen de banner</span>
+                                <span className={styles["label"]}>{t("updateMod.bannerImage")}</span>
                                 <button type="button" className={styles["fileButton"]} onClick={() => setDialog("banner")}>
                                     Elegir imagen
                                 </button>
@@ -888,18 +911,18 @@ function UpdateMod({
                             </div>
 
                             <div className={styles["field"]}>
-                                <span className={styles["label"]}>Imagen de ProjectCard</span>
+                                <span className={styles["label"]}>{t("updateMod.projectCardImage")}</span>
                                 <button type="button" className={styles["fileButton"]} onClick={() => setDialog("projectCardImage")}>
                                     Elegir imagen
                                 </button>
                                 {form.projectCardImage && <span className={styles["fileHint"]}>{form.projectCardImage.name}</span>}
-                                <p className={styles["fieldHint"]}>Recomendado: 320 × 192 px (card 160 × 96 @2x).</p>
+                                <p className={styles["fieldHint"]}>{t("updateMod.projectCardHint")}</p>
                             </div>
 
                             <div className={styles["field"]}>
-                                <span className={styles["label"]}>Imágenes para estados hover</span>
+                                <span className={styles["label"]}>{t("updateMod.hoverImages")}</span>
                                 <button type="button" className={styles["fileButton"]} onClick={() => setDialog("hoverImages")}>
-                                    Elegir imágenes
+                                    {t("updateMod.chooseImages")}
                                 </button>
                                 {form.hoverImages.length > 0 && (
                                     <ul className={styles["fileList"]}>
@@ -927,9 +950,9 @@ function UpdateMod({
                                 </button>
                                 {form.hoverMusic && <span className={styles["fileHint"]}>{form.hoverMusic.name}</span>}
                                 {!form.hoverMusic && currentAssets.hoverMusic && (
-                                    <span className={styles["fileHint"]}>Se conserva el audio actual del proyecto.</span>
+                                    <span className={styles["fileHint"]}>{t("updateMod.hoverMusicKept")}</span>
                                 )}
-                                <p className={styles["fieldHint"]}>Obligatorio: formato .ogg, duración máxima 60 s.</p>
+                                <p className={styles["fieldHint"]}>{t("updateMod.hoverMusicHint")}</p>
                                 {assetError && <p className={styles["assetError"]} role="alert">{assetError}</p>}
                             </div>
 
@@ -938,12 +961,12 @@ function UpdateMod({
                                 type="button"
                                 onClick={() => setPreviewOpen(true)}
                             >
-                                Previsualizar vistas del mod
+                                {t("updateMod.previewModViews")}
                             </button>
                         </section>
 
                         <section className={styles["formSection"]} aria-labelledby="update-mod-release">
-                            <h2 className={styles["sectionTitle"]} id="update-mod-release">Fecha de lanzamiento</h2>
+                            <h2 className={styles["sectionTitle"]} id="update-mod-release">{t("updateMod.releaseDate")}</h2>
 
                             <div className={styles["modeGroup"]}>
                                 <label className={styles["modeOption"]}>
@@ -953,7 +976,7 @@ function UpdateMod({
                                         checked={form.releaseMode === "today"}
                                         onChange={() => updateField("releaseMode", "today")}
                                     />
-                                    Liberar hoy
+                                    {t("updateMod.releaseToday")}
                                 </label>
                                 <label className={styles["modeOption"]}>
                                     <input
@@ -962,14 +985,14 @@ function UpdateMod({
                                         checked={form.releaseMode === "scheduled"}
                                         onChange={() => updateField("releaseMode", "scheduled")}
                                     />
-                                    Fecha programada
+                                    t("dlcPublish.scheduledDate")
                                 </label>
                             </div>
 
                             {form.releaseMode === "scheduled" && (
                                 <div className={styles["releaseFields"]}>
                                     <div className={styles["field"]}>
-                                        <label className={styles["label"]} htmlFor="update-release-date">Fecha y hora de liberación</label>
+                                        <label className={styles["label"]} htmlFor="update-release-date">{t("updateMod.releaseDateTime")}</label>
                                         <input
                                             className={styles["input"]}
                                             id="update-release-date"
@@ -986,7 +1009,7 @@ function UpdateMod({
                                                 checked={form.countdownMode === "visible"}
                                                 onChange={() => updateField("countdownMode", "visible")}
                                             />
-                                            Conteo visible
+                                            {t("updateMod.countdownVisible")}
                                         </label>
                                         <label className={styles["modeOption"]}>
                                             <input
@@ -995,7 +1018,7 @@ function UpdateMod({
                                                 checked={form.countdownMode === "silent"}
                                                 onChange={() => updateField("countdownMode", "silent")}
                                             />
-                                            Conteo silencioso
+                                            {t("updateMod.countdownSilent")}
                                         </label>
                                     </div>
                                 </div>
@@ -1003,16 +1026,16 @@ function UpdateMod({
                         </section>
 
                         <section className={styles["formSection"]} aria-labelledby="update-mod-languages">
-                            <h2 className={styles["sectionTitle"]} id="update-mod-languages">Idiomas</h2>
+                            <h2 className={styles["sectionTitle"]} id="update-mod-languages">{t("updateMod.languages")}</h2>
 
-                            <div className={styles["chips"]} aria-label="Idiomas de la actualización">
+                            <div className={styles["chips"]} aria-label={t("updateMod.languagesAria")}>
                                 {form.languages.map((language) => (
                                     <span className={styles["chip"]} key={language}>
                                         {language}
                                         <button
                                             className={styles["chipRemove"]}
                                             type="button"
-                                            aria-label={`Quitar ${language}`}
+                                            aria-label={t("dlcPublish.removeNamed")}
                                             onClick={() => removeLanguage(language)}
                                         >
                                             ×
@@ -1022,26 +1045,26 @@ function UpdateMod({
                             </div>
 
                             <div className={styles["field"]}>
-                                <label className={styles["label"]} htmlFor="update-language">Agregar idioma</label>
+                                <label className={styles["label"]} htmlFor="update-language">{t("updateMod.addLanguage")}</label>
                                 <select
                                     className={styles["select"]}
                                     id="update-language"
-                                    aria-label="Agregar idioma"
+                                    aria-label={t("updateMod.addLanguage")}
                                     value={languageSelection}
                                     onChange={addLanguage}
                                     disabled={availableLanguages.length === 0}
                                 >
                                     <option value="">
                                         {availableLanguages.length === 0
-                                            ? "Ya agregaste todos los idiomas"
-                                            : "Seleccionar idioma"}
+                                            ? t("updateMod.allLanguagesAdded")
+                                            : t("updateMod.selectLanguage")}
                                     </option>
                                     {availableLanguages.map((language) => (
                                         <option key={language} value={language}>{language}</option>
                                     ))}
                                 </select>
                                 <p className={styles["fieldHint"]}>
-                                    Los idiomas del proyecto vienen cargados. Quitá o agregá según esta actualización.
+                                    {t("updateMod.languagesHint")}
                                 </p>
                             </div>
                         </section>
@@ -1051,28 +1074,28 @@ function UpdateMod({
 
                             <div className={styles["changelogHeading"]}>{updateTitle}</div>
                             <div className={styles["field"]}>
-                                <label className={styles["label"]} htmlFor="update-changelogs">Notas de la versión</label>
+                                <label className={styles["label"]} htmlFor="update-changelogs">{t("updateMod.versionNotes")}</label>
                                 <textarea
                                     className={styles["textarea"]}
                                     id="update-changelogs"
                                     rows={6}
                                     value={form.changelogs}
                                     onChange={(event) => updateField("changelogs", event.target.value)}
-                                    placeholder={"- Nuevas misiones de búsqueda.\n- Correcciones de estabilidad."}
+                                    placeholder={t("updateMod.changelogPlaceholder")}
                                 />
                             </div>
                         </section>
 
                         <section className={styles["formSection"]} aria-labelledby="update-mod-downloads">
-                            <h2 className={styles["sectionTitle"]} id="update-mod-downloads">Descargas</h2>
+                            <h2 className={styles["sectionTitle"]} id="update-mod-downloads">{t("dlcPublish.downloads")}</h2>
 
                             <fieldset className={styles["fieldGroup"]}>
-                                <legend className={styles["label"]}>Descarga principal</legend>
+                                <legend className={styles["label"]}>{t("updateMod.mainDownload")}</legend>
                                 <p className={styles["fieldHint"]}>
-                                    Archivos completos del mod con la actualización más reciente incluida.
+                                    {t("updateMod.mainDownloadHint")}
                                 </p>
                                 <div className={styles["field"]}>
-                                    <span className={styles["label"]}>Archivo del mod</span>
+                                    <span className={styles["label"]}>{t("updateMod.modFile")}</span>
                                     <button type="button" className={styles["fileButton"]} onClick={() => setDialog("downloadFile")}>
                                         Elegir archivo
                                     </button>
@@ -1081,12 +1104,12 @@ function UpdateMod({
                             </fieldset>
 
                             <fieldset className={styles["fieldGroup"]}>
-                                <legend className={styles["label"]}>Descarga del parche</legend>
+                                <legend className={styles["label"]}>{t("updateMod.patchDownload")}</legend>
                                 <p className={styles["fieldHint"]}>
-                                    Solo los archivos que la actualización agrega a la carpeta del mod.
+                                    {t("updateMod.patchDownloadHint")}
                                 </p>
                                 <div className={styles["field"]}>
-                                    <span className={styles["label"]}>Archivo del parche</span>
+                                    <span className={styles["label"]}>{t("updateMod.patchFile")}</span>
                                     <button type="button" className={styles["fileButton"]} onClick={() => setDialog("patchFile")}>
                                         Elegir archivo
                                     </button>
@@ -1096,31 +1119,29 @@ function UpdateMod({
                         </section>
 
                         <section className={styles["formSection"]} aria-labelledby="update-mod-media">
-                            <h2 className={styles["sectionTitle"]} id="update-mod-media">Videos e imágenes</h2>
+                            <h2 className={styles["sectionTitle"]} id="update-mod-media">{t("dlcPublish.videosImages")}</h2>
 
                             {isUpdateFormEmpty && (
                                 <p className={styles["mediaEmptySubtitle"]}>
-                                    Puedes agregar más contenido promocional a tu mod sin necesidad de
-                                    rellenar el formulario de actualización
+                                    {t("updateMod.mediaEmptySubtitle")}
                                 </p>
                             )}
 
                             {mediaNotice && <p className={styles["fieldHint"]} role="status">{mediaNotice}</p>}
 
-                            <h3 className={styles["mediaGroupTitle"]}>Imágenes</h3>
+                            <h3 className={styles["mediaGroupTitle"]}>{t("dlcPublish.imagesTitle")}</h3>
                             <p className={styles["fieldHint"]}>
-                                Arrastrá las imágenes para reordenarlas. Clic en una imagen para ponerle
-                                nombre y descripción; doble clic para vista previa.
+                                {t("dlcPublish.imagesHint")}
                             </p>
-                            <div className={styles["shots-grid"]} aria-label="Imágenes del mod">
+                            <div className={styles["shots-grid"]} aria-label={t("updateMod.imagesAriaMod")}>
                                 {displayShots.map((item, index) => {
                                     const isActive = selectedShotKey === item.key;
                                     const isDragging = tileGhost?.kind === "shot" && tileGhost.key === item.key;
                                     const imgSrc = item.pending ? item.image.dataUrl : item.shot.src;
                                     const draft = item.pending ? {} : (shotEdits[item.shot.src] || {});
                                     const imgAlt = item.pending
-                                        ? (item.image.caption || item.image.name || `Screenshot ${index + 1}`)
-                                        : (draft.name || item.shot.name || `Screenshot ${index + 1}`);
+                                        ? (item.image.caption || item.image.name || t("dlcPublish.screenshotAlt", { n: index + 1 }))
+                                        : (draft.name || item.shot.name || t("dlcPublish.screenshotAlt", { n: index + 1 }));
                                     const pendingIndex = item.pending
                                         ? findPendingImageIndex(form.newImages, item.key)
                                         : -1;
@@ -1144,18 +1165,18 @@ function UpdateMod({
                                                     setMediaPreview({ kind: "image", src: imgSrc, title: imgAlt });
                                                 }
                                             }}
-                                            title="Clic para editar · arrastrar para reordenar · doble clic para vista previa"
+                                            title={t("dlcPublish.tileTitle")}
                                         >
                                             <img src={imgSrc} alt={imgAlt} draggable={false} />
                                             <span className={styles["shot-index"]}>{index + 1}</span>
                                             <span className={`${styles["mediaBadge"]} ${item.pending ? styles["mediaBadgePending"] : ""}`}>
-                                                {item.pending ? "Nuevo" : "Publicado"}
+                                                {item.pending ? t("dlcPublish.newBadge") : t("dlcPublish.publishedBadge")}
                                             </span>
                                             <button
                                                 type="button"
                                                 className={styles["shot-remove"]}
-                                                title="Quitar screenshot"
-                                                aria-label={`Quitar ${imgAlt}`}
+                                                title={t("dlcPublish.removeScreenshot")}
+                                                aria-label={t("dlcPublish.removeNamed", { name: imgAlt })}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     if (item.pending) {
@@ -1175,18 +1196,18 @@ function UpdateMod({
                                 })}
 
                                 <button type="button" className={styles["mediaAddTile"]} onClick={() => setDialog("newImages")}>
-                                    + Nueva Imagen
+                                    {t("dlcPublish.newImageTile")}
                                 </button>
                             </div>
 
                             {selectedShotItem && (
                                 <div className={styles["shot-editor"]}>
                                     <p className={styles["shot-editor-title"]}>
-                                        Screenshot {displayShots.indexOf(selectedShotItem) + 1}
-                                        {selectedShotItem.pending ? " · Nuevo, pendiente de publicación" : " · Publicado"}
+                                        {t("dlcPublish.screenshotNamed", { n: displayShots.indexOf(selectedShotItem) + 1 })}
+                                        {selectedShotItem.pending ? t("dlcPublish.pendingSuffix") : t("dlcPublish.publishedSuffix")}
                                     </p>
                                     <label className={styles["label"]}>
-                                        Nombre (opcional)
+                                        {t("dlcPublish.nameOptional")}
                                         <input
                                             type="text"
                                             className={styles["input"]}
@@ -1194,8 +1215,8 @@ function UpdateMod({
                                                 ? selectedShotItem.image.name
                                                 : (shotEdits[selectedShotItem.shot.src]?.name ?? selectedShotItem.shot.name)}
                                             maxLength={120}
-                                            placeholder="Ej: Gameplay en el centro"
-                                            aria-label="Nombre de la imagen"
+                                            placeholder={t("dlcPublish.namePlaceholder")}
+                                            aria-label={t("dlcPublish.imageNameAria")}
                                             onChange={(event) => {
                                                 if (selectedShotItem.pending) {
                                                     const pendingIndex = findPendingImageIndex(form.newImages, selectedShotItem.key);
@@ -1210,7 +1231,7 @@ function UpdateMod({
                                         />
                                     </label>
                                     <label className={styles["label"]}>
-                                        Descripción (opcional)
+                                        {t("dlcPublish.descriptionOptional")}
                                         <textarea
                                             rows={2}
                                             className={styles["textarea"]}
@@ -1218,8 +1239,8 @@ function UpdateMod({
                                                 ? (selectedShotItem.image.caption || "")
                                                 : (shotEdits[selectedShotItem.shot.src]?.description ?? selectedShotItem.shot.description)}
                                             maxLength={200}
-                                            placeholder="Ej: Vista del mapa durante la misión 3"
-                                            aria-label="Descripción de la imagen"
+                                            placeholder={t("dlcPublish.descriptionPlaceholder")}
+                                            aria-label={t("dlcPublish.imageDescriptionAria")}
                                             onChange={(event) => {
                                                 if (selectedShotItem.pending) {
                                                     const pendingIndex = findPendingImageIndex(form.newImages, selectedShotItem.key);
@@ -1236,11 +1257,11 @@ function UpdateMod({
                                 </div>
                             )}
 
-                            <h3 className={styles["mediaGroupTitle"]}>Vídeos</h3>
+                            <h3 className={styles["mediaGroupTitle"]}>{t("dlcPublish.videosTitle")}</h3>
                             <p className={styles["fieldHint"]}>
-                                Arrastrá los videos para reordenarlos. Clic para editar la URL; doble clic para vista previa.
+                                {t("dlcPublish.videosHint")}
                             </p>
-                            <div className={styles["shots-grid"]} aria-label="Videos del mod">
+                            <div className={styles["shots-grid"]} aria-label={t("updateMod.videosAriaMod")}>
                                 {displayVideos.map((item, index) => {
                                     const isActive = selectedVideoKey === item.key;
                                     const isDragging = tileGhost?.kind === "video" && tileGhost.key === item.key;
@@ -1263,21 +1284,21 @@ function UpdateMod({
                                             }}
                                             onDoubleClick={() => {
                                                 if (!tileClickSuppressed()) {
-                                                    setMediaPreview({ kind: "video", src: playingUrl, title: item.pending ? "Video nuevo" : "Video publicado" });
+                                                    setMediaPreview({ kind: "video", src: playingUrl, title: item.pending ? t("dlcPublish.newVideoPreview") : t("dlcPublish.publishedVideoPreview") });
                                                 }
                                             }}
-                                            title="Clic para editar · arrastrar para reordenar · doble clic para vista previa"
+                                            title={t("dlcPublish.tileTitle")}
                                         >
                                             <img src={youtubeThumb(playingUrl)} alt="" draggable={false} />
                                             <span className={styles["shot-index"]}>{index + 1}</span>
                                             <span className={`${styles["mediaBadge"]} ${item.pending ? styles["mediaBadgePending"] : ""}`}>
-                                                {item.pending ? "Nuevo" : "Publicado"}
+                                                {item.pending ? t("dlcPublish.newBadge") : t("dlcPublish.publishedBadge")}
                                             </span>
                                             <button
                                                 type="button"
                                                 className={styles["shot-remove"]}
-                                                title="Quitar video"
-                                                aria-label={item.pending ? "Quitar video nuevo" : "Quitar video publicado"}
+                                                title={t("dlcPublish.removeVideo")}
+                                                aria-label={item.pending ? t("dlcPublish.removeNewVideo") : t("dlcPublish.removePublishedVideo")}
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     if (item.pending) {
@@ -1297,18 +1318,18 @@ function UpdateMod({
                                 })}
 
                                 <button type="button" className={styles["mediaAddTile"]} onClick={() => setVideoInputOpen(true)}>
-                                    + Nuevo Vídeo
+                                    {t("dlcPublish.newVideoTile")}
                                 </button>
                             </div>
 
                             {selectedVideoItem && (
                                 <div className={styles["shot-editor"]}>
                                     <p className={styles["shot-editor-title"]}>
-                                        Video {displayVideos.indexOf(selectedVideoItem) + 1}
-                                        {selectedVideoItem.pending ? " · Nuevo, pendiente de publicación" : " · Publicado"}
+                                        {t("dlcPublish.videoNamed", { n: displayVideos.indexOf(selectedVideoItem) + 1 })}
+                                        {selectedVideoItem.pending ? t("dlcPublish.pendingSuffix") : t("dlcPublish.publishedSuffix")}
                                     </p>
                                     <label className={styles["label"]}>
-                                        URL del video
+                                        {t("dlcPublish.videoUrlLabel")}
                                         <input
                                             type="url"
                                             className={styles["input"]}
@@ -1316,7 +1337,7 @@ function UpdateMod({
                                                 ? selectedVideoItem.url
                                                 : (videoEdits[selectedVideoItem.url] ?? selectedVideoItem.url)}
                                             placeholder="https://www.youtube.com/watch?v=..."
-                                            aria-label="URL del video"
+                                            aria-label={t("dlcPublish.videoUrlAria")}
                                             onChange={(event) => {
                                                 if (selectedVideoItem.pending) {
                                                     const pendingIndex = trailerUrls.indexOf(selectedVideoItem.url);
@@ -1340,7 +1361,7 @@ function UpdateMod({
                                         type="url"
                                         value={videoDraft}
                                         placeholder="https://www.youtube.com/watch?v=..."
-                                        aria-label="URL del video nuevo"
+                                        aria-label={t("dlcPublish.newVideoUrlAria")}
                                         onChange={(event) => setVideoDraft(event.target.value)}
                                         onKeyDown={(event) => {
                                             if (event.key === "Enter") {
@@ -1360,27 +1381,27 @@ function UpdateMod({
                                             setVideoInputOpen(false);
                                         }}
                                     >
-                                        Agregar
+                                        {t("dlcPublish.add")}
                                     </button>
                                     <button type="button" className={styles["fileButton"]} onClick={() => setVideoInputOpen(false)}>
-                                        Cancelar
+                                        {t("common.cancel")}
                                     </button>
                                 </div>
                             )}
 
                             {hasPendingMedia && (
                                 <div className={styles["mediaSchedule"]}>
-                                    <h4 className={styles["mediaScheduleTitle"]}>Publicación de los elementos nuevos</h4>
+                                    <h4 className={styles["mediaScheduleTitle"]}>{t("updateMod.publishNewItems")}</h4>
 
                                     <div className={styles["field"]}>
-                                        <label className={styles["label"]} htmlFor="update-media-mod">Mod publicado destino</label>
+                                        <label className={styles["label"]} htmlFor="update-media-mod">{t("updateMod.targetPublishedMod")}</label>
                                         <select
                                             id="update-media-mod"
                                             className={styles["select"]}
                                             value={mediaModId}
                                             onChange={(event) => setMediaModId(event.target.value)}
                                         >
-                                            <option value="">Seleccionar mod…</option>
+                                            <option value="">{t("updateMod.selectMod")}</option>
                                             {modOptions.map((mod) => (
                                                 <option key={mod.id} value={mod.id}>{mod.name}</option>
                                             ))}
@@ -1393,20 +1414,20 @@ function UpdateMod({
                                                 type="radio"
                                                 checked={mediaReleaseMode === "today"}
                                                 onChange={() => setMediaReleaseMode("today")}
-                                            /> Publicar ahora
+                                            /> t("dlcPublish.publishNow")
                                         </label>
                                         <label className={styles["label"]}>
                                             <input
                                                 type="radio"
                                                 checked={mediaReleaseMode === "scheduled"}
                                                 onChange={() => setMediaReleaseMode("scheduled")}
-                                            /> Programar
+                                            /> {t("updateMod.schedule")}
                                         </label>
                                     </div>
 
                                     {mediaReleaseMode === "scheduled" && (
                                         <div className={styles["field"]}>
-                                            <label className={styles["label"]} htmlFor="update-media-date">Fecha y hora</label>
+                                            <label className={styles["label"]} htmlFor="update-media-date">{t("updateMod.dateTime")}</label>
                                             <input
                                                 id="update-media-date"
                                                 className={styles["input"]}
@@ -1422,7 +1443,7 @@ function UpdateMod({
                                             type="checkbox"
                                             checked={mediaShowDates}
                                             onChange={(event) => setMediaShowDates(event.target.checked)}
-                                        /> Mostrar la fecha programada en la pestaña Media
+                                        /> {t("updateMod.showScheduledOnMedia")}
                                     </label>
 
                                     {isUpdateFormEmpty ? (
@@ -1432,11 +1453,11 @@ function UpdateMod({
                                             onClick={handlePublishMediaOnly}
                                             disabled={mediaBusy || busy || !mediaModId}
                                         >
-                                            {mediaBusy ? "Publicando…" : "Publicar multimedia"}
+                                            {mediaBusy ? t("updateMod.publishing") : t("updateMod.publishMedia")}
                                         </button>
                                     ) : (
                                         <p className={styles["fieldHint"]}>
-                                            Al enviar la actualización también se publican estos elementos multimedia.
+                                            {t("updateMod.mediaAlsoPublished")}
                                         </p>
                                     )}
                                 </div>
@@ -1455,12 +1476,12 @@ function UpdateMod({
 
                         {mediaPreview && (
                             <div className={styles["mediaLightbox"]} role="dialog" aria-modal="true" onClick={() => setMediaPreview(null)}>
-                                <button type="button" className={styles["mediaLightboxClose"]} aria-label="Cerrar vista previa">✕</button>
+                                <button type="button" className={styles["mediaLightboxClose"]} aria-label={t("dlcPublish.closePreview")}>✕</button>
                                 {mediaPreview.kind === "video" ? (
                                     <iframe
                                         className={styles["mediaLightboxFrame"]}
                                         src={youtubeEmbed(mediaPreview.src)}
-                                        title={mediaPreview.title || "Video"}
+                                        title={mediaPreview.title || t("dlcPublish.videoFallbackTitle")}
                                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                                         allowFullScreen
                                         onClick={(event) => event.stopPropagation()}
@@ -1475,18 +1496,18 @@ function UpdateMod({
 
                 <div className={styles["formActions"]}>
                     <button className={`${styles["actionButton"]} ${styles["cancelButton"]}`} type="button" onClick={closeVersionForm}>
-                        Cancelar
+                        {t("common.cancel")}
                     </button>
                     {/* El botón vive fuera del area con scroll pero envía el formulario por id. */}
                     <button className={`${styles["actionButton"]} ${styles["submitButton"]}`} type="submit" form={formId}>
-                        {editingVersionId ? "Guardar cambios" : "Crear versión"}
+                        {editingVersionId ? t("dlcPublish.saveChanges") : t("updateMod.createVersion")}
                     </button>
                 </div>
             </div>
             )}
 
                 <section className={styles["versionsBlock"]} aria-labelledby="versions-created-title">
-                    <h2 className={styles["versionsTitle"]} id="versions-created-title">Versiones creadas</h2>
+                    <h2 className={styles["versionsTitle"]} id="versions-created-title">{t("updateMod.versionsCreated")}</h2>
                     <VersionHistory
                         projectName={projectName}
                         thumbnail={previewAssets.projectCardImage || thumbnail}
@@ -1501,7 +1522,7 @@ function UpdateMod({
 
             {dialog === "cover" && (
                 <CustomFileDialog
-                    title="Selecciona la portada de la actualización"
+                    title={t("updateMod.chooseCover")}
                     filters={IMAGE_FILTERS}
                     onSelect={(path) => selectImage("cover", path)}
                     onCancel={() => setDialog(null)}
@@ -1510,7 +1531,7 @@ function UpdateMod({
 
             {dialog === "banner" && (
                 <CustomFileDialog
-                    title="Selecciona el banner de la actualización"
+                    title={t("updateMod.chooseBanner")}
                     filters={IMAGE_FILTERS}
                     onSelect={(path) => selectImage("banner", path)}
                     onCancel={() => setDialog(null)}
@@ -1519,7 +1540,7 @@ function UpdateMod({
 
             {dialog === "projectCardImage" && (
                 <CustomFileDialog
-                    title="Selecciona la imagen de ProjectCard"
+                    title={t("updateMod.chooseProjectCard")}
                     filters={IMAGE_FILTERS}
                     onSelect={(path) => selectImage("projectCardImage", path)}
                     onCancel={() => setDialog(null)}
@@ -1528,7 +1549,7 @@ function UpdateMod({
 
             {dialog === "hoverImages" && (
                 <CustomFileDialog
-                    title="Selecciona imágenes para estados hover"
+                    title={t("updateMod.chooseHoverImages")}
                     filters={IMAGE_FILTERS}
                     multiple
                     onSelect={(paths) => selectImages("hoverImages", paths)}
@@ -1538,7 +1559,7 @@ function UpdateMod({
 
             {dialog === "hoverMusic" && (
                 <CustomFileDialog
-                    title="Selecciona hover music (.ogg, máx. 60 s)"
+                    title={t("updateMod.chooseHoverMusic")}
                     filters={HOVER_MUSIC_FILTERS}
                     validateSelection={validateHoverMusicSelection}
                     onSelect={selectHoverMusic}
@@ -1548,8 +1569,8 @@ function UpdateMod({
 
             {dialog === "downloadFile" && (
                 <CustomFileDialog
-                    title="Selecciona el archivo del mod"
-                    filters={PACKAGE_FILTERS}
+                    title={t("updateMod.chooseModFile")}
+                    filters={packageFilters}
                     onSelect={(path) => selectBinary("downloadFile", path)}
                     onCancel={() => setDialog(null)}
                 />
@@ -1557,8 +1578,8 @@ function UpdateMod({
 
             {dialog === "patchFile" && (
                 <CustomFileDialog
-                    title="Selecciona el archivo del parche"
-                    filters={PACKAGE_FILTERS}
+                    title={t("updateMod.choosePatchFile")}
+                    filters={packageFilters}
                     onSelect={(path) => selectBinary("patchFile", path)}
                     onCancel={() => setDialog(null)}
                 />
@@ -1566,7 +1587,7 @@ function UpdateMod({
 
             {dialog === "newImages" && (
                 <CustomFileDialog
-                    title="Selecciona las nuevas imágenes"
+                    title={t("updateMod.chooseNewImages")}
                     filters={IMAGE_FILTERS}
                     multiple
                     onSelect={(paths) => selectImages("newImages", paths)}
