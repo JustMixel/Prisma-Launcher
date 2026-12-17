@@ -2549,3 +2549,9 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Alcance:** `FontSettings.jsx` (16 claves `fonts.*`) y `DesktopSettings.jsx` (10 claves `desktopSettings.*`), 26 × 15 idiomas con paridad verificada. Los filtros del diálogo de fuentes salen del diccionario; la frase de muestra de la vista previa es parte del texto traducible.
 - **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/ja/ar). Suites `i18n`, `configTabs` y `workshopFolders` ✅; `npm run build` ✅.
 - **Resto §4:** Creator (proyectos/grupos) y los paneles Filtros, Actualizaciones, Notificaciones y Carpetas Workshop.
+
+## 250. i18n del panel Carpetas Workshop (§4, tanda 250)
+
+- **Alcance:** `WorkshopFolders.jsx` completo, incluidos los toasts del panel: 32 claves `workshop.*` × 15 idiomas (paridad verificada). Reutiliza `dlcPublish.yes/no` y `common.delete`. «Sí/No/Predeterminada» ya no son literales.
+- **Contratos:** `tests/workshopFolders.test.mjs` actualizado en cuatro guardas a las claves vigentes; registro nuevo en `tests/i18n.test.mjs` (es/en/de/ja/ar). `workshopFolders` y `notifications` ✅, `npm run build` ✅.
+- **Resto §4:** Creator (proyectos/grupos) y los paneles Filtros, Actualizaciones y Notificaciones.

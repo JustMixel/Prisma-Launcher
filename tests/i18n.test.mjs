@@ -205,6 +205,15 @@ record("los paneles de Fuentes y Escritorio consumen el diccionario (§249)",
     && source("../src/components/FontSettings.jsx").includes("const { t } = useLanguage();")
     && source("../src/components/DesktopSettings.jsx").includes('t("desktopSettings.hoverImage")'));
 
+record("el panel de Carpetas Workshop consume el diccionario (§250)",
+    translate("es", "workshop.heading") === "Carpetas Workshop de Prisma"
+    && translate("en", "workshop.defaultBadge") === "Default"
+    && translate("de", "workshop.lost") === "Ordner verloren"
+    && translate("ja", "workshop.add") === "Workshop フォルダを追加"
+    && translate("ar", "workshop.deleteAll") === "احذف الكل"
+    && source("../src/components/WorkshopFolders.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/WorkshopFolders.jsx").includes('t("workshop.lostHint")'));
+
 if (failed) {
     process.exit(1);
 }

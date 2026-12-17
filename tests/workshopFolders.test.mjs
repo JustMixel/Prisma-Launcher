@@ -157,9 +157,9 @@ record("Configuración monta Workshop Folders en lugar del input único",
     && !configuration.includes("mods-path")
     && !configuration.includes("handleSaveModsPath")
     && component.includes("selectFolders")
-    && component.includes("Carpetas Workshop de Prisma")
+    && component.includes('t("workshop.heading")')
     && component.includes("add-btn")
-    && component.includes("Predeterminada")
+    && component.includes('t("workshop.defaultBadge")')
     && componentCss.includes(".row-active"));
 
 record("la descarga resuelve el Workshop Folder y ModView lo pide si falta",
@@ -178,12 +178,12 @@ record("Rust elimina físicamente sólo carpetas «Prisma Workshop Folder»",
     && rust.includes("fs::remove_dir_all(&target)")
     && rust.includes("delete_workshop_folder,")
     && component.includes("delete_workshop_folder")
-    && component.includes("Se eliminará la carpeta y todo su contenido"));
+    && component.includes("workshop.deleteConfirm"));
 
 record("eliminar, desvincular y carpeta perdida son acciones distintas",
-    component.includes("Carpeta perdida")
-    && component.includes("Localizar carpeta")
-    && component.includes("Desvincular")
+    component.includes("workshop.lost")
+    && component.includes("workshop.locate")
+    && component.includes("workshop.unlink")
     && component.includes("updateWorkshopFolderPathInStore")
     && component.includes("handleDeletePhysical")
     && component.includes("handleUnlink")
