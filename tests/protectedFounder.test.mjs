@@ -55,6 +55,10 @@ record("ningún rol inferior toca a un Founder: guarda por objetivo en moderaci�
     && (social.match(/founderTargetBlocked\(target, req\.sessionUser, req\)/g) || []).length === 2
     && social.includes("String(target.role || '').toLowerCase() !== 'founder'"));
 
+record("el developer del PCN no gestiona cuentas ajenas: helpers sólo-Founder (§239)",
+    !social.includes("role === 'developer' || role === 'founder'")
+    && (social.match(/return role === 'founder';/g) || []).length === 2);
+
 record("la ruta de rol resuelve el actor desde la sesión, no desde el body (§237)",
     moderation.includes("const viewer = req.sessionUser || await userByUsername(req.tenant.id, creator)"));
 

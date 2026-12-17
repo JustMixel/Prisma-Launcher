@@ -201,10 +201,14 @@ const authenticate = sessionAuth(getTenant);
         return !!user && user.status === 'active';
     }
 
+    // §239: el rol almacenado "developer" es un creador/subidor del PCN,
+    // sin permisos sobre cuentas ni contenido ajenos. Sólo el Founder
+    // local gestiona perfiles/posts/comentarios de otros por esta vía
+    // (la moderación administrativa va por las rutas de moderación).
     function isProfileManager(viewer) {
         if (!viewer) return false;
         const role = String(viewer.role || '').toLowerCase();
-        return role === 'developer' || role === 'founder';
+        return role === 'founder';
     }
 
     function viewerFrom(req) {
@@ -1314,13 +1318,15 @@ const authenticate = sessionAuth(getTenant);
     function canManageProfile(target, viewer) {
         if (!target || !viewer) return false;
         if (viewer.id === target.id) return true;
+        // §239: sin privilegios de gestión para el creador del PCN; sólo
+        // el Founder local (o la aserción del emisor, más abajo).
         const role = String(viewer.role || '').toLowerCase();
-        return role === 'developer' || role === 'founder';
+        return role === 'founder';
     }
 
-    // Ningún rol inferior toca a un Founder (§238): ni el developer que
-    // gestiona perfiles puede editar la cuenta de un Founder ajena sin
-    // ser Founder, sin ser él mismo, o sin la aserción firmada.
+    // Ningún rol inferior toca a un Founder (§238): ningún gestor puede
+    // editar la cuenta de un Founder ajena sin ser Founder, sin ser él
+    // mismo, o sin la aserción firmada.
     function founderTargetBlocked(target, viewer, req) {
         if (!target || !viewer) return false;
         if (String(target.role || '').toLowerCase() !== 'founder') return false;
