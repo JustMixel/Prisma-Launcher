@@ -1,4 +1,5 @@
 import { SETTINGS_KEYS } from "../utils/settings.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./DesktopSettings.module.css";
 
 const ICON_MIN = 40;
@@ -6,6 +7,7 @@ const ICON_MAX = 120;
 
 function DesktopSettings({ settings, onSettingChange })
 {
+    const { t } = useLanguage();
     function updateSize(key, value)
     {
         const number = Math.min(ICON_MAX, Math.max(ICON_MIN, Number(value) || ICON_MIN));
@@ -15,11 +17,11 @@ function DesktopSettings({ settings, onSettingChange })
     return (
         <div className={styles["desktop"]}>
             <section className={styles["section"]}>
-                <h3>Tamaño de iconos</h3>
+                <h3>{t("desktopSettings.iconSize")}</h3>
 
                 <label className={styles["slider"]}>
                     <span className={styles["slider-head"]}>
-                        <span>Iconos de ejecutables y mods</span>
+                        <span>{t("desktopSettings.exeAndModIcons")}</span>
                         <strong>{settings.desktopModIconSize}px</strong>
                     </span>
                     <input
@@ -34,7 +36,7 @@ function DesktopSettings({ settings, onSettingChange })
 
                 <label className={styles["slider"]}>
                     <span className={styles["slider-head"]}>
-                        <span>Iconos de carpetas</span>
+                        <span>{t("desktopSettings.folderIcons")}</span>
                         <strong>{settings.desktopFolderIconSize}px</strong>
                     </span>
                     <input
@@ -55,20 +57,19 @@ function DesktopSettings({ settings, onSettingChange })
                         <span>DIR</span>
                     </div>
                 </div>
-                <p className={styles["hint"]}>La previsualización se actualiza en tiempo real.</p>
+                <p className={styles["hint"]}>{t("desktopSettings.previewLive")}</p>
             </section>
 
             <section className={styles["section"]}>
-                <h3>Efectos audiovisuales de hover</h3>
+                <h3>{t("desktopSettings.hoverEffects")}</h3>
                 <p className={styles["hint"]}>
-                    Cada asset de hover tiene dos controles independientes. Desactiva los que no quieras
-                    ver ni escuchar al pasar el cursor sobre un mod.
+                    {t("desktopSettings.hoverEffectsHint")}
                 </p>
 
                 <label className={styles["switch-row"]}>
                     <span>
-                        Imagen de hover
-                        <small>Muestra la imagen del escritorio asociada al mod.</small>
+                        {t("desktopSettings.hoverImage")}
+                        <small>{t("desktopSettings.hoverImageHint")}</small>
                     </span>
                     <input
                         type="checkbox"
@@ -80,8 +81,8 @@ function DesktopSettings({ settings, onSettingChange })
 
                 <label className={styles["switch-row"]}>
                     <span>
-                        Música de hover
-                        <small>Reproduce el audio asociado al mod.</small>
+                        {t("desktopSettings.hoverMusic")}
+                        <small>{t("desktopSettings.hoverMusicHint")}</small>
                     </span>
                     <input
                         type="checkbox"

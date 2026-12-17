@@ -2543,3 +2543,9 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `tests/colors.test.mjs` conserva sus aserciones sobre los campos de datos; la del botón de restablecer se actualizó a `groupLabel(group)`. Suite `colors` exit 0.
 - **Verificación:** `npm test` ✅ exit 0 completo (39 suites), `npm run build` ✅.
 - **Resto §4:** Creator (proyectos/grupos) y paneles hijos de ajustes (Fuentes, Filtros, Escritorio, Actualizaciones, Notificaciones, Carpetas Workshop).
+
+## 249. i18n de los paneles Fuentes y Escritorio (§4, tanda 249)
+
+- **Alcance:** `FontSettings.jsx` (16 claves `fonts.*`) y `DesktopSettings.jsx` (10 claves `desktopSettings.*`), 26 × 15 idiomas con paridad verificada. Los filtros del diálogo de fuentes salen del diccionario; la frase de muestra de la vista previa es parte del texto traducible.
+- **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/ja/ar). Suites `i18n`, `configTabs` y `workshopFolders` ✅; `npm run build` ✅.
+- **Resto §4:** Creator (proyectos/grupos) y los paneles Filtros, Actualizaciones, Notificaciones y Carpetas Workshop.

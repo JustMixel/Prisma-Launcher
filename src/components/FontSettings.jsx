@@ -9,17 +9,19 @@ import {
     parseStoredFont,
     serializeFont
 } from "../utils/fonts.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./FontSettings.module.css";
 
 const FONT_FILTERS = [
-    { label: "Fuentes (*.ttf, *.otf, *.woff, *.woff2)", extensions: ["ttf", "otf", "woff", "woff2"] },
-    { label: "Todos los archivos (*.*)", extensions: [] }
+    { label: t("fonts.fontsFilter"), extensions: ["ttf", "otf", "woff", "woff2"] },
+    { label: t("dlcPublish.allFilesFilter"), extensions: [] }
 ];
 
 const WINDOWS_FONTS_DIR = "C:\\Windows\\Fonts";
 
 function FontSettings({ settings, onSettingChange })
 {
+    const { t } = useLanguage();
     const current = parseStoredFont(settings.uiFont);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [installed, setInstalled] = useState([]);
@@ -77,9 +79,9 @@ function FontSettings({ settings, onSettingChange })
             document.fonts.add(face);
             document.documentElement.style.setProperty("--font-ui", buildFontStack(family));
             onSettingChange(SETTINGS_KEYS.uiFont, serializeFont({ path, family }));
-            setNotice(`Fuente aplicada: ${family}`);
+            setNotice(t("fonts.fontApplied", { family }));
         } catch (fontError) {
-            setError(String(fontError?.message || fontError) || "No se pudo cargar la fuente.");
+            setError(String(fontError?.message || fontError) || t("fonts.fontLoadFailed"));
         }
         setBusy(false);
     }
@@ -88,41 +90,41 @@ function FontSettings({ settings, onSettingChange })
     {
         document.documentElement.style.removeProperty("--font-ui");
         onSettingChange(SETTINGS_KEYS.uiFont, "");
-        setNotice("Se restauró la fuente predeterminada.");
+        setNotice(t("fonts.fontRestored"));
     }
 
     return (
         <div className={styles["fonts"]}>
             <div className={styles["current"]}>
                 <div>
-                    <span className={styles["label"]}>Fuente de la interfaz</span>
+                    <span className={styles["label"]}>{t("fonts.interfaceFont")}</span>
                     <strong className={styles["family"]}>
-                        {current ? current.family : "Bahnschrift (predeterminada)"}
+                        {current ? current.family : t("fonts.defaultFamily")}
                     </strong>
                     {current && <p className={styles["path"]} title={current.path}>{current.path}</p>}
                 </div>
                 <div className={styles["actions"]}>
                     <button className={styles["btn"]} type="button" onClick={() => setDialogOpen(true)} disabled={busy}>
-                        {busy ? "Cargando…" : "Importar fuente"}
+                        {busy ? t("fonts.fontLoading") : t("fonts.importFont")}
                     </button>
                     {current && (
                         <button className={styles["btn-ghost"]} type="button" onClick={clearFont}>
-                            Usar predeterminada
+                            {t("fonts.useDefaultFont")}
                         </button>
                     )}
                 </div>
             </div>
 
             <div className={styles["preview"]} style={{ fontFamily: current ? buildFontStack(current.family) : undefined }}>
-                Prisma Launcher — La rápida zorra salta sobre el perro perezoso. 0123456789
+                {t("fonts.fontPreview")}
             </div>
 
             <div className={styles["installed"]}>
-                <span className={styles["label"]}>Fuentes instaladas en Windows</span>
+                <span className={styles["label"]}>{t("fonts.windowsFonts")}</span>
                 {loadingInstalled ? (
-                    <p className={styles["hint"]}>Leyendo las fuentes del sistema…</p>
+                    <p className={styles["hint"]}>{t("fonts.readingSystemFonts")}</p>
                 ) : installed.length === 0 ? (
-                    <p className={styles["hint"]}>No se pudieron listar las fuentes instaladas. Puedes importar un archivo.</p>
+                    <p className={styles["hint"]}>{t("fonts.fontsListFailed")}</p>
                 ) : (
                     <ul className={styles["list"]}>
                         {installed.map((font) => {
@@ -137,7 +139,7 @@ function FontSettings({ settings, onSettingChange })
                                         title={font.path}
                                     >
                                         <span className={styles["font-name"]}>{font.name}</span>
-                                        {active && <span className={styles["badge"]}>En uso</span>}
+                                        {active && <span className={styles["badge"]}>{t("fonts.inUse")}</span>}
                                     </button>
                                 </li>
                             );
@@ -151,9 +153,9 @@ function FontSettings({ settings, onSettingChange })
 
             {dialogOpen && (
                 <CustomFileDialog
-                    title="Importar fuente"
+                    title={t("fonts.fontDialogTitle")}
                     filters={FONT_FILTERS}
-                    validateSelection={async (path) => (isFontFile(path) ? null : "Elige un archivo de fuente válido.")}
+                    validateSelection={async (path) => (isFontFile(path) ? null : t("fonts.invalidFont"))}
                     onSelect={(path) => {
                         setDialogOpen(false);
                         applyFont(path);

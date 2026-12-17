@@ -197,6 +197,14 @@ record("la vista de Reportes de Testing consume el diccionario (§246)",
     && source("../src/components/UpdateMod/TestingReports.jsx").includes('t("reports.createReport")')
     && source("../src/components/UpdateMod/TestingReports.jsx").includes("reportCountKey("));
 
+record("los paneles de Fuentes y Escritorio consumen el diccionario (§249)",
+    translate("es", "fonts.interfaceFont") === "Fuente de la interfaz"
+    && translate("en", "fonts.inUse") === "In use"
+    && translate("ja", "desktopSettings.iconSize") === "アイコンのサイズ"
+    && translate("ar", "desktopSettings.hoverMusic") === "موسيقى hover"
+    && source("../src/components/FontSettings.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/DesktopSettings.jsx").includes('t("desktopSettings.hoverImage")'));
+
 if (failed) {
     process.exit(1);
 }
