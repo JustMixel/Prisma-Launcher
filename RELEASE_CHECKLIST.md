@@ -26,7 +26,7 @@
 ## 4. Datos y assets reales
 
 - [ ] Arte final del catálogo: portadas, multimedia y covers definitivos servidos desde el fileserver (hoy placeholders SVG locales de §186; el pipeline de subida de paquetes ya existe desde §224, falta el arte y su carga).
-- [ ] Cobertura i18n de los formularios grandes: traducidos navegación, descargas, Store/búsqueda, Library, acceso del PCN, configuración del mod (§224), DlcView, perfil/comunidad, cuenta (§232) y posts, grupos, moderación (modales + etiquetas), dashboard y versiones (§233). Falta: Creator (proyectos/grupos/testing), UpdateMod/Testing/TestingReports/DlcPublishing y cuerpo de Configuración/colores. Cerrado en tandas: panel del Worker de aprovisionamiento completo (`PrismaStorageManager` + historial de `buildHistory` a claves, §242). Aceptación: elegir cualquier idioma cambia todos los textos visibles, sin claves crudas ni textos en español fijo.
+- [ ] Cobertura i18n de los formularios grandes: traducidos navegación, descargas, Store/búsqueda, Library, acceso del PCN, configuración del mod (§224), DlcView, perfil/comunidad, cuenta (§232) y posts, grupos, moderación (modales + etiquetas), dashboard y versiones (§233). Falta: Creator (proyectos/grupos/testing), UpdateMod/Testing/TestingReports y cuerpo de Configuración/colores. Cerrado en tandas: panel del Worker de aprovisionamiento completo (`PrismaStorageManager` + historial de `buildHistory` a claves, §242) y el formulario/lista de DLCs (`DlcPublishing`, §243). Aceptación: elegir cualquier idioma cambia todos los textos visibles, sin claves crudas ni textos en español fijo.
 
 ## 5. PCN (Prisma Creator Network) en forma real
 

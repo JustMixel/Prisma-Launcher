@@ -11,18 +11,19 @@ import { formatTimeLeft } from "../../utils/mediaPublishing.js";
 import { ARCHIVE_EXTENSIONS, isArchivePath } from "../../utils/archiveFiles.js";
 import { shrinkImageDataUrl } from "../../utils/imageResize.js";
 import DlcView from "../DlcView.jsx";
+import { useLanguage } from "../../hooks/useLanguage.js";
 import styles from "./DlcPublishing.module.css";
 
 function basename(path) {
     return String(path || "").replace(/[\\/]+$/, "").split(/[\\/]/).pop() || String(path || "");
 }
 
-function formatDate(value) {
+function formatDate(value, language) {
     const time = new Date(value ?? "").getTime();
     if (!Number.isFinite(time)) {
         return "";
     }
-    return new Date(time).toLocaleString("es-AR", {
+    return new Date(time).toLocaleString(language || undefined, {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -31,19 +32,11 @@ function formatDate(value) {
     });
 }
 
-const STATUS_LABELS = {
-    published: "Publicado",
-    scheduled: "Programado",
-    draft: "Borrador"
+const STATUS_KEYS = {
+    published: "dlcPublish.statusPublished",
+    scheduled: "dlcPublish.statusScheduled",
+    draft: "dlcPublish.statusDraft"
 };
-
-const PACKAGE_FILTERS = [
-    {
-        label: `Paquetes de mod (${ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ")})`,
-        extensions: ARCHIVE_EXTENSIONS
-    },
-    { label: "Todos los archivos (*.*)", extensions: [] }
-];
 
 const OVERSIZED_DATA_URL = 8_000_000;
 
@@ -94,6 +87,15 @@ function DlcPublishing({
     onSave,
     onDelete = () => {}
 }) {
+    const { t, language } = useLanguage();
+    const archiveExtensions = ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ");
+    const packageFilters = [
+        {
+            label: t("dlcPublish.packageFilter", { exts: ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ") }),
+            extensions: ARCHIVE_EXTENSIONS
+        },
+        { label: t("dlcPublish.allFilesFilter"), extensions: [] }
+    ];
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [cover, setCover] = useState("");
@@ -178,7 +180,7 @@ function DlcPublishing({
         setSelectedVideoKey(null);
         setPlacement(normalized.placement);
         setShowDates(normalized.showDates);
-        setCoverName(normalized.cover && !normalized.cover.startsWith("http") ? "Archivo local" : "");
+        setCoverName(normalized.cover && !normalized.cover.startsWith("http") ? t("dlcPublish.localFile") : "");
         // La fecha existente se carga tal cual: sin esto, guardar una edición
         // reseteaba releaseAt a "hoy" y publicaba un DLC programado.
         const releaseTime = Date.parse(normalized.releaseAt || "");
@@ -368,7 +370,7 @@ function DlcPublishing({
                     kind: "video",
                     url: item.url,
                     thumb: item.url,
-                    title: `Video ${index + 1}`,
+                    title: t("dlcPublish.videoItemTitle", { n: index + 1 }),
                     provider: "youtube"
                 }
                 : { ...item.entry, kind: "video" }))
@@ -395,7 +397,7 @@ function DlcPublishing({
         return normalizeDlc({
             id: "preview-dlc",
             modId: editingModId || modId,
-            title: title.trim() || "Sin título",
+            title: title.trim() || t("dlcPublish.untitled"),
             description,
             cover,
             items: buildSaveItems("preview"),
@@ -410,7 +412,7 @@ function DlcPublishing({
         setError("");
         setNotice("");
         if (!title.trim()) {
-            setError("El DLC necesita un título.");
+            setError(t("dlcPublish.needsTitle"));
             return;
         }
 
@@ -434,7 +436,7 @@ function DlcPublishing({
                 showDates
             });
             resetForm();
-            setNotice(editingId ? "DLC actualizado." : "DLC creado. No modifica la versión del mod.");
+            setNotice(editingId ? t("dlcPublish.updatedNotice") : t("dlcPublish.createdNotice"));
         } catch (saveError) {
             setError(String(saveError?.message || saveError));
         }
@@ -443,13 +445,12 @@ function DlcPublishing({
     return (
         <div className={styles["dlc"]}>
             <p className={styles["lead"]}>
-                Los DLCs se publican de forma independiente: crear uno no cambia la versión
-                del mod principal, y puede salir junto a una actualización si así lo elegís.
+                {t("dlcPublish.lead")}
             </p>
 
             <div className={styles["toolbar"]}>
                 <button className={styles["submit"]} type="button" onClick={openCreate}>
-                    + Nuevo DLC
+                    {t("dlcPublish.newDlc")}
                 </button>
             </div>
 
@@ -457,45 +458,45 @@ function DlcPublishing({
             <div className={styles["overlay"]}>
               <div className={styles["panel"]} role="dialog" aria-modal="true" aria-labelledby="dlc-form-title">
                 <div className={styles["panelHead"]}>
-                    <h3 id="dlc-form-title" className={styles["panelTitle"]}>{editingId ? "Editar DLC" : "Nuevo DLC"}</h3>
+                    <h3 id="dlc-form-title" className={styles["panelTitle"]}>{editingId ? t("dlcPublish.editDlc") : t("dlcPublish.newDlc")}</h3>
                     <button
                         type="button"
                         className={styles["closeBtn"]}
                         onClick={resetForm}
-                        aria-label="Cerrar formulario"
+                        aria-label={t("dlcPublish.closeForm")}
                     >
                         ✕
                     </button>
                 </div>
 
-            <span className={styles["group-title"]}>Información</span>
+            <span className={styles["group-title"]}>{t("dlcPublish.information")}</span>
 
             <label className={styles["label"]}>
-                Título
+                {t("dlcPublish.title")}
                 <input
                     className={styles["input"]}
                     type="text"
                     maxLength={120}
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
-                    placeholder="Operación Korva"
+                    placeholder={t("dlcPublish.titlePlaceholder")}
                 />
             </label>
 
             <label className={styles["label"]}>
-                Descripción
+                {t("dlcPublish.description")}
                 <textarea
                     className={styles["textarea"]}
                     rows={3}
                     maxLength={2000}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
-                    placeholder="Qué incluye el contenido adicional…"
+                    placeholder={t("dlcPublish.descriptionPlaceholder")}
                 />
             </label>
 
             <div className={styles["label"]}>
-                Portada (URL o archivo local)
+                {t("dlcPublish.coverLabel")}
                 <div className={styles["row-inline"]}>
                     <input
                         className={styles["input"]}
@@ -508,14 +509,14 @@ function DlcPublishing({
                         }}
                     />
                     <button type="button" className={styles["browse-btn"]} onClick={() => setDialog("cover")}>
-                        Examinar
+                        {t("dlcPublish.browse")}
                     </button>
                     {cover && (
                         <button
                             type="button"
                             className={styles["clear-btn"]}
-                            title="Quitar portada"
-                            aria-label="Quitar portada"
+                            title={t("dlcPublish.removeCover")}
+                            aria-label={t("dlcPublish.removeCover")}
                             onClick={() => {
                                 setCover("");
                                 setCoverName("");
@@ -526,46 +527,46 @@ function DlcPublishing({
                     )}
                 </div>
                 {coverName && <p className={styles["field-hint"]}>{coverName}</p>}
-                <p className={styles["field-hint"]}>Recomendado: 1280 × 720 px (16:9)</p>
+                <p className={styles["field-hint"]}>{t("dlcPublish.coverHint")}</p>
             </div>
 
             <label className={styles["label"]}>
-                Dónde aparece su multimedia
+                {t("dlcPublish.placementLabel")}
                 <select
                     className={styles["input"]}
                     value={placement}
                     onChange={(event) => setPlacement(event.target.value)}
                 >
                     {DLC_PLACEMENTS.map((value) => (
-                        <option key={value} value={value}>{DLC_PLACEMENT_LABELS[value]}</option>
+                        <option key={value} value={value}>{t(`dlcPublish.placement${{ own: "Own", mod: "Mod", both: "Both" }[value]}`)}</option>
                     ))}
                 </select>
                 <span className={styles["field-hint"]}>
-                    Las referencias a los archivos se reutilizan: no se duplican.
+                    {t("dlcPublish.placementHint")}
                 </span>
             </label>
 
-            <span className={styles["group-title"]}>Descargas</span>
+            <span className={styles["group-title"]}>{t("dlcPublish.downloads")}</span>
 
             <div className={styles["label"]}>
-                Archivo del DLC
+                {t("dlcPublish.dlcFileLabel")}
                 <div className={styles["row-inline"]}>
                     <input
                         className={styles["input"]}
                         type="text"
                         value={downloadFile ? (downloadFile.path || downloadFile.name) : ""}
-                        placeholder="Selecciona el paquete del DLC..."
+                        placeholder={t("dlcPublish.dlcFilePlaceholder")}
                         readOnly
                     />
                     <button type="button" className={styles["browse-btn"]} onClick={() => setDialog("downloadFile")}>
-                        Examinar
+                        {t("dlcPublish.browse")}
                     </button>
                     {downloadFile && (
                         <button
                             type="button"
                             className={styles["clear-btn"]}
-                            title="Quitar archivo del DLC"
-                            aria-label="Quitar archivo del DLC"
+                            title={t("dlcPublish.removeDlcFile")}
+                            aria-label={t("dlcPublish.removeDlcFile")}
                             onClick={() => setDownloadFile(null)}
                         >
                             ✕
@@ -573,13 +574,11 @@ function DlcPublishing({
                     )}
                 </div>
                 <p className={styles["field-hint"]}>
-                    El launcher acepta solo archivos comprimidos (
-                    {ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).
-                    Este es el paquete que descargan los demás usuarios.
+                    {t("dlcPublish.archiveHint", { exts: archiveExtensions })}
                 </p>
             </div>
 
-            <span className={styles["group-title"]}>Lanzamiento</span>
+            <span className={styles["group-title"]}>{t("dlcPublish.releaseGroup")}</span>
 
             <div className={styles["radio-row"]}>
                 <label className={styles["radio-label"]}>
@@ -589,7 +588,7 @@ function DlcPublishing({
                         checked={releaseMode === "today"}
                         onChange={() => setReleaseMode("today")}
                     />
-                    Publicar ahora
+                    {t("dlcPublish.publishNow")}
                 </label>
                 <label className={styles["radio-label"]}>
                     <input
@@ -598,14 +597,14 @@ function DlcPublishing({
                         checked={releaseMode === "scheduled"}
                         onChange={() => setReleaseMode("scheduled")}
                     />
-                    Fecha programada
+                    {t("dlcPublish.scheduledDate")}
                 </label>
             </div>
 
             {releaseMode === "scheduled" && (
                 <>
                     <label className={styles["label"]}>
-                        Fecha y hora de lanzamiento
+                        {t("dlcPublish.releaseDateTime")}
                         <input
                             className={styles["input"]}
                             type="datetime-local"
@@ -621,7 +620,7 @@ function DlcPublishing({
                                 checked={showDates}
                                 onChange={() => setShowDates(true)}
                             />
-                            Mostrar la fecha en la Store
+                            {t("dlcPublish.showDateStore")}
                         </label>
                         <label className={styles["radio-label"]}>
                             <input
@@ -630,32 +629,31 @@ function DlcPublishing({
                                 checked={!showDates}
                                 onChange={() => setShowDates(false)}
                             />
-                            Sin fecha visible
+                            {t("dlcPublish.hideDate")}
                         </label>
                     </div>
                 </>
             )}
             {releaseMode === "today" && (
                 <p className={styles["field-hint"]}>
-                    Con la fecha oculta, el DLC aparece sin fecha ni cuenta regresiva.
+                    {t("dlcPublish.hiddenDateHint")}
                 </p>
             )}
 
-            <span className={styles["group-title"]}>Videos e imágenes</span>
+            <span className={styles["group-title"]}>{t("dlcPublish.videosImages")}</span>
 
-            <h3 className={styles["mediaGroupTitle"]}>Imágenes</h3>
+            <h3 className={styles["mediaGroupTitle"]}>{t("dlcPublish.imagesTitle")}</h3>
             <p className={styles["field-hint"]}>
-                Arrastrá las imágenes para reordenarlas. Clic en una imagen para ponerle
-                nombre y descripción; doble clic para vista previa.
+                {t("dlcPublish.imagesHint")}
             </p>
-            <div className={styles["shots-grid"]} aria-label="Imágenes del DLC">
+            <div className={styles["shots-grid"]} aria-label={t("dlcPublish.imagesAria")}>
                 {displayImages.map((item, index) => {
                     const isActive = selectedShotKey === item.key;
                     const isDragging = tileGhost?.kind === "shot" && tileGhost.key === item.key;
                     const imgSrc = item.pending ? item.image.dataUrl : item.entry.url;
                     const imgAlt = item.pending
-                        ? (item.image.caption || item.image.name || `Screenshot ${index + 1}`)
-                        : (item.entry.title || item.entry.caption || `Screenshot ${index + 1}`);
+                        ? (item.image.caption || item.image.name || t("dlcPublish.screenshotAlt", { n: index + 1 }))
+                        : (item.entry.title || item.entry.caption || t("dlcPublish.screenshotAlt", { n: index + 1 }));
                     const pendingIndex = item.pending ? findPendingImageIndex(images, item.key) : -1;
                     return (
                         <div
@@ -677,18 +675,18 @@ function DlcPublishing({
                                     setMediaPreview({ kind: "image", src: imgSrc, title: imgAlt });
                                 }
                             }}
-                            title="Clic para editar · arrastrar para reordenar · doble clic para vista previa"
+                            title={t("dlcPublish.tileTitle")}
                         >
                             <img src={imgSrc} alt={imgAlt} draggable={false} />
                             <span className={styles["shot-index"]}>{index + 1}</span>
                             <span className={`${styles["mediaBadge"]} ${item.pending ? styles["mediaBadgePending"] : ""}`}>
-                                {item.pending ? "Nuevo" : "Publicado"}
+                                {item.pending ? t("dlcPublish.newBadge") : t("dlcPublish.publishedBadge")}
                             </span>
                             <button
                                 type="button"
                                 className={styles["shot-remove"]}
-                                title="Quitar screenshot"
-                                aria-label={`Quitar ${imgAlt}`}
+                                title={t("dlcPublish.removeScreenshot")}
+                                aria-label={t("dlcPublish.removeNamed", { name: imgAlt })}
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     if (item.pending) {
@@ -708,18 +706,18 @@ function DlcPublishing({
                 })}
 
                 <button type="button" className={styles["mediaAddTile"]} onClick={() => setDialog("images")}>
-                    + Nueva Imagen
+                    {t("dlcPublish.newImageTile")}
                 </button>
             </div>
 
             {selectedShotItem && (
                 <div className={styles["shot-editor"]}>
                     <p className={styles["shot-editor-title"]}>
-                        Screenshot {displayImages.indexOf(selectedShotItem) + 1}
-                        {selectedShotItem.pending ? " · Nuevo, pendiente de publicación" : " · Publicado"}
+                        {t("dlcPublish.screenshotNamed", { n: displayImages.indexOf(selectedShotItem) + 1 })}
+                        {selectedShotItem.pending ? t("dlcPublish.pendingSuffix") : t("dlcPublish.publishedSuffix")}
                     </p>
                     <label className={styles["label"]}>
-                        Nombre (opcional)
+                        {t("dlcPublish.nameOptional")}
                         <input
                             className={styles["input"]}
                             type="text"
@@ -727,8 +725,8 @@ function DlcPublishing({
                             value={selectedShotItem.pending
                                 ? selectedShotItem.image.name
                                 : (selectedShotItem.entry.title || "")}
-                            placeholder="Ej: Gameplay en el centro"
-                            aria-label="Nombre de la imagen"
+                            placeholder={t("dlcPublish.namePlaceholder")}
+                            aria-label={t("dlcPublish.imageNameAria")}
                             onChange={(event) => {
                                 if (selectedShotItem.pending) {
                                     const pendingIndex = findPendingImageIndex(images, selectedShotItem.key);
@@ -740,7 +738,7 @@ function DlcPublishing({
                         />
                     </label>
                     <label className={styles["label"]}>
-                        Descripción (opcional)
+                        {t("dlcPublish.descriptionOptional")}
                         <textarea
                             className={styles["textarea"]}
                             rows={2}
@@ -748,8 +746,8 @@ function DlcPublishing({
                             value={selectedShotItem.pending
                                 ? (selectedShotItem.image.caption || "")
                                 : (selectedShotItem.entry.caption || "")}
-                            placeholder="Ej: Vista del mapa durante la misión 3"
-                            aria-label="Descripción de la imagen"
+                            placeholder={t("dlcPublish.descriptionPlaceholder")}
+                            aria-label={t("dlcPublish.imageDescriptionAria")}
                             onChange={(event) => {
                                 if (selectedShotItem.pending) {
                                     const pendingIndex = findPendingImageIndex(images, selectedShotItem.key);
@@ -763,11 +761,11 @@ function DlcPublishing({
                 </div>
             )}
 
-            <h3 className={styles["mediaGroupTitle"]}>Vídeos</h3>
+            <h3 className={styles["mediaGroupTitle"]}>{t("dlcPublish.videosTitle")}</h3>
             <p className={styles["field-hint"]}>
-                Arrastrá los videos para reordenarlos. Clic para editar la URL; doble clic para vista previa.
+                {t("dlcPublish.videosHint")}
             </p>
-            <div className={styles["shots-grid"]} aria-label="Videos del DLC">
+            <div className={styles["shots-grid"]} aria-label={t("dlcPublish.videosAria")}>
                 {displayVideos.map((item, index) => {
                     const isActive = selectedVideoKey === item.key;
                     const isDragging = tileGhost?.kind === "video" && tileGhost.key === item.key;
@@ -790,21 +788,21 @@ function DlcPublishing({
                             }}
                             onDoubleClick={() => {
                                 if (!tileClickSuppressed()) {
-                                    setMediaPreview({ kind: "video", src: playingUrl, title: item.pending ? "Video nuevo" : "Video publicado" });
+                                    setMediaPreview({ kind: "video", src: playingUrl, title: item.pending ? t("dlcPublish.newVideoPreview") : t("dlcPublish.publishedVideoPreview") });
                                 }
                             }}
-                            title="Clic para editar · arrastrar para reordenar · doble clic para vista previa"
+                            title={t("dlcPublish.tileTitle")}
                         >
                             <img src={youtubeThumb(playingUrl)} alt="" draggable={false} />
                             <span className={styles["shot-index"]}>{index + 1}</span>
                             <span className={`${styles["mediaBadge"]} ${item.pending ? styles["mediaBadgePending"] : ""}`}>
-                                {item.pending ? "Nuevo" : "Publicado"}
+                                {item.pending ? t("dlcPublish.newBadge") : t("dlcPublish.publishedBadge")}
                             </span>
                             <button
                                 type="button"
                                 className={styles["shot-remove"]}
-                                title="Quitar video"
-                                aria-label={item.pending ? "Quitar video nuevo" : "Quitar video publicado"}
+                                title={t("dlcPublish.removeVideo")}
+                                aria-label={item.pending ? t("dlcPublish.removeNewVideo") : t("dlcPublish.removePublishedVideo")}
                                 onClick={(event) => {
                                     event.stopPropagation();
                                     if (item.pending) {
@@ -823,7 +821,7 @@ function DlcPublishing({
                 })}
 
                 <button type="button" className={styles["mediaAddTile"]} onClick={() => setVideoInputOpen(true)}>
-                    + Nuevo Vídeo
+                    {t("dlcPublish.newVideoTile")}
                 </button>
             </div>
 
@@ -833,7 +831,7 @@ function DlcPublishing({
                         type="url"
                         value={videoDraft}
                         placeholder="https://www.youtube.com/watch?v=..."
-                        aria-label="URL del video nuevo"
+                        aria-label={t("dlcPublish.newVideoUrlAria")}
                         onChange={(event) => setVideoDraft(event.target.value)}
                         onKeyDown={(event) => {
                             if (event.key === "Enter") {
@@ -859,10 +857,10 @@ function DlcPublishing({
                             setVideoInputOpen(false);
                         }}
                     >
-                        Agregar
+                        {t("dlcPublish.add")}
                     </button>
                     <button type="button" className={styles["browse-btn"]} onClick={() => setVideoInputOpen(false)}>
-                        Cancelar
+                        {t("common.cancel")}
                     </button>
                 </div>
             )}
@@ -870,17 +868,17 @@ function DlcPublishing({
             {selectedVideoItem && (
                 <div className={styles["shot-editor"]}>
                     <p className={styles["shot-editor-title"]}>
-                        Video {displayVideos.indexOf(selectedVideoItem) + 1}
-                        {selectedVideoItem.pending ? " · Nuevo, pendiente de publicación" : " · Publicado"}
+                        {t("dlcPublish.videoNamed", { n: displayVideos.indexOf(selectedVideoItem) + 1 })}
+                        {selectedVideoItem.pending ? t("dlcPublish.pendingSuffix") : t("dlcPublish.publishedSuffix")}
                     </p>
                     <label className={styles["label"]}>
-                        URL del video
+                        {t("dlcPublish.videoUrlLabel")}
                         <input
                             type="url"
                             className={styles["input"]}
                             value={selectedVideoItem.pending ? selectedVideoItem.url : selectedVideoItem.entry.url}
                             placeholder="https://www.youtube.com/watch?v=..."
-                            aria-label="URL del video"
+                            aria-label={t("dlcPublish.videoUrlAria")}
                             onChange={(event) => {
                                 if (selectedVideoItem.pending) {
                                     const pendingIndex = pendingVideos.indexOf(selectedVideoItem.url);
@@ -901,10 +899,10 @@ function DlcPublishing({
                     onClick={() => setPreviewOpen(true)}
                     style={{ marginRight: "auto", height: "42px", padding: "0 18px", fontSize: "14px" }}
                 >
-                    Previsualizar
+                    {t("dlcPublish.preview")}
                 </button>
                 <button className={styles["cancel-btn"]} type="button" onClick={resetForm}>
-                    Cancelar
+                    {t("common.cancel")}
                 </button>
                 <button
                     className={styles["submit-btn"]}
@@ -912,7 +910,7 @@ function DlcPublishing({
                     onClick={handleSave}
                     disabled={busy || !title.trim()}
                 >
-                    {busy ? "Guardando…" : editingId ? "Guardar cambios" : "Crear DLC"}
+                    {busy ? t("dlcPublish.saving") : editingId ? t("dlcPublish.saveChanges") : t("dlcPublish.createDlc")}
                 </button>
             </div>
 
@@ -935,9 +933,9 @@ function DlcPublishing({
             )}
 
             <section className={styles["block"]}>
-                <h3 className={styles["blockTitle"]}>DLCs creados</h3>
+                <h3 className={styles["blockTitle"]}>{t("dlcPublish.createdListTitle")}</h3>
                 {dlcs.length === 0 ? (
-                    <p className={styles["hint"]}>Todavía no hay DLCs. El primero se crea arriba.</p>
+                    <p className={styles["hint"]}>{t("dlcPublish.emptyList")}</p>
                 ) : (
                     <ul className={styles["pubList"]}>
                         {dlcs.map((raw) => {
@@ -949,23 +947,23 @@ function DlcPublishing({
                                     <div className={styles["pubInfo"]}>
                                         <strong>{dlc.title || `DLC ${dlc.id}`}</strong>
                                         <span className={styles["pubMeta"]}>
-                                            {STATUS_LABELS[status]}
+                                            {t(STATUS_KEYS[status])}
                                             {status === "scheduled" && dlc.releaseAt
-                                                ? ` · sale en ${formatTimeLeft(dlc.releaseAt) || "breve"}`
+                                                ? ` · ${t("dlcPublish.scheduledIn", { time: formatTimeLeft(dlc.releaseAt) || t("dlcPublish.soon") })}`
                                                 : ""}
                                             {status === "published" && dlc.releaseAt && dlc.showDates
-                                                ? ` · ${formatDate(dlc.releaseAt)}`
+                                                ? ` · ${formatDate(dlc.releaseAt, language)}`
                                                 : ""}
-                                            {` · ${DLC_PLACEMENT_LABELS[dlc.placement]}`}
+                                            {` · ${t(`dlcPublish.placement${{ own: "Own", mod: "Mod", both: "Both" }[dlc.placement]}`)}`}
                                         </span>
                                     </div>
                                     <div className={styles["pubActions"]}>
                                         <button className={styles["mini"]} type="button" onClick={() => startEdit(dlc)}>
-                                            Editar
+                                            {t("dlcPublish.edit")}
                                         </button>
                                         {confirmId === dlc.id ? (
                                             <span className={styles["confirm"]}>
-                                                ¿Eliminar?
+                                                {t("dlcPublish.deleteConfirm")}
                                                 <button
                                                     className={styles["miniDanger"]}
                                                     type="button"
@@ -974,14 +972,14 @@ function DlcPublishing({
                                                         await onDelete(dlc.id);
                                                     }}
                                                 >
-                                                    Sí
+                                                    {t("dlcPublish.yes")}
                                                 </button>
                                                 <button
                                                     className={styles["mini"]}
                                                     type="button"
                                                     onClick={() => setConfirmId(null)}
                                                 >
-                                                    No
+                                                    {t("dlcPublish.no")}
                                                 </button>
                                             </span>
                                         ) : (
@@ -990,7 +988,7 @@ function DlcPublishing({
                                                 type="button"
                                                 onClick={() => setConfirmId(dlc.id)}
                                             >
-                                                Eliminar
+                                                {t("common.delete")}
                                             </button>
                                         )}
                                     </div>
@@ -1003,7 +1001,7 @@ function DlcPublishing({
 
             {dialog === "cover" && (
                 <CustomFileDialog
-                    title="Selecciona la portada del DLC"
+                    title={t("dlcPublish.coverDialogTitle")}
                     filters={IMAGE_FILTERS}
                     onSelect={handleSelectCover}
                     onCancel={() => setDialog(null)}
@@ -1011,7 +1009,7 @@ function DlcPublishing({
             )}
             {dialog === "images" && (
                 <CustomFileDialog
-                    title="Selecciona las imágenes del DLC"
+                    title={t("dlcPublish.imagesDialogTitle")}
                     filters={IMAGE_FILTERS}
                     multiple
                     onSelect={handleSelectImages}
@@ -1020,11 +1018,11 @@ function DlcPublishing({
             )}
             {dialog === "downloadFile" && (
                 <CustomFileDialog
-                    title="Selecciona el archivo del DLC"
-                    filters={PACKAGE_FILTERS}
+                    title={t("dlcPublish.downloadDialogTitle")}
+                    filters={packageFilters}
                     validateSelection={(path) => (isArchivePath(path)
                         ? ""
-                        : `Formato no admitido. Usa un archivo comprimido (${ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).`)}
+                        : t("dlcPublish.formatNotSupported", { exts: archiveExtensions }))}
                     onSelect={(path) => {
                         setDownloadFile({ name: basename(path), path: String(path || "") });
                         setDialog(null);
@@ -1045,12 +1043,12 @@ function DlcPublishing({
 
             {mediaPreview && (
                 <div className={styles["mediaLightbox"]} role="dialog" aria-modal="true" onClick={() => setMediaPreview(null)}>
-                    <button type="button" className={styles["mediaLightboxClose"]} aria-label="Cerrar vista previa">✕</button>
+                    <button type="button" className={styles["mediaLightboxClose"]} aria-label={t("dlcPublish.closePreview")}>✕</button>
                     {mediaPreview.kind === "video" ? (
                         <iframe
                             className={styles["mediaLightboxFrame"]}
                             src={youtubeEmbed(mediaPreview.src)}
-                            title={mediaPreview.title || "Video"}
+                            title={mediaPreview.title || t("dlcPublish.videoFallbackTitle")}
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                             allowFullScreen
                             onClick={(event) => event.stopPropagation()}

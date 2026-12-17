@@ -270,9 +270,9 @@ record("PCN administra DLCs sin tocar la versión del proyecto",
     && !creatorRoutes.includes("project.version = dlc"));
 
 record("el creador puede elegir dónde aparece la multimedia del DLC",
-    dlcPublishing.includes("DLC_PLACEMENT_LABELS")
+    dlcPublishing.includes('t(`dlcPublish.placement')
     && dlcPublishing.includes("placement")
-    && dlcPublishing.includes("No modifica la versión del mod")
+    && dlcPublishing.includes('t("dlcPublish.createdNotice")')
     && updateMod.includes("DlcPublishing")
     && creator.includes("handleSaveFormDlc")
     && creator.includes("handleSaveDlc"));
@@ -309,17 +309,17 @@ record("la vista del DLC reutiliza la estructura de Store: portada principal y t
     && dlcView.includes("modStyles[\"info-area\"]"));
 
 record("el formulario copia la estructura de Nuevo Mod y previsualiza sin guardar",
-    dlcPublishing.includes(">Información</span>")
-    && dlcPublishing.includes(">Lanzamiento</span>")
-    && dlcPublishing.includes(">Videos e imágenes</span>")
+    dlcPublishing.includes('t("dlcPublish.information")')
+    && dlcPublishing.includes('t("dlcPublish.releaseGroup")')
+    && dlcPublishing.includes('t("dlcPublish.videosImages")')
     && dlcPublishing.includes("mediaGroupTitle")
     && dlcPublishing.includes("shots-grid")
     && dlcPublishing.includes("beginTileDrag")
-    && dlcPublishing.includes("+ Nueva Imagen")
-    && dlcPublishing.includes("+ Nuevo Vídeo")
-    && dlcPublishing.includes(">Descargas</span>")
+    && dlcPublishing.includes('t("dlcPublish.newImageTile")')
+    && dlcPublishing.includes('t("dlcPublish.newVideoTile")')
+    && dlcPublishing.includes('t("dlcPublish.downloads")')
     && dlcPublishing.includes("downloadFile")
-    && dlcPublishing.includes("Previsualizar")
+    && dlcPublishing.includes('t("dlcPublish.preview")')
     && dlcPublishing.includes("buildPreviewDlc")
     && dlcView.includes("preview")
     && dlcView.includes('t("dlc.infoTitle")')

@@ -157,6 +157,15 @@ record("el panel del Worker de aprovisionamiento consume el diccionario (§242)"
     && source("../src/components/PrismaStorageManager.jsx").includes("t(entry.labelKey)")
     && source("../src/utils/fileserver/storageEntries.js").includes('"storage.historyCreated"'));
 
+record("el formulario y la lista de DLCs consumen el diccionario (§243)",
+    translate("es", "dlcPublish.newDlc") === "+ Nuevo DLC"
+    && translate("en", "dlcPublish.createDlc") === "Create DLC"
+    && translate("fr", "dlcPublish.scheduledIn", { time: "2 j" }) === "sort dans 2 j"
+    && translate("ja", "dlcPublish.placementBoth") === "両方のビューに表示"
+    && translate("ar", "dlcPublish.archiveHint", { exts: ".zip" }) === "يقبل المشغّل فقط الملفات المضغوطة (.zip). هذه هي الحزمة التي ينزّلها المستخدمون الآخرون."
+    && source("../src/components/UpdateMod/DlcPublishing.jsx").includes('t("dlcPublish.lead")')
+    && source("../src/components/UpdateMod/DlcPublishing.jsx").includes("useLanguage"));
+
 if (failed) {
     process.exit(1);
 }
