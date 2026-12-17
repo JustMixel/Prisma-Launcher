@@ -73,10 +73,10 @@ export function formatRateLimitRemaining(untilMs, nowMs = Date.now()) {
     return parts.join(" ") || "0 s";
 }
 
-export function formatRateLimitDate(untilMs) {
+export function formatRateLimitDate(untilMs, language) {
     const until = Number(untilMs);
     if (!Number.isFinite(until)) return "";
-    return new Date(until).toLocaleString(undefined, {
+    return new Date(until).toLocaleString(language || undefined, {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",

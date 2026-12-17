@@ -398,29 +398,29 @@ record("tab Buckets con cuentas paginadas y credenciales",
     !/localStorage|sessionStorage|console\./i.test(bucketsUiSource));
 
 record("historial en Worker con borde por resultado y reintento sin credenciales",
-    storageUiSource.includes("Historial de creación") &&
+    storageUiSource.includes('t("storage.historyTitle")') &&
     storageUiSource.includes("buildHistory(status.items") &&
     storageUiSource.includes("styles[\"successCard\"]") &&
     storageUiSource.includes("styles[\"retryCard\"]") &&
     storageUiSource.includes("styles[\"failedCard\"]") &&
     storageUiSource.includes("entry.active") &&
-    storageUiSource.includes("entry.label") &&
+    storageUiSource.includes("entry.labelKey") &&
     storageUiSource.includes("entry.nextRunAt") &&
-    storageUiSource.includes("entry.reasons.map(") &&
+    storageUiSource.includes("entry.reasonKeys.map(") &&
     !storageUiSource.includes("revealProvisionSecrets") &&
     !storageUiSource.includes("revealStorageCredentials") &&
     !storageUiSource.includes("Ver secretos") &&
     !storageUiSource.includes("SecretField") &&
     !storageUiSource.includes("Access Key ID") &&
     !storageUiSource.includes("secretAccessKey") &&
-    entriesSource.includes("steps.push(\"Cuenta Tigris creada y correo verificado\")") &&
-    entriesSource.includes("steps.push(`Bucket privado ${item.bucket} creado`)") &&
-    entriesSource.includes("steps.push(\"Access key emitida con permiso ReadWrite\")") &&
-    entriesSource.includes("reasons.push(item.error)") &&
-    entriesSource.includes("\"Cuenta creada correctamente\"") &&
-    entriesSource.includes("\"No se pudo crear la cuenta\"") &&
-    entriesSource.includes("\"Reintento programado\"") &&
-    entriesSource.includes("\"Creación en curso\"") &&
+    entriesSource.includes('stepKeys.push({ key: "storage.stepAccountCreated" })') &&
+    entriesSource.includes('stepKeys.push({ key: "storage.stepBucketCreated", bucket: item.bucket })') &&
+    entriesSource.includes('stepKeys.push({ key: "storage.stepAccessKey" })') &&
+    entriesSource.includes('reasonKeys.push({ key: "storage.reasonRawError", error: item.error })') &&
+    entriesSource.includes('"storage.historyCreated"') &&
+    entriesSource.includes('"storage.historyFailed"') &&
+    entriesSource.includes('"storage.historyRetry"') &&
+    entriesSource.includes('"storage.historyRunning"') &&
     dashboardCssSource.includes(".successCard") &&
     /border-color:\s*#4f8f63/i.test(dashboardCssSource) &&
     dashboardCssSource.includes(".retryCard") &&
@@ -462,8 +462,8 @@ record("Buckets excluye items sin cuenta creada",
     !mergedFixture.some((entry) => entry.bucket === "prisma-mods-2"));
 record("historial conserva el fallo y los hitos del éxito",
     historyFixture.length === 2 &&
-    historyFixture.some((entry) => !entry.ok && entry.reasons.some((reason) => reason.includes("sin campo"))) &&
-    historyFixture.some((entry) => entry.ok && entry.steps.length === 4));
+    historyFixture.some((entry) => !entry.ok && entry.reasonKeys.some((reason) => String(reason.error || "").includes("sin campo"))) &&
+    historyFixture.some((entry) => entry.ok && entry.stepKeys.length === 4));
 
 const retryFixture = buildHistory([
     {
@@ -481,11 +481,11 @@ record("historial marca reintento y ejecución sin llamar fallo",
     retryFixture.length === 2 &&
     retryFixture.every((entry) => entry.active && !entry.ok) &&
     retryFixture.find((entry) => entry.status === "pending")?.state === "retry" &&
-    retryFixture.find((entry) => entry.status === "pending")?.label === "Reintento programado" &&
+    retryFixture.find((entry) => entry.status === "pending")?.labelKey === "storage.historyRetry" &&
     retryFixture.find((entry) => entry.status === "pending")?.nextRunAt === "2026-11-26T03:56:42.984Z" &&
     retryFixture.find((entry) => entry.status === "running")?.state === "running" &&
-    retryFixture.find((entry) => entry.status === "running")?.label === "Creación en curso" &&
-    retryFixture.every((entry) => !entry.reasons.some((reason) => reason === "No se pudo crear la cuenta")));
+    retryFixture.find((entry) => entry.status === "running")?.labelKey === "storage.historyRunning" &&
+    retryFixture.every((entry) => !entry.reasonKeys.some((reason) => reason.key === "storage.historyFailed")));
 
 const orderedFixture = [
     {
@@ -586,7 +586,7 @@ const provisionAgentHelperSource = readFileSync(
     "utf8"
 );
 record("un solo botón alterna ejecutar y cancelar sin botón independiente",
-    (storageUiSource.match(/Cancelar corridas/g) || []).length === 1 &&
+    (storageUiSource.match(/storage\.cancelRuns/g) || []).length === 1 &&
     storageUiSource.includes("running ? handleCancel : handleRunNow") &&
     storageUiSource.includes("running ?") &&
     storageUiSource.includes("styles[\"runButton\"]") &&
@@ -610,10 +610,10 @@ record("limpieza del historial con confirmación en dos clics",
     storageUiSource.includes("confirmClear") &&
     storageUiSource.includes('setConfirmClear(true)') &&
     storageUiSource.includes("await clearProvisionHistory()") &&
-    storageUiSource.includes("Historial limpiado: ${removed} tarea(s) eliminadas.") &&
-    storageUiSource.includes('{confirmClear ? "Confirmar limpieza" : "Limpiar historial"}') &&
+    storageUiSource.includes('t("storage.historyCleared", { removed })') &&
+    storageUiSource.includes('{confirmClear ? t("storage.confirmClear") : t("storage.clearHistory")}') &&
     storageUiSource.includes("disabled={busy || actionBusy || running}") &&
-    (storageUiSource.match(/Cancelar corridas/g) || []).length === 1);
+    (storageUiSource.match(/storage\.cancelRuns/g) || []).length === 1);
 record("Tauri inicia y detiene el agente local de aprovisionamiento",
     tauriLibSource.includes("fn start_provision_agent(") &&
     tauriLibSource.includes("fn stop_provision_agent(") &&
@@ -1454,7 +1454,7 @@ record("una salida local caída se recupera relanzando el relay",
     agentSource.includes("relay local recuperado; salidas descartadas se vuelven a probar") &&
     agentSource.includes("if (await probeLocalExit(entry)) return true;"));
 record("la UI busca salidas nuevas y muestra la lista real del archivo",
-    storageUiSource.includes("Buscar salidas nuevas") &&
+    storageUiSource.includes('t("storage.searchNewExits")') &&
     storageUiSource.includes("handleHarvestProxies") &&
     storageUiSource.includes("readProvisionProxies") &&
     provisionAgentWrapperSource.includes("harvest_provision_proxies") &&
@@ -1972,11 +1972,11 @@ record("error bloqueante de bucket marca final y sube nextPoolIndex",
     workerProvisionSource.includes("await persistPoolIndexFloor(") &&
     !workerProvisionSource.includes("const floor = Math.max(Number(config.nextPoolIndex || 1), Number(item.pool_index || 0) + 1);"));
 record("UI lanza el agente en loop y revive antes de arrancar",
-    storageUiSource.includes("Corrida iniciada en modo loop") &&
+    storageUiSource.includes('t("storage.runStartedLoop"') &&
     storageUiSource.includes('mode: "loop"') &&
     !storageUiSource.includes("modo once") &&
     storageUiSource.includes("let released = 0;") &&
-    storageUiSource.includes("claim(s) vencido(s) liberado(s)"));
+    storageUiSource.includes('t("storage.releasedSuffix"'));
 record("config del Worker sobrevive al cambio de tab",
     dashboardSource.includes("const [workerConfig, setWorkerConfig] = useState(null)") &&
     dashboardSource.includes("workerConfigTouched.current = true") &&
@@ -2028,7 +2028,7 @@ record("watchdog no auto-revive; revive endpoint disponible para reconciliación
         storageUiSource.indexOf("const timer = setInterval(tick")
     ).includes("reviveProvisionAgent") &&
     !storageUiSource.includes("Agente de aprovisionamiento reiniciado.") &&
-    storageUiSource.includes("Usa Revivir agente o inicia el provision agent manualmente."));
+    storageUiSource.includes('t("storage.pendingNoAgent")'));
 record("historial, buckets y stats se refrescan ante cambios del Worker",
     storageUiSource.includes("useStorageWatch(pollHistory") &&
     bucketsUiSource.includes("useStorageWatch(pollBuckets") &&
@@ -2040,9 +2040,9 @@ record("detector de claims vencidos y aviso con revive en la UI",
     storageUiSource.includes('item.status !== "running" || item.accountId') &&
     storageUiSource.includes("nowMs - lease > STUCK_LEASE_GRACE_MS") &&
     storageUiSource.includes("export function claimIsLive(item, nowMs = Date.now())") &&
-    storageUiSource.includes("El agente pudo haberse atorado.") &&
+    storageUiSource.includes('t("storage.stuckTitle")') &&
     storageUiSource.includes('styles["stuckAlert"]') &&
-    storageUiSource.includes("Revivir y continuar") &&
+    storageUiSource.includes('t("storage.reviveContinue")') &&
     dashboardCssSource.includes(".stuckAlert"));
 const rateLimitAt = Date.parse("2026-12-03T23:00:00.000Z");
 const rateLimitUntil = "2026-12-03T23:05:00.000Z";
@@ -2098,12 +2098,12 @@ record("UI muestra barra roja con el rate limit de Auth0 y su hora exacta",
     }], rateLimitAt) === null &&
     storageUiSource.includes("setRateLimit(detectSignupRateLimit(status.items || []))") &&
     storageUiSource.includes('styles["rateLimitAlert"]') &&
-    storageUiSource.includes("Auth0/Tigris está limitando las altas desde esta IP.") &&
-    storageUiSource.includes("Too many signups from the same IP") &&
+    storageUiSource.includes('t("storage.rateLimitedTitle")') &&
+    storageUiSource.includes('t("storage.rateExactHint")') &&
     storageUiSource.includes("rateLimit.source === \"header\"") &&
     storageUiSource.includes("rateLimit.source === \"cooldown\"") &&
-    storageUiSource.includes("es una ventana local, no una fecha publicada por Auth0") &&
-    storageUiSource.includes("formatRateLimitDate(rateLimit.until)") &&
+    storageUiSource.includes('t("storage.rateRetryCooldown"') &&
+    storageUiSource.includes("formatRateLimitDate(rateLimit.until, language)") &&
     storageUiSource.includes("formatRateLimitRemaining(rateLimit.until, rateLimitClock)") &&
     storageUiSource.includes("setInterval(() => setRateLimitClock(Date.now()), 1000)") &&
     dashboardCssSource.includes(".rateLimitAlert"));
@@ -2122,8 +2122,8 @@ record("botón manual revivia el agente sin auto-revivir",
     storageUiSource.includes("await startProvisionAgent({") &&
     storageUiSource.includes('mode: "loop"') &&
     storageUiSource.includes("setAgentAlive(agent.started)") &&
-    storageUiSource.includes("Agente revivido:") &&
-    storageUiSource.includes("Revivir agente") &&
+    storageUiSource.includes('t("storage.agentRevived"') &&
+    storageUiSource.includes('t("storage.reviveAgent")') &&
     storageUiSource.includes("disabled={!agentAvailable || actionBusy || (agentAlive && stuckItems.length === 0)}"));
 
 record("menú contextual reencola buckets fallidos y cancelados sin auto-arrancar agente",
@@ -2134,7 +2134,7 @@ record("menú contextual reencola buckets fallidos y cancelados sin auto-arranca
     storageUiSource.includes("async function handleRetryItem(entry)") &&
     storageUiSource.includes("await retryProvisionItem(entry.itemId)") &&
     storageUiSource.includes("notifyStorageChange(\"provision-item-retried\")") &&
-    storageUiSource.includes("Usa Ejecutar ahora para procesarlo.") &&
+    storageUiSource.includes('t("storage.itemRequeued"') &&
     !storageUiSource.includes("if (!agentStarted)") &&
     managerSource.includes("retryProvisionItem") &&
     clientSource.includes('/retry`, {') &&
@@ -2174,12 +2174,11 @@ record("UI guarda salidas sin reiniciar ni auto-arrancar el agente",
     storageUiSource.includes("const count = await saveProvisionProxies(proxyText);") &&
     !storageUiSource.includes("await stopProvisionAgent();\n            const result = await reviveProvisionAgent();") &&
     !storageUiSource.includes("retryProvisionItem(retryable.id)") &&
-    storageUiSource.includes("El agente no se reinicia automáticamente; usa Ejecutar ahora cuando quieras.") &&
-    storageUiSource.includes("Salidas de red para el aprovisionamiento") &&
+    storageUiSource.includes('t("storage.proxiesSaved", { count })') &&
+    storageUiSource.includes('t("storage.proxyExitsLabel")') &&
     storageUiSource.includes("placeholder=\"http://host:port&#10;http://user:pass@host:port\"") &&
-    storageUiSource.includes("Guardar salidas") &&
-    storageUiSource.includes("Salidas activas: {proxyCount}") &&
-    storageUiSource.includes("sin salidas el agente no reclama buckets."));
+    storageUiSource.includes('t("storage.saveExits")') &&
+    storageUiSource.includes('t("storage.proxyHint", { count: proxyCount })'));
 
 record("libro de dominios registra aceptación, rechazo y preferencia sin direcciones",
     agentSource.includes("const DOMAIN_LEDGER_PATH = path.join(STATE_DIR, \"email-domains.json\")") &&

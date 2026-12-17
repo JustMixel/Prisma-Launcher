@@ -28,6 +28,7 @@ import {
 import { detectProxyPoolStop } from "../utils/fileserver/provisionErrors.js";
 import { notifyStorageChange } from "../utils/fileserver/storageEvents.js";
 import { useStorageWatch } from "../utils/fileserver/useStorageWatch.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./PrismaDashboard.module.css";
 
 export const REVIVE_TICK_MS = 10000;
@@ -97,6 +98,7 @@ export default function PrismaStorageManager({
     onConfigChange = () => {},
     onConfigHydrated = () => {}
 }) {
+    const { t, language } = useLanguage();
     const config = configProp || EMPTY_CONFIG;
     const [busy, setBusy] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
@@ -124,10 +126,10 @@ export default function PrismaStorageManager({
     const syncRunning = useCallback((status) => {
         const active = (status.jobs || []).some((job) =>
             ["pending", "running"].includes(job.status) && !job.finishedAt);
-        if (runningRef.current && !active) setNotice("Corrida finalizada.");
+        if (runningRef.current && !active) setNotice(t("storage.runFinished"));
         runningRef.current = active;
         setRunning(active);
-    }, []);
+    }, [t]);
 
     const load = useCallback(async ({ syncConfig = true, notify = true } = {}) => {
         const status = await provisionStatus();
@@ -219,11 +221,11 @@ export default function PrismaStorageManager({
                 if (claimLive) return;
                 const stuck = detectStuckItems(status, nowMs);
                 if (stuck.length > 0) {
-                    setNotice(`El agente pudo haberse atorado: ${stuck.length} claim(s) vencido(s). Usa Revivir agente para liberarlos.`);
+                    setNotice(t("storage.agentStuckNotice", { count: stuck.length }));
                     return;
                 }
                 // Modo seguro: no auto-spawnear loops; el operador decide.
-                setNotice("Hay tareas pendientes y no hay agente activo. Usa Revivir agente o inicia el provision agent manualmente.");
+                setNotice(t("storage.pendingNoAgent"));
             } catch (reviveError) {
                 if (!cancelled) setError(reviveError.message);
             } finally {
@@ -263,8 +265,8 @@ export default function PrismaStorageManager({
         setNotice("");
         try {
             await patchProvisionConfig(normalizeConfig(config));
-            setNotice("Configuración del pool guardada.");
-            onNotice("Configuración del pool guardada.");
+            setNotice(t("storage.configSaved"));
+            onNotice(t("storage.configSaved"));
         } catch (configError) {
             setError(configError.message);
         } finally {
@@ -281,10 +283,10 @@ export default function PrismaStorageManager({
             const count = await saveProvisionProxies(proxyText);
             setProxyCount(count);
             if (count === 0) {
-                setError("Sin salidas: el agente no reclamar? buckets ni usar? la IP del host.");
+                setError(t("storage.noExits"));
                 return;
             }
-            setNotice(`${count} salida(s) guardada(s). El agente no se reinicia automáticamente; usa Ejecutar ahora cuando quieras.`);
+            setNotice(t("storage.proxiesSaved", { count }));
         } catch (saveError) {
             setError(saveError.message);
         } finally {
@@ -309,9 +311,9 @@ export default function PrismaStorageManager({
             setProxyText(String(contents || "").trim());
             setProxyCount(await provisionProxyCount());
             if (alive > 0) {
-                setNotice(`${alive} salida(s) viva(s) de ${probed} probadas (${unique} candidatas). Lista actualizada con ${written}.`);
+                setNotice(t("storage.harvestAlive", { alive, probed, unique, written }));
             } else {
-                setError(`Sin salidas vivas: ${probed} probadas de ${unique} candidatas. La lista anterior quedó intacta.`);
+                setError(t("storage.harvestNone", { probed, unique }));
             }
         } catch (harvestError) {
             setError(harvestError.message);
@@ -344,10 +346,10 @@ export default function PrismaStorageManager({
             });
             setRunning(true);
             setNotice(agent.started
-                ? `Corrida iniciada en modo loop: objetivo de ${count} cuenta(s)${released ? `; ${released} claim(s) vencido(s) liberado(s)` : ""}.`
-                : `Lote encolado: objetivo de ${count} cuenta(s). Falta el agente local para crearlas.`);
+                ? t("storage.runStartedLoop", { count, released: released ? t("storage.releasedSuffix", { count: released }) : "" })
+                : t("storage.runQueuedNoAgent", { count }));
             if (!agent.started) {
-                setError("El agente local no est? disponible desde este navegador.");
+                setError(t("storage.localAgentUnavailable"));
             }
             await load({ syncConfig: false });
         } catch (runError) {
@@ -373,7 +375,7 @@ export default function PrismaStorageManager({
                 ["pending", "running"].includes(item.status) && !item.accountId
             ).length;
             if (actionable === 0) {
-                setNotice("No hay tareas activas que revivir. Si la corrida se detuvo por falta de salidas, carga proxies nuevos y usa Ejecutar ahora.");
+                setNotice(t("storage.noActiveToRevive"));
                 return;
             }
             const nowMs = Date.now();
@@ -381,7 +383,7 @@ export default function PrismaStorageManager({
                 activeIds.has(item.jobId) && claimIsLive(item, nowMs)
             );
             if (claimLive) {
-                setNotice("Hay un claim con lease vigente en curso; no se liberó para no duplicar la corrida.");
+                setNotice(t("storage.claimLeaseLive"));
                 return;
             }
             const revived = await reviveProvisionAgent();
@@ -395,8 +397,8 @@ export default function PrismaStorageManager({
             setAgentAlive(agent.started);
             const released = Array.isArray(revived.released) ? revived.released.length : 0;
             setNotice(agent.started
-                ? `Agente revivido: ${released} claim(s) liberado(s); reanuda ${target} tarea(s) en modo loop.`
-                : `${released} claim(s) liberados, pero el agente local no está disponible desde este navegador.`);
+                ? t("storage.agentRevived", { released, target })
+                : t("storage.agentRevivedUnavailable", { released }));
             await load({ syncConfig: false });
         } catch (reviveError) {
             setError(reviveError.message);
@@ -414,7 +416,7 @@ export default function PrismaStorageManager({
             await stopProvisionAgent();
             const result = await stopProvision();
             setRunning(false);
-            setNotice(`Corrida detenida: ${result.jobs || 0} trabajo(s) y ${result.items || 0} tarea(s) canceladas.`);
+            setNotice(t("storage.runStopped", { jobs: result.jobs || 0, items: result.items || 0 }));
             await load({ syncConfig: false });
         } catch (cancelError) {
             setError(cancelError.message);
@@ -428,7 +430,7 @@ export default function PrismaStorageManager({
         setError("");
         if (!confirmClear) {
             setConfirmClear(true);
-            setNotice("Confirma la limpieza: se borrarán los intentos cerrados del historial.");
+            setNotice(t("storage.confirmClearNotice"));
             return;
         }
         setActionBusy(true);
@@ -438,8 +440,8 @@ export default function PrismaStorageManager({
             const removed = Number(result.items) || 0;
             setConfirmClear(false);
             setNotice(removed
-                ? `Historial limpiado: ${removed} tarea(s) eliminadas.`
-                : "El historial ya estaba vacío.");
+                ? t("storage.historyCleared", { removed })
+                : t("storage.historyAlreadyEmpty"));
             await load({ syncConfig: false });
         } catch (clearError) {
             setConfirmClear(false);
@@ -475,7 +477,7 @@ export default function PrismaStorageManager({
             await retryProvisionItem(entry.itemId);
             notifyStorageChange("provision-item-retried");
             await load({ syncConfig: false });
-            const msg = `${entry.name} reencolado. Usa Ejecutar ahora para procesarlo.`;
+            const msg = t("storage.itemRequeued", { name: entry.name });
             setNotice(msg);
             onNotice?.(msg);
         } catch (retryError) {
@@ -497,12 +499,8 @@ export default function PrismaStorageManager({
             {proxyStop && (
                 <div className={styles["rateLimitAlert"]} role="alert" title={proxyStop.message}>
                     <span>
-                        <strong>Corrida detenida por falta de salidas.</strong>{" "}
-                        El pool de proxies se quedó sin salidas sanas
-                        {proxyStop.poolIndex
-                            ? ` en el bucket #${proxyStop.poolIndex}${proxyStop.bucket ? ` (${proxyStop.bucket})` : ""}`
-                            : ""}.
-                        {" "}Carga proxies nuevos y usa Ejecutar ahora; el agente no se revive solo.
+                        <strong>{t("storage.proxyStopTitle")}</strong>{" "}
+                        {t("storage.proxyStopBody", { where: proxyStop.poolIndex ? (proxyStop.bucket ? t("storage.proxyStopWhereBucket", { poolIndex: proxyStop.poolIndex, bucket: proxyStop.bucket }) : t("storage.proxyStopWhereIndex", { poolIndex: proxyStop.poolIndex })) : "" })}
                     </span>
                 </div>
             )}
@@ -511,31 +509,30 @@ export default function PrismaStorageManager({
                     <span>
                         <strong>
                             {rateLimit.kind === "legacy"
-                                ? "El registro quedó sin salidas sanas."
-                                : "Auth0/Tigris está limitando las altas desde esta IP."}
+                                ? t("storage.rateLegacyTitle")
+                                : t("storage.rateLimitedTitle")}
                         </strong>{" "}
                         {rateLimit.kind === "legacy"
-                            ? "Puede ser el rate limit de Auth0 («Too many signups from the same IP») o una salida caída."
-                            : "El proveedor respondió «Too many signups from the same IP»."}{" "}
+                            ? t("storage.rateLegacyHint")
+                            : t("storage.rateExactHint")}{" "}
                         {rateLimit.until ? (
                             rateLimit.source === "header" ? (
-                                <>Se libera el <strong>{formatRateLimitDate(rateLimit.until)}</strong> (en {formatRateLimitRemaining(rateLimit.until, rateLimitClock)}).</>
+                                t("storage.rateReleasesHeader", { date: formatRateLimitDate(rateLimit.until, language), remaining: formatRateLimitRemaining(rateLimit.until, rateLimitClock) })
                             ) : rateLimit.source === "cooldown" ? (
-                                <>El agente reintenta a partir del <strong>{formatRateLimitDate(rateLimit.until)}</strong> (en {formatRateLimitRemaining(rateLimit.until, rateLimitClock)}); es una ventana local, no una fecha publicada por Auth0.</>
+                                t("storage.rateRetryCooldown", { date: formatRateLimitDate(rateLimit.until, language), remaining: formatRateLimitRemaining(rateLimit.until, rateLimitClock) })
                             ) : (
-                                <>El agente reintenta a partir del <strong>{formatRateLimitDate(rateLimit.until)}</strong> (en {formatRateLimitRemaining(rateLimit.until, rateLimitClock)}).</>
+                                t("storage.rateRetry", { date: formatRateLimitDate(rateLimit.until, language), remaining: formatRateLimitRemaining(rateLimit.until, rateLimitClock) })
                             )
-                        ) : "El agente no reportó una fecha de liberación."}
+                        ) : t("storage.rateNoDate")}
                         {rateLimit.poolIndex
-                            ? ` Último intento: #${rateLimit.poolIndex} ${rateLimit.bucket}.`
+                            ? ` ${t("storage.rateLastAttempt", { poolIndex: rateLimit.poolIndex, bucket: rateLimit.bucket })}`
                             : ""}
                     </span>
                 </div>
             )}
-            <h3 className={styles["sectionTitle"]}>Worker · aprovisionamiento de Tigris</h3>
+            <h3 className={styles["sectionTitle"]}>{t("storage.title")}</h3>
             <p className={styles["hint"]}>
-                Los parámetros se guardan en el Worker y se usan tal cual en la siguiente corrida.
-                Las cuentas y sus credenciales están en el tab Buckets.
+                {t("storage.hint")}
             </p>
 
             {error && <p className={styles["error"]}>{error}</p>}
@@ -544,12 +541,12 @@ export default function PrismaStorageManager({
             {stuckItems.length > 0 && (
                 <div className={styles["stuckAlert"]} role="alert">
                     <span>
-                        <strong>El agente pudo haberse atorado.</strong>{" "}
+                        <strong>{t("storage.stuckTitle")}</strong>{" "}
                         {stuckItems.map((item) => `#${item.poolIndex} ${item.bucket}`).join(", ")}
                         {stuckItems[0]?.leaseExpiresAt
-                            ? ` tiene(n) un claim vencido desde ${new Date(stuckItems[0].leaseExpiresAt).toLocaleTimeString()}.`
-                            : " tiene(n) un claim sin latido."}
-                        {" "}El Worker no lo libera solo: usá Revivir agente para devolverlo a la cola.
+                            ? ` ${t("storage.stuckLeaseExpired", { time: new Date(stuckItems[0].leaseExpiresAt).toLocaleTimeString(language) })}`
+                            : ` ${t("storage.stuckNoLease")}`}
+                        {" "}{t("storage.stuckHint")}
                     </span>
                     <button
                         type="button"
@@ -557,14 +554,14 @@ export default function PrismaStorageManager({
                         onClick={handleReviveAgent}
                         disabled={!agentAvailable || actionBusy}
                     >
-                        Revivir y continuar
+                        {t("storage.reviveContinue")}
                     </button>
                 </div>
             )}
 
             <form className={styles["formGrid"]} onSubmit={handleSaveConfig}>
                 <label className={styles["field"]}>
-                    Correr cada cuántas horas
+                    {t("storage.intervalHours")}
                     <input
                         className={styles["input"]}
                         type="number"
@@ -575,7 +572,7 @@ export default function PrismaStorageManager({
                     />
                 </label>
                 <label className={styles["field"]}>
-                    Cuentas a crear por corrida
+                    {t("storage.accountsPerRun")}
                     <input
                         className={styles["input"]}
                         type="number"
@@ -586,7 +583,7 @@ export default function PrismaStorageManager({
                     />
                 </label>
                 <label className={styles["field"]}>
-                    Tope de cuentas por día
+                    {t("storage.dailyCap")}
                     <input
                         className={styles["input"]}
                         type="number"
@@ -597,7 +594,7 @@ export default function PrismaStorageManager({
                     />
                 </label>
                 <label className={styles["field"]}>
-                    Prefijo del bucket
+                    {t("storage.bucketPrefix")}
                     <input
                         className={styles["input"]}
                         value={config.bucketPrefix}
@@ -605,7 +602,7 @@ export default function PrismaStorageManager({
                     />
                 </label>
                 <label className={styles["field"]}>
-                    Sufijo del bucket
+                    {t("storage.bucketSuffix")}
                     <input
                         className={styles["input"]}
                         value={config.bucketSuffix}
@@ -619,18 +616,18 @@ export default function PrismaStorageManager({
                             checked={Boolean(config.enabled)}
                             onChange={(event) => patchConfig("enabled", event.target.checked)}
                         />
-                        {" "}Programación automática activa
+                        {" "}{t("storage.autoSchedule")}
                     </span>
                 </label>
                 <div className={styles["buttonRow"]}>
-                    <button type="submit" className={styles["btn"]} disabled={busy || running || actionBusy}>Guardar config</button>
+                    <button type="submit" className={styles["btn"]} disabled={busy || running || actionBusy}>{t("storage.saveConfig")}</button>
                     <button
                         type="button"
                         className={running ? `${styles["btn"]} ${styles["danger"]}` : styles["runButton"]}
                         onClick={running ? handleCancel : handleRunNow}
                         disabled={actionBusy || harvestBusy}
                     >
-                        {running ? "Cancelar corridas" : "Ejecutar ahora"}
+                        {running ? t("storage.cancelRuns") : t("storage.runNow")}
                     </button>
                     <button
                         type="button"
@@ -638,7 +635,7 @@ export default function PrismaStorageManager({
                         onClick={handleReviveAgent}
                         disabled={!agentAvailable || actionBusy || (agentAlive && stuckItems.length === 0)}
                     >
-                        {stuckItems.length > 0 ? "Revivir claim vencido" : agentAlive ? "Agente activo" : "Revivir agente"}
+                        {stuckItems.length > 0 ? t("storage.reviveStuckClaim") : agentAlive ? t("storage.agentActive") : t("storage.reviveAgent")}
                     </button>
                     <button
                         type="button"
@@ -646,14 +643,14 @@ export default function PrismaStorageManager({
                         onClick={handleClearHistory}
                         disabled={busy || actionBusy || running}
                     >
-                        {confirmClear ? "Confirmar limpieza" : "Limpiar historial"}
+                        {confirmClear ? t("storage.confirmClear") : t("storage.clearHistory")}
                     </button>
                 </div>
             </form>
 
             <div className={styles["formGrid"]}>
                 <label className={styles["field"]}>
-                    Salidas de red para el aprovisionamiento
+                    {t("storage.proxyExitsLabel")}
                     <textarea
                         className={styles["input"]}
                         rows="4"
@@ -665,7 +662,7 @@ export default function PrismaStorageManager({
                 </label>
                 <div className={styles["buttonRow"]}>
                     <button type="button" className={styles["btn"]} onClick={handleSaveProxies} disabled={busy || actionBusy || harvestBusy}>
-                        Guardar salidas
+                        {t("storage.saveExits")}
                     </button>
                     <button
                         type="button"
@@ -673,30 +670,28 @@ export default function PrismaStorageManager({
                         onClick={handleHarvestProxies}
                         disabled={busy || actionBusy || harvestBusy || !agentAvailable}
                     >
-                        {harvestBusy ? "Buscando salidas..." : "Buscar salidas nuevas"}
+                        {harvestBusy ? t("storage.searchingExits") : t("storage.searchNewExits")}
                     </button>
                     <button type="button" className={styles["btn"]} onClick={() => setProxyText("")} disabled={busy || actionBusy || harvestBusy}>
-                        Vaciar texto
+                        {t("storage.clearText")}
                     </button>
                 </div>
                 <p className={styles["muted"]}>
-                    Salidas activas: {proxyCount} · una entrada por línea · sin salidas el agente no reclama buckets.
-                    {" "}El buscador descarga listas públicas, prueba cada salida con un CONNECT real y reescribe el archivo.
+                    {t("storage.proxyHint", { count: proxyCount })}
                 </p>
             </div>
 
             <p className={styles["muted"]}>
-                Próxima corrida: {config.nextRunAt ? new Date(config.nextRunAt).toLocaleString() : "sin programar"} ·
-                {" "}tope diario: {config.maxPerDay} · trabajos: {jobs.length}
+                {t("storage.nextRun", { next: config.nextRunAt ? new Date(config.nextRunAt).toLocaleString(language) : t("storage.notScheduled"), cap: config.maxPerDay, jobs: jobs.length })}
             </p>
 
-            <h4 className={styles["sectionTitle"]}>Historial de creación</h4>
+            <h4 className={styles["sectionTitle"]}>{t("storage.historyTitle")}</h4>
             <p className={styles["hint"]}>
-                Clic derecho en un intento fallido o cancelado para reintentarlo, aunque no haya agente activo.
+                {t("storage.historyHint")}
             </p>
             <div className={styles["accountScroller"]}>
                 {history.length === 0 && (
-                    <div className={styles["empty"]}>Todavía no hay intentos de creación.</div>
+                    <div className={styles["empty"]}>{t("storage.historyEmpty")}</div>
                 )}
                 {pageEntries.map((entry) => (
                     <article
@@ -708,7 +703,7 @@ export default function PrismaStorageManager({
                                     : styles["failedCard"]
                         }`}
                         key={entry.key}
-                        title={entry.retryable ? "Clic derecho para reintentar" : undefined}
+                        title={entry.retryable ? t("storage.rightClickRetry") : undefined}
                         onContextMenu={(event) => handleItemContextMenu(event, entry)}
                     >
                         <div className={styles["accountCardHead"]}>
@@ -722,22 +717,21 @@ export default function PrismaStorageManager({
                                     : entry.active
                                         ? styles["retryLabel"]
                                         : styles["failedLabel"]
-                            }>{entry.label}</p>
+                            }>{t(entry.labelKey)}</p>
                             <ul className={styles["stepList"]}>
-                                {entry.ok ? entry.steps.map((step) => (
-                                    <li className={styles["step"]} key={step}>{step}</li>
-                                )) : entry.reasons.map((reason, index) => (
-                                    <li className={entry.active ? styles["retryDetail"] : styles["reason"]} key={`${entry.key}-${index}`}>{reason}</li>
+                                {entry.ok ? entry.stepKeys.map((step) => (
+                                    <li className={styles["step"]} key={step.key}>{t(step.key, { bucket: step.bucket || "" })}</li>
+                                )) : entry.reasonKeys.map((reason, index) => (
+                                    <li className={entry.active ? styles["retryDetail"] : styles["reason"]} key={`${entry.key}-${index}`}>{t(reason.key, { error: reason.error || "" })}</li>
                                 ))}
                             </ul>
                             {entry.nextRunAt && (
                                 <p className={styles["retryAt"]}>
-                                    Próximo intento: {new Date(entry.nextRunAt).toLocaleString()}
+                                    {t("storage.nextAttempt", { date: new Date(entry.nextRunAt).toLocaleString(language) })}
                                 </p>
                             )}
                             <p className={styles["muted"]}>
-                                {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : "sin fecha"} ·
-                                {" "}{entry.attempts} intento(s)
+                                {`${entry.createdAt ? new Date(entry.createdAt).toLocaleString(language) : t("storage.noDate")} · ${t("storage.attemptsCount", { count: entry.attempts })}`}
                             </p>
                         </div>
                     </article>
@@ -755,7 +749,7 @@ export default function PrismaStorageManager({
                         onClick={() => handleRetryItem(contextMenu)}
                         disabled={actionBusy}
                     >
-                        {actionBusy ? "Reintentando…" : "Reintentar"}
+                        {actionBusy ? t("storage.retrying") : t("storage.retry")}
                     </button>
                 </div>
             )}
@@ -766,16 +760,16 @@ export default function PrismaStorageManager({
                     onClick={() => setPage((previous) => Math.max(1, previous - 1))}
                     disabled={currentPage <= 1}
                 >
-                    Anterior
+                    {t("storage.previous")}
                 </button>
-                <span className={styles["pageLabel"]}>Página {currentPage} de {pageCount}</span>
+                <span className={styles["pageLabel"]}>{t("storage.pageOf", { current: currentPage, total: pageCount })}</span>
                 <button
                     type="button"
                     className={styles["pageButton"]}
                     onClick={() => setPage((previous) => Math.min(pageCount, previous + 1))}
                     disabled={currentPage >= pageCount}
                 >
-                    Siguiente
+                    {t("storage.next")}
                 </button>
             </div>
         </div>

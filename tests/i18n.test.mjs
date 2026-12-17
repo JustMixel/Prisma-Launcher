@@ -146,6 +146,17 @@ record("la foto de perfil por defecto es la silueta clásica, no la de prueba",
     && app.includes("profilePicture || defaultAvatar")
     && !app.includes("pfp-test"));
 
+record("el panel del Worker de aprovisionamiento consume el diccionario (§242)",
+    translate("es", "storage.runNow") === "Ejecutar ahora"
+    && translate("en", "storage.runNow") === "Run now"
+    && translate("de", "storage.reviveAgent") === "Agent wiederbeleben"
+    && translate("ja", "storage.historyCreated") === "アカウントを作成しました"
+    && translate("ar", "storage.clearHistory") === "مسح السجل"
+    && translate("pt", "storage.pageOf", { current: 2, total: 5 }) === "Página 2 de 5"
+    && source("../src/components/PrismaStorageManager.jsx").includes('t("storage.runNow")')
+    && source("../src/components/PrismaStorageManager.jsx").includes("t(entry.labelKey)")
+    && source("../src/utils/fileserver/storageEntries.js").includes('"storage.historyCreated"'));
+
 if (failed) {
     process.exit(1);
 }

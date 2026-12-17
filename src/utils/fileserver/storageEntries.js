@@ -180,32 +180,32 @@ export function buildHistory(items) {
                         : item.status === "cancelled"
                             ? "cancelled"
                             : "failed";
-            const label = ok
-                ? "Cuenta creada correctamente"
+            const labelKey = ok
+                ? "storage.historyCreated"
                 : item.status === "running"
-                    ? "Creación en curso"
+                    ? "storage.historyRunning"
                     : active
-                        ? "Reintento programado"
-                        : "No se pudo crear la cuenta";
-            const steps = [];
-            const reasons = [];
+                        ? "storage.historyRetry"
+                        : "storage.historyFailed";
+            const stepKeys = [];
+            const reasonKeys = [];
             if (ok) {
-                steps.push("Cuenta Tigris creada y correo verificado");
-                steps.push(`Bucket privado ${item.bucket} creado`);
-                steps.push("Access key emitida con permiso ReadWrite");
-                steps.push("Cuenta agregada al pool");
+                stepKeys.push({ key: "storage.stepAccountCreated" });
+                stepKeys.push({ key: "storage.stepBucketCreated", bucket: item.bucket });
+                stepKeys.push({ key: "storage.stepAccessKey" });
+                stepKeys.push({ key: "storage.stepPoolAdded" });
             } else if (active) {
-                if (item.error) reasons.push(`Último error: ${item.error}`);
-                else if (item.status === "running") reasons.push("El agente está trabajando en esta cuenta.");
-                else reasons.push("Esperando al siguiente intento.");
+                if (item.error) reasonKeys.push({ key: "storage.reasonLastError", error: item.error });
+                else if (item.status === "running") reasonKeys.push({ key: "storage.reasonWorking" });
+                else reasonKeys.push({ key: "storage.reasonWaitingRetry" });
             } else {
-                if (item.error) reasons.push(item.error);
+                if (item.error) reasonKeys.push({ key: "storage.reasonRawError", error: item.error });
                 if (Number(item.attempts) >= 5) {
-                    reasons.push("Se agotaron los 5 intentos de creación.");
+                    reasonKeys.push({ key: "storage.reasonAttemptsExhausted" });
                 } else if (item.status === "cancelled") {
-                    reasons.push("La corrida fue cancelada antes de completarse.");
-                } else if (reasons.length === 0) {
-                    reasons.push("La creación no se completó.");
+                    reasonKeys.push({ key: "storage.reasonRunCancelled" });
+                } else if (reasonKeys.length === 0) {
+                    reasonKeys.push({ key: "storage.reasonIncomplete" });
                 }
             }
             return {
@@ -222,9 +222,9 @@ export function buildHistory(items) {
                 ok,
                 active,
                 state,
-                label,
-                steps,
-                reasons
+                labelKey,
+                stepKeys,
+                reasonKeys
             };
         });
 }
