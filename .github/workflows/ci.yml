@@ -19,6 +19,56 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  flows:
+    # Protocolo de comportamiento contra MySQL real (§229/§241): registro,
+    # niveles de cuenta, suplantación bloqueada y publicar→catálogo.
+    # La GUI de escritorio (arrastre/instalación por CDP) sigue siendo
+    # verificación manual documentada; este job cubre el backend real.
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-only
+          MYSQL_DATABASE: prisma_launcher
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pci-test-only"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ci-test-only
+      MYSQL_DATABASE: prisma_launcher
+      MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: "1"
+      PRISMA_DATA_BACKEND: mysql
+      PRISMA_SERVER_SLUG: prisma-main
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix server
+      - name: Sembrar el reino de prueba (perfil dev)
+        run: node server/db/mysql/seedFromMock.mjs
+      - name: Arrancar el server y esperar /health
+        run: |
+          PORT=3400 node server/index.js > server-ci.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:3400/health; then exit 0; fi
+            sleep 2
+          done
+          echo "el server no respondió"; cat server-ci.log; exit 1
+      - name: Protocolo de flujos críticos
+        run: node scripts/verify-flows.mjs http://127.0.0.1:3400/api
+      - name: Log del server si algo falló
+        if: failure()
+        run: cat server-ci.log
+
   rust:
     runs-on: windows-latest
     steps:
