@@ -283,7 +283,7 @@ record("el selector conserva los overrides manuales", config.includes("manualOve
 record("el reseteo por grupo respeta manuales y followTheme", config.includes("entry.deriveFrom || isManualEntry(group, entry)"));
 record("el picker del sub-color 1 de Textos cambia el tema", config.includes("entry.accent || entry.followTheme"));
 record("la UI distingue secciones mixtas", config.includes('? t("config.labelMixed")'));
-record("cada sección tiene su botón de restablecer", config.includes('resetGroupButton", { label: group.label }'));
+record("cada sección tiene su botón de restablecer", config.includes('resetGroupButton", { label: groupLabel(group) }'));
 record("el reseteo general usa el tema actual", config.includes("buildThemePalette(activeThemeColor)"));
 record("seleccionar el preset publicado aplica sus overrides exactos", config.includes("const palette = paletteFor(color);")
     && config.includes("const preset = findThemePreset(color);")

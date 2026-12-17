@@ -20,6 +20,9 @@ import ThemeManager from "./ThemeManager.jsx";
 import {
     COLOR_DEFAULTS,
     COLOR_GROUPS,
+    GROUP_LABEL_KEYS,
+    GROUP_SUBTITLE_KEYS,
+    PRESET_LABEL_KEYS,
     DEFAULT_THEME_COLOR,
     DEFAULT_THEME_PRESET,
     THEME_PRESETS,
@@ -152,7 +155,15 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         });
 
     const variantOptions = useMemo(() => getThemeVariants(variantBase), [variantBase]);
-    const variantLabel = variantOptions.find((option) => option.id === activeVariantId)?.label || t("config.originalVariant");
+    // Las etiquetas de datos (colors.js/colorHarmony.js) se traducen por su
+    // clave i18n y caen al texto original si falta traducción (§248).
+    const presetLabel = (stop) => (PRESET_LABEL_KEYS[stop.id] ? t(PRESET_LABEL_KEYS[stop.id]) : stop.label);
+    const groupLabel = (group) => (GROUP_LABEL_KEYS[group.id] ? t(GROUP_LABEL_KEYS[group.id]) : group.label);
+    const groupSubtitle = (group) => (GROUP_SUBTITLE_KEYS[group.id] ? t(GROUP_SUBTITLE_KEYS[group.id]) : group.subtitle);
+    const entryLabel = (entry) => t("colors.subColor", { n: String(entry.label).replace(/\D+/g, "") });
+    const variantLabel = (variantOptions.find((option) => option.id === activeVariantId)?.labelKey
+        ? t(variantOptions.find((option) => option.id === activeVariantId).labelKey)
+        : variantOptions.find((option) => option.id === activeVariantId)?.label) || t("config.originalVariant");
 
     function paletteFor(color)
     {
@@ -328,7 +339,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         applyVariantTheme(
             option.value,
             option.id,
-            t("config.variantApplied", { label: option.label, hex: variantBase.toUpperCase() })
+            t("config.variantApplied", { label: option.labelKey ? t(option.labelKey) : option.label, hex: variantBase.toUpperCase() })
         );
     }
 
@@ -502,7 +513,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             delete next[entry.cssVar];
         }
         onSettingChange(SETTINGS_KEYS.colorOverrides, JSON.stringify(next));
-        setNotice(t("config.entryReset", { label: entry.label }));
+        setNotice(t("config.entryReset", { label: entryLabel(entry) }));
     }
 
     function handleToggleGroup(groupId)
@@ -558,7 +569,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         }
 
         onSettingChange(SETTINGS_KEYS.colorOverrides, JSON.stringify(next));
-        setNotice(t("config.entryReset", { label: group.label }));
+        setNotice(t("config.entryReset", { label: groupLabel(group) }));
     }
 
     function handleResetAllColors()
@@ -866,7 +877,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                             ></span>
                                                         ))}
                                                     </div>
-                                                    <span className={styles["theme-card-label"]}>{stop.label}</span>
+                                                    <span className={styles["theme-card-label"]}>{presetLabel(stop)}</span>
                                                 </div>
                                             ) : (
                                                 <button
@@ -874,7 +885,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                     type="button"
                                                     className={`${styles["theme-card"]} ${themeIndex === index ? styles["active"] : ""}`}
                                                     onClick={() => handleThemeColorChange(stop.value)}
-                                                    aria-label={t("config.applyTheme", { label: stop.label })}
+                                                    aria-label={t("config.applyTheme", { label: presetLabel(stop) })}
                                                     aria-pressed={themeIndex === index}
                                                 >
                                                     <span
@@ -890,7 +901,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                             ></span>
                                                         ))}
                                                     </span>
-                                                    <span className={styles["theme-card-label"]}>{stop.label}</span>
+                                                    <span className={styles["theme-card-label"]}>{presetLabel(stop)}</span>
                                                     {themeIndex === index && <span className={styles["theme-check"]} aria-hidden="true">✓</span>}
                                                 </button>
                                             )
@@ -927,7 +938,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                         type="button"
                                         onClick={() => handleVariantSelect(option)}
                                         aria-pressed={activeVariantId === option.id}
-                                        title={option.description}
+                                        title={option.descriptionKey ? t(option.descriptionKey) : option.description}
                                     >
                                         <span
                                             className={styles["variant-swatch"]}
@@ -967,7 +978,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                     {check.ratio === null ? "—" : `${check.ratio.toFixed(2)}:1`}
                                                 </span>
                                             </div>
-                                            <span className={styles["contrast-message"]}>{check.message}</span>
+                                            <span className={styles["contrast-message"]}>{t(check.messageKey, check.messageParams)}</span>
                                             {check.suggestion && (
                                                 <button
                                                     className={styles["inline-action"]}
@@ -984,15 +995,15 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                 <div className={styles["harmony-side"]}>
                                     <div className={styles["harmony-temperature"]}>
                                         <span>{t("config.temperature")}</span>
-                                        <strong>{harmony.temperature}</strong>
+                                        <strong>{t(harmony.temperatureKey)}</strong>
                                     </div>
                                     <ul className={styles["harmony-notes"]}>
-                                        {harmony.notes.map((note) => <li key={note}>{note}</li>)}
+                                        {harmony.noteKeys.map((note) => <li key={note}>{t(note)}</li>)}
                                     </ul>
                                     <div className={styles["scheme-list"]}>
                                         {harmony.suggestions.map((scheme) => (
-                                            <div key={scheme.id} className={styles["scheme"]} title={scheme.description}>
-                                                <span className={styles["scheme-label"]}>{scheme.label}</span>
+                                            <div key={scheme.id} className={styles["scheme"]} title={scheme.descriptionKey ? t(scheme.descriptionKey) : scheme.description}>
+                                                <span className={styles["scheme-label"]}>{scheme.labelKey ? t(scheme.labelKey) : scheme.label}</span>
                                                 <span className={styles["scheme-colors"]} aria-hidden="true">
                                                     {scheme.colors.map((color, colorIndex) => (
                                                         <span
@@ -1059,8 +1070,8 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                         onClick={() => handleToggleGroup(group.id)}
                                     >
                                         <span className={styles["color-group-summary"]}>
-                                            <span className={styles["color-group-title"]}>{group.label}</span>
-                                            <span className={styles["color-group-sub"]}>{group.subtitle}</span>
+                                            <span className={styles["color-group-title"]}>{groupLabel(group)}</span>
+                                            <span className={styles["color-group-sub"]}>{groupSubtitle(group)}</span>
                                             {tag && <span className={styles["color-group-tag"]}>{tag}</span>}
                                         </span>
                                         <span className={styles["group-samples"]} aria-hidden="true">
@@ -1086,14 +1097,14 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                     className={`${styles["btn"]} ${styles["btn-ghost"]}`}
                                                     type="button"
                                                     onClick={() => handleResetGroup(group)}
-                                                    aria-label={t("config.resetGroupButton", { label: group.label })}
+                                                    aria-label={t("config.resetGroupButton", { label: groupLabel(group) })}
                                                     title={manualCount > 0 && themedCount > 0
                                                         ? t("config.resetGroupMixedTitle")
                                                         : manualCount > 0
                                                             ? t("config.resetGroupManualTitle")
                                                             : t("config.resetGroupThemeTitle")}
                                                 >
-                                                    {t("config.resetGroupButton", { label: group.label })}
+                                                    {t("config.resetGroupButton", { label: groupLabel(group) })}
                                                 </button>
                                             </div>
 
@@ -1118,7 +1129,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                                     aria-hidden="true"
                                                                 ></span>
                                                                 <span className={styles["token-info"]}>
-                                                                    <span className={styles["color-entry-label"]}>{entry.label}</span>
+                                                                    <span className={styles["color-entry-label"]}>{entryLabel(entry)}</span>
                                                                     <span className={styles["token-var"]}>{entry.cssVar}</span>
                                                                 </span>
                                                                 <span className={`${styles["status"]} ${styles[status.level]}`} title={status.note}>
@@ -1137,7 +1148,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                                                 type="color"
                                                                                 value={value}
                                                                                 onChange={(event) => handleColorChange(entry, event.target.value)}
-                                                                                aria-label={t("config.editTokenAria", { label: entry.label })}
+                                                                                aria-label={t("config.editTokenAria", { label: entryLabel(entry) })}
                                                                             />
                                                                             <HexColorInput
                                                                                 value={value}

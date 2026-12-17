@@ -222,6 +222,50 @@ for (const group of COLOR_GROUPS) {
     }
 }
 
+// Claves i18n de presentación (§248). Los campos label/subtitle quedan como
+// datos (identidad estable para tests y persistencia); la UI traduce con
+// estas claves y cae al campo original si falta la traducción.
+const GROUP_LABEL_KEYS = {
+    gris: "colors.groupGris",
+    negro: "colors.groupNegro",
+    amarillo: "colors.groupAmarillo",
+    dorado: "colors.groupDorado",
+    verde: "colors.groupVerde",
+    rojo: "colors.groupRojo",
+    recuadro: "colors.groupRecuadro",
+    texto: "colors.groupTexto",
+    boton: "colors.groupBoton",
+    "icono-boton": "colors.groupIconoBoton",
+    "caja-texto": "colors.groupCajaTexto"
+};
+
+const GROUP_SUBTITLE_KEYS = {
+    gris: "colors.subtitleGris",
+    negro: "colors.subtitleNegro",
+    amarillo: "colors.subtitleAmarillo",
+    dorado: "colors.subtitleDorado",
+    verde: "colors.subtitleVerde",
+    rojo: "colors.subtitleRojo",
+    recuadro: "colors.subtitleRecuadro",
+    texto: "colors.subtitleTexto",
+    boton: "colors.subtitleBoton",
+    "icono-boton": "colors.subtitleIconoBoton",
+    "caja-texto": "colors.subtitleCajaTexto"
+};
+
+const PRESET_LABEL_KEYS = {
+    "amarillo-original": "colors.presetAmarillo",
+    rojo: "colors.presetRojo",
+    naranja: "colors.presetNaranja",
+    rosa: "colors.presetRosa",
+    violeta: "colors.presetVioleta",
+    azul: "colors.presetAzul",
+    turquesa: "colors.presetTurquesa",
+    verde: "colors.presetVerde",
+    lima: "colors.presetLima",
+    marfil: "colors.presetMarfil"
+};
+
 // Mezcla el color con blanco: sirve para derivar Sub-colores claros
 // a partir de su Sub-color base (ej: el acento claro sale del acento).
 function lightenHex(hex, amount = 0.25)
@@ -466,6 +510,9 @@ function parseGradient(raw)
 export {
     COLOR_GROUPS,
     COLOR_DEFAULTS,
+    GROUP_LABEL_KEYS,
+    GROUP_SUBTITLE_KEYS,
+    PRESET_LABEL_KEYS,
     DEFAULT_THEME_COLOR,
     DEFAULT_THEME_PRESET,
     LEGACY_THEME_OVERRIDES,

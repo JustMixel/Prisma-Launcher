@@ -2536,3 +2536,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `tests/colors.test.mjs` (6 guardas) y `tests/sigv4.test.mjs` (1) actualizados a las claves vigentes; `translate` importado en `colors.test.mjs` para verificar el mensaje del contrato de tema.
 - **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
 - **Resto declarado en el ítem §4:** las etiquetas de datos de `colors.js`/`colorHarmony.js` que pinta la tab Apariencia, los paneles hijos de ajustes y Creator.
+
+## 248. i18n de las etiquetas de colores y armonía (§4, tanda 248)
+
+- **Alcance:** `src/utils/colors.js` y `src/utils/colorHarmony.js` conservan sus campos en español como datos estables y suman claves de presentación: `GROUP_LABEL_KEYS`/`GROUP_SUBTITLE_KEYS`/`PRESET_LABEL_KEYS` (11 grupos, 10 presets), `labelKey`/`descriptionKey` en variantes y esquemas, `messageKey`+`messageParams` en el contraste, `noteKeys` y `temperatureKey` en la armonía. `Configuration.jsx` traduce con esas claves (`colors.subColor` para «Sub-color N») y cae al campo original si falta. 61 claves nuevas × 15 idiomas (paridad verificada).
+- **Contratos:** `tests/colors.test.mjs` conserva sus aserciones sobre los campos de datos; la del botón de restablecer se actualizó a `groupLabel(group)`. Suite `colors` exit 0.
+- **Verificación:** `npm test` ✅ exit 0 completo (39 suites), `npm run build` ✅.
+- **Resto §4:** Creator (proyectos/grupos) y paneles hijos de ajustes (Fuentes, Filtros, Escritorio, Actualizaciones, Notificaciones, Carpetas Workshop).

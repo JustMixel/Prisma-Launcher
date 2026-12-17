@@ -44,6 +44,22 @@ const HARMONY_SCHEMES = [
     }
 ];
 
+// Claves i18n de presentación (§248): la UI traduce con estas claves y los
+// campos en español quedan como datos estables para tests y consumidores.
+const VARIANT_I18N = {
+    original: { label: "harmony.variantOriginal", description: "harmony.variantOriginalDesc" },
+    suave: { label: "harmony.variantSuave", description: "harmony.variantSuaveDesc" },
+    intenso: { label: "harmony.variantIntenso", description: "harmony.variantIntensoDesc" },
+    oscuro: { label: "harmony.variantOscuro", description: "harmony.variantOscuroDesc" }
+};
+
+const SCHEME_I18N = {
+    monocromatico: { label: "harmony.schemeMono", description: "harmony.schemeMonoDesc" },
+    analogo: { label: "harmony.schemeAnalog", description: "harmony.schemeAnalogDesc" },
+    complementario: { label: "harmony.schemeComplement", description: "harmony.schemeComplementDesc" },
+    triadico: { label: "harmony.schemeTriad", description: "harmony.schemeTriadDesc" }
+};
+
 function clamp(value, min, max)
 {
     return Math.min(max, Math.max(min, value));
@@ -167,7 +183,11 @@ function evaluateContrast({ label, foreground, background, required = 4.5, token
             ? "Uno de los colores no es válido."
             : level === "correct"
                 ? `Contraste ${ratio.toFixed(2)}:1. Cumple el objetivo de ${required}:1.`
-                : `Contraste ${ratio.toFixed(2)}:1 por debajo del objetivo de ${required}:1.`
+                : `Contraste ${ratio.toFixed(2)}:1 por debajo del objetivo de ${required}:1.`,
+        messageKey: level === "error"
+            ? "harmony.contrastInvalid"
+            : level === "correct" ? "harmony.contrastOk" : "harmony.contrastBelow",
+        messageParams: { ratio: ratio.toFixed(2), required }
     };
 }
 
@@ -204,6 +224,8 @@ function getThemeVariants(baseColor)
     const color = normalizeHexColor(baseColor) || DEFAULT_THEME_COLOR;
     return THEME_VARIANTS.map((variant) => ({
         ...variant,
+        labelKey: VARIANT_I18N[variant.id]?.label,
+        descriptionKey: VARIANT_I18N[variant.id]?.description,
         value: createThemeVariant(color, variant.id)
     }));
 }
@@ -216,6 +238,8 @@ function buildHarmonyPalette(baseColor)
         id: scheme.id,
         label: scheme.label,
         description: scheme.description,
+        labelKey: SCHEME_I18N[scheme.id]?.label,
+        descriptionKey: SCHEME_I18N[scheme.id]?.description,
         colors: scheme.hues.map((hue, index) => hslToHex(
             source.h + hue,
             clamp(source.s * (scheme.id === "monocromatico" ? 0.86 : 1), 8, 88),
@@ -229,26 +253,32 @@ function assessThemeHarmony(baseColor)
     const color = normalizeHexColor(baseColor) || DEFAULT_THEME_COLOR;
     const { h, s, l } = hexToHsl(color);
     const notes = [];
+    const noteKeys = [];
     let level = "correct";
 
     if (l < 22) {
         notes.push("El acento es muy oscuro: úsalo con fondos claros o sube su luminosidad.");
+        noteKeys.push("harmony.noteDark");
         level = "warning";
     } else if (l < 30) {
         notes.push("El acento queda algo oscuro para superficies oscuras.");
+        noteKeys.push("harmony.noteSomewhatDark");
         level = "recommendation";
     } else if (l > 86) {
         notes.push("El acento es muy claro: puede perderse sobre fondos claros.");
+        noteKeys.push("harmony.noteVeryLight");
         level = "warning";
     }
 
     if (s > 92) {
         notes.push("Saturación extrema. Una variante más suave suele leer mejor.");
+        noteKeys.push("harmony.noteSaturated");
         if (level !== "warning") {
             level = "recommendation";
         }
     } else if (s < 8) {
         notes.push("Palette casi monocromática: la jerarquía depende de la luminosidad.");
+        noteKeys.push("harmony.noteMonochrome");
         if (level === "correct") {
             level = "recommendation";
         }
@@ -256,6 +286,7 @@ function assessThemeHarmony(baseColor)
 
     if (notes.length === 0) {
         notes.push("Matiz y luminosidad equilibrados para una interfaz oscura.");
+        noteKeys.push("harmony.noteBalanced");
     }
 
     const temperature = s < 8
@@ -264,7 +295,10 @@ function assessThemeHarmony(baseColor)
             ? "cálido"
             : "frío";
 
-    return { level, temperature, notes, suggestions: buildHarmonyPalette(color) };
+    const temperatureKey = temperature === "neutro"
+        ? "harmony.tempNeutral"
+        : temperature === "cálido" ? "harmony.tempWarm" : "harmony.tempCool";
+    return { level, temperature, temperatureKey, notes, noteKeys, suggestions: buildHarmonyPalette(color) };
 }
 
 export {
