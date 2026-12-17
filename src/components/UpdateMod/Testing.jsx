@@ -12,20 +12,21 @@ import {
     updateKanbanSection,
     updateProjectCode
 } from "../../utils/creatorApi.js";
+import { useLanguage } from "../../hooks/useLanguage.js";
 import styles from "./Testing.module.css";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 const TABS = [
-    { id: "codigos", label: "Códigos" },
-    { id: "reportes", label: "Reportes" },
-    { id: "todo", label: "To-do" }
+    { id: "codigos", labelKey: "testing.tabCodes" },
+    { id: "reportes", labelKey: "testing.tabReports" },
+    { id: "todo", labelKey: "testing.todo" }
 ];
 
 const COLUMNS = [
-    { id: "pendiente", label: "Pendiente" },
-    { id: "progreso", label: "En progreso" },
-    { id: "hecho", label: "Hecho" }
+    { id: "pendiente", labelKey: "testing.colPending" },
+    { id: "progreso", labelKey: "testing.colProgress" },
+    { id: "hecho", labelKey: "testing.colDone" }
 ];
 
 const INITIAL_ACTIVE_CODES = [
@@ -100,11 +101,11 @@ function codeStatus(entry, now = Date.now()) {
     return "active";
 }
 
-const CODE_STATUS_LABELS = {
-    active: "Activo",
-    revoked: "Revocado",
-    expired: "Expirado",
-    exhausted: "Agotado"
+const CODE_STATUS_KEYS = {
+    active: "testing.statusActive",
+    revoked: "testing.statusRevoked",
+    expired: "testing.statusExpired",
+    exhausted: "testing.statusExhausted"
 };
 
 function newId(prefix) {
@@ -121,6 +122,7 @@ function Testing({
     onCodesChanged = null,
     canManage = true
 }) {
+    const { t } = useLanguage();
     // El tester ve Reportes (con sus tareas) y el To-do en solo lectura;
     // nunca la pestaña de Códigos.
     const visibleTabs = canManage ? TABS : TABS.filter((entry) => entry.id === "reportes" || entry.id === "todo");
@@ -309,7 +311,7 @@ function Testing({
         }
         const maxUses = Math.floor(Number(newCodeUses));
         if (!Number.isFinite(maxUses) || maxUses < 1) {
-            setCodesError("La cantidad de usos debe ser al menos 1.");
+            setCodesError(t("testing.minUses"));
             return;
         }
         const expiresAt = newCodeExpires ? new Date(newCodeExpires).toISOString() : null;
@@ -687,8 +689,8 @@ function Testing({
                 <h1 className={styles.title}>Testing</h1>
                 <p className={styles.subtitle}>
                     {canManage
-                        ? "Gestiona la fase de testeo de tu proyecto."
-                        : "Envía reportes del proyecto en testeo."}
+                        ? t("testing.subtitleManage")
+                        : t("testing.subtitleTester")}
                 </p>
             </header>
 
@@ -700,7 +702,7 @@ function Testing({
             />
 
             <section className={styles.panel}>
-                <div className={styles.tabBar} role="tablist" aria-label="Secciones de testing">
+                <div className={styles.tabBar} role="tablist" aria-label={t("testing.tabsAria")}>
                     {visibleTabs.map((entry) => (
                         <button
                             key={entry.id}
@@ -710,7 +712,7 @@ function Testing({
                             className={`${styles.tab} ${tab === entry.id ? styles["tab-active"] : ""}`}
                             onClick={() => setTab(entry.id)}
                         >
-                            {entry.label}
+                            {t(entry.labelKey)}
                         </button>
                     ))}
                 </div>
@@ -719,11 +721,11 @@ function Testing({
                     {tab === "codigos" && (
                         <div className={styles.startGrid}>
                             <section className={styles.sectionBox}>
-                                <h2 className={styles.sectionTitle}>Códigos de testeo</h2>
+                                <h2 className={styles.sectionTitle}>{t("testing.codesTitle")}</h2>
 
                                 <div className={styles.codeForm}>
                                     <label className={styles.codeField}>
-                                        <span>Usos por código</span>
+                                        <span>{t("testing.usesPerCode")}</span>
                                         <input
                                             className={styles.input}
                                             type="number"
@@ -731,17 +733,17 @@ function Testing({
                                             step="1"
                                             value={newCodeUses}
                                             onChange={(event) => setNewCodeUses(event.target.value)}
-                                            aria-label="Cantidad de usos del código"
+                                            aria-label={t("testing.usesAria")}
                                         />
                                     </label>
                                     <label className={styles.codeField}>
-                                        <span>Expira el (opcional)</span>
+                                        <span>{t("testing.expiresOptional")}</span>
                                         <input
                                             className={styles.input}
                                             type="datetime-local"
                                             value={newCodeExpires}
                                             onChange={(event) => setNewCodeExpires(event.target.value)}
-                                            aria-label="Fecha de expiración del código"
+                                            aria-label={t("testing.expiresAria")}
                                         />
                                     </label>
                                     <button
@@ -750,12 +752,12 @@ function Testing({
                                         onClick={handleCreateCode}
                                         disabled={codesBusy}
                                     >
-                                        {codesBusy ? "Generando…" : "Generar código"}
+                                        {codesBusy ? t("testing.generating") : t("testing.generateCode")}
                                     </button>
                                 </div>
                                 {codesError && <p className={styles.codesError} role="alert">{codesError}</p>}
 
-                                <h3 className={styles.listTitle}>Códigos del proyecto</h3>
+                                <h3 className={styles.listTitle}>{t("testing.projectCodes")}</h3>
                                 <ul className={styles.list}>
                                     {activeCodes.map((entry) => {
                                         const status = codeStatus(entry);
@@ -763,13 +765,18 @@ function Testing({
                                             <li key={entry.id} className={styles.listItem}>
                                                 <span className={styles.code}>{entry.code}</span>
                                                 <span className={styles.codeMeta}>
-                                                    {entry.used}/{entry.maxUses} usos · {entry.expiresAt ? `expira ${formatCodeDate(entry.expiresAt)}` : "sin expiración"} · creado {entry.createdAt}
+                                                    {t("testing.usesMeta", {
+                                                        used: entry.used,
+                                                        max: entry.maxUses,
+                                                        expiry: entry.expiresAt ? t("testing.expiresOn", { date: formatCodeDate(entry.expiresAt) }) : t("testing.noExpiration"),
+                                                        created: entry.createdAt
+                                                    })}
                                                 </span>
                                                 <span className={`${styles.codeBadge} ${styles[`codeBadge-${status}`]}`}>
-                                                    {CODE_STATUS_LABELS[status]}
+                                                    {t(CODE_STATUS_KEYS[status])}
                                                 </span>
                                                 <button type="button" className={styles.smallButton} onClick={() => copyCode(entry.code)}>
-                                                    Copiar
+                                                    {t("testing.copy")}
                                                 </button>
                                                 <button
                                                     type="button"
@@ -777,17 +784,17 @@ function Testing({
                                                     disabled={codesBusy}
                                                     onClick={() => handleToggleCode(entry)}
                                                 >
-                                                    {entry.active ? "Revocar" : "Reactivar"}
+                                                    {entry.active ? t("testing.revoke") : t("testing.reactivate")}
                                                 </button>
                                             </li>
                                         );
                                     })}
                                 </ul>
                                 {activeCodes.length === 0 && (
-                                    <p className={styles.codeDate}>Todavía no hay códigos. Generá el primero arriba.</p>
+                                    <p className={styles.codeDate}>{t("testing.noCodes")}</p>
                                 )}
 
-                                <h3 className={styles.listTitle}>Códigos reclamados</h3>
+                                <h3 className={styles.listTitle}>{t("testing.claimedCodes")}</h3>
                                 <ul className={styles.list}>
                                     {claimedCodes.map((entry) => (
                                         <li key={entry.id} className={styles.listItem}>
@@ -800,29 +807,29 @@ function Testing({
                             </section>
 
                             <section className={styles.sectionBox}>
-                                <h2 className={styles.sectionTitle}>Testers</h2>
+                                <h2 className={styles.sectionTitle}>{t("testing.testersTitle")}</h2>
                                 <div className={styles.testerForm}>
                                     <input
                                         className={styles.input}
                                         type="text"
-                                        placeholder="Usuario"
-                                        aria-label="Usuario tester"
+                                        placeholder={t("testing.testerPlaceholder")}
+                                        aria-label={t("testing.testerAria")}
                                         value={testerInput}
                                         onChange={(event) => setTesterInput(event.target.value)}
                                     />
                                     <button type="button" className={styles.addButton} onClick={addTester}>
-                                        Añadir
+                                        {t("testing.addTester")}
                                     </button>
                                 </div>
 
-                                <h3 className={styles.listTitle}>Testers activos</h3>
+                                <h3 className={styles.listTitle}>{t("testing.activeTesters")}</h3>
                                 <ul className={styles.list}>
                                     {testers.map((tester) => (
                                         <li key={tester.id} className={styles.testerRow}>
                                             <span className={styles.avatar} aria-hidden="true">{tester.name.charAt(0)}</span>
                                             <span className={styles.testerName}>{tester.name}</span>
                                             <button type="button" className={styles.smallButton} onClick={() => removeTester(tester.id)}>
-                                                Quitar
+                                                {t("testing.removeTester")}
                                             </button>
                                         </li>
                                     ))}
@@ -849,39 +856,39 @@ function Testing({
                                     <button
                                         type="button"
                                         className={`${styles.folderButton} ${sectionsOpen ? styles["folderButton-active"] : ""}`}
-                                        aria-label={sectionsOpen ? "Compactar secciones" : "Desplegar secciones"}
+                                        aria-label={sectionsOpen ? t("testing.collapseSections") : t("testing.expandSections")}
                                         aria-expanded={sectionsOpen}
-                                        title={sectionsOpen ? "Compactar secciones" : "Desplegar secciones"}
+                                        title={sectionsOpen ? t("testing.collapseSections") : t("testing.expandSections")}
                                         onClick={toggleSections}
                                     >
                                         {FOLDER_ICON}
                                     </button>
                                     {activeSection && <h2 className={styles.boardTitle}>{activeSection.name}</h2>}
                                     <span className={styles.saveState} aria-live="polite">
-                                        {kanbanLoading ? "Cargando…" : kanbanSaving ? "Guardando…" : ""}
+                                        {kanbanLoading ? t("testing.loading") : kanbanSaving ? t("testing.saving") : ""}
                                     </span>
                                 </div>
 
                                 {kanbanError && <p className={styles.boardError}>{kanbanError}</p>}
 
                                 {kanbanLoading ? (
-                                    <p className={styles.boardEmptyText}>Cargando el Kanban…</p>
+                                    <p className={styles.boardEmptyText}>{t("testing.loadingKanban")}</p>
                                 ) : sections.length === 0 ? (
                                     <div className={styles.boardEmpty}>
-                                        <p className={styles.boardEmptyTitle}>Todavía no hay un Kanban</p>
+                                        <p className={styles.boardEmptyTitle}>{t("testing.noKanbanTitle")}</p>
                                         <p className={styles.boardEmptyText}>
                                             {canManage
-                                                ? "Creá una sección para empezar tu to-do list. Cada sección tiene su propio tablero."
-                                                : "El creador todavía no creó secciones en este tablero."}
+                                                ? t("testing.noKanbanManage")
+                                                : t("testing.noKanbanTester")}
                                         </p>
                                         {canManage && (
                                             <button type="button" className={styles.newSectionButton} onClick={startSectionCreate}>
-                                                Crear nueva sección
+                                                {t("testing.createSection")}
                                             </button>
                                         )}
                                     </div>
                                 ) : !activeSection ? (
-                                    <p className={styles.boardEmptyText}>Elegí una sección para ver su tablero.</p>
+                                    <p className={styles.boardEmptyText}>{t("testing.chooseSection")}</p>
                                 ) : (
                                     <div className={styles.board}>
                                         {COLUMNS.map((column) => {
@@ -893,7 +900,7 @@ function Testing({
                                                     className={`${styles.column} ${ghost?.overColumn === column.id ? styles["column-over"] : ""}`}
                                                 >
                                                     <header className={styles.columnHead}>
-                                                        <h2 className={styles.columnTitle}>{column.label}</h2>
+                                                        <h2 className={styles.columnTitle}>{t(column.labelKey)}</h2>
                                                         <span className={styles.counter}>{columnTasks.length}</span>
                                                     </header>
 
@@ -903,7 +910,7 @@ function Testing({
                                                                 key={task.id}
                                                                 ref={(node) => { taskRefs.current[task.id] = node; }}
                                                                 className={`${styles.taskCard} ${draggingId === task.id && ghost ? styles["task-dragging"] : ""} ${ghost?.beforeId === task.id ? styles["task-over"] : ""}`}
-                                                                title={canManage ? "Arrastrar tarea" : undefined}
+                                                                title={canManage ? t("testing.dragTask") : undefined}
                                                                 onPointerDown={canManage ? (event) => handleTaskPointerDown(event, task) : undefined}
                                                             >
                                                                 {canManage && <span className={styles.dragHandle} aria-hidden="true">⋮⋮</span>}
@@ -912,7 +919,7 @@ function Testing({
                                                                     <button
                                                                         type="button"
                                                                         className={styles.taskRemove}
-                                                                        aria-label={`Eliminar ${task.title}`}
+                                                                        aria-label={t("testing.deleteTaskAria", { title: task.title })}
                                                                         onClick={() => removeTask(task.id)}
                                                                     >
                                                                         x
@@ -928,21 +935,21 @@ function Testing({
                                                                 className={styles.input}
                                                                 type="text"
                                                                 autoFocus
-                                                                aria-label={`Nueva tarea en ${column.label}`}
+                                                                aria-label={t("testing.newTaskIn", { column: t(column.labelKey) })}
                                                                 value={newTask}
                                                                 onChange={(event) => setNewTask(event.target.value)}
                                                                 onKeyDown={handleTaskKeyDown}
                                                             />
                                                             <button type="button" className={styles.smallButton} onClick={commitTask}>
-                                                                Guardar
+                                                                t("common.save")
                                                             </button>
                                                             <button type="button" className={styles.smallButton} onClick={cancelTask}>
-                                                                Cancelar
+                                                                t("common.cancel")
                                                             </button>
                                                         </div>
                                                     ) : (
                                                         <button type="button" className={styles.addTask} onClick={() => startTask(column.id)}>
-                                                            + Añadir tarea
+                                                            {t("testing.addTask")}
                                                         </button>
                                                     )}
                                                 </section>
@@ -953,10 +960,10 @@ function Testing({
                             </div>
 
                             {sectionsOpen && (
-                                <aside className={styles.sectionSidebar} aria-label="Secciones del Kanban">
+                                <aside className={styles.sectionSidebar} aria-label={t("testing.kanbanSectionsAria")}>
                                     {canManage && (
                                         <button type="button" className={styles.newSectionButton} onClick={startSectionCreate}>
-                                            Crear nueva sección
+                                            {t("testing.createSection")}
                                         </button>
                                     )}
 
@@ -967,8 +974,8 @@ function Testing({
                                                 type="text"
                                                 autoFocus
                                                 maxLength={80}
-                                                placeholder="Nombre de la sección"
-                                                aria-label="Nombre de la nueva sección"
+                                                placeholder={t("testing.sectionNamePlaceholder")}
+                                                aria-label={t("testing.newSectionNameAria")}
                                                 value={newSectionName}
                                                 onChange={(event) => setNewSectionName(event.target.value)}
                                                 onKeyDown={handleSectionCreateKeyDown}
@@ -980,10 +987,10 @@ function Testing({
                                                     onClick={commitSectionCreate}
                                                     disabled={!newSectionName.trim() || kanbanSaving}
                                                 >
-                                                    Crear
+                                                    {t("testing.create")}
                                                 </button>
                                                 <button type="button" className={styles.smallButton} onClick={cancelSectionCreate}>
-                                                    Cancelar
+                                                    t("common.cancel")
                                                 </button>
                                             </div>
                                         </div>
@@ -1000,17 +1007,17 @@ function Testing({
                                                                 type="text"
                                                                 autoFocus
                                                                 maxLength={80}
-                                                                aria-label={`Nuevo nombre para ${section.name}`}
+                                                                aria-label={t("testing.renameInputAria", { name: section.name })}
                                                                 value={renameValue}
                                                                 onChange={(event) => setRenameValue(event.target.value)}
                                                                 onKeyDown={handleSectionRenameKeyDown}
                                                             />
                                                             <div className={styles.sectionComposerActions}>
                                                                 <button type="button" className={styles.smallButton} onClick={commitSectionRename}>
-                                                                    Guardar
+                                                                    t("common.save")
                                                                 </button>
                                                                 <button type="button" className={styles.smallButton} onClick={cancelSectionRename}>
-                                                                    Cancelar
+                                                                    t("common.cancel")
                                                                 </button>
                                                             </div>
                                                         </div>
@@ -1030,8 +1037,8 @@ function Testing({
                                                                     <button
                                                                         type="button"
                                                                         className={styles.iconButton}
-                                                                        aria-label={`Renombrar ${section.name}`}
-                                                                        title="Renombrar sección"
+                                                                        aria-label={t("testing.renameSectionAria", { name: section.name })}
+                                                                        title={t("testing.renameSectionTitle")}
                                                                         onClick={() => startSectionRename(section)}
                                                                     >
                                                                         {RENAME_ICON}
@@ -1039,8 +1046,8 @@ function Testing({
                                                                     <button
                                                                         type="button"
                                                                         className={styles.iconButton}
-                                                                        aria-label={`Borrar ${section.name}`}
-                                                                        title="Borrar sección"
+                                                                        aria-label={t("testing.deleteSectionAria", { name: section.name })}
+                                                                        title={t("testing.deleteSectionTitle")}
                                                                         onClick={() => requestDeleteSection(section)}
                                                                     >
                                                                         {DELETE_ICON}
@@ -1053,7 +1060,7 @@ function Testing({
                                             ))}
                                         </ul>
                                     ) : (
-                                        <p className={styles.sidebarEmpty}>Todavía no hay secciones.</p>
+                                        <p className={styles.sidebarEmpty}>{t("testing.noSections")}</p>
                                     )}
                                 </aside>
                             )}
@@ -1073,10 +1080,9 @@ function Testing({
                     }}
                 >
                     <div className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="kanban-section-delete-title">
-                        <h2 id="kanban-section-delete-title" className={styles.modalTitle}>Borrar sección</h2>
+                        <h2 id="kanban-section-delete-title" className={styles.modalTitle}>{t("testing.deleteSectionTitle")}</h2>
                         <p className={styles.modalText}>
-                            La sección «{deleteSectionTarget.name}» tiene {deleteSectionTarget.tasks.length} tarea{deleteSectionTarget.tasks.length === 1 ? "" : "s"}.
-                            {" "}Si la borrás, esas tareas se eliminan junto con la sección.
+                            {t("testing.deleteSectionText", { name: deleteSectionTarget.name, count: deleteSectionTarget.tasks.length })}
                         </p>
                         {kanbanError && <p className={styles.modalError} role="alert">{kanbanError}</p>}
                         <footer className={styles.modalActions}>
@@ -1086,7 +1092,7 @@ function Testing({
                                 onClick={() => confirmDeleteSection(deleteSectionTarget)}
                                 disabled={kanbanSaving}
                             >
-                                {kanbanSaving ? "Borrando…" : "Borrar sección"}
+                                {kanbanSaving ? t("testing.deleting") : t("testing.deleteSectionTitle")}
                             </button>
                             <button
                                 type="button"
@@ -1094,7 +1100,7 @@ function Testing({
                                 onClick={cancelDeleteSection}
                                 disabled={kanbanSaving}
                             >
-                                Cancelar
+                                t("common.cancel")
                             </button>
                         </footer>
                     </div>

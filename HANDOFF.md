@@ -2515,3 +2515,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** registro nuevo en `tests/i18n.test.mjs` (muestreos es/en/de/ja/ko/ru con interpolación); `tests/pcnMedia.test.mjs` actualizado a las claves vigentes del botón Volver y de la sección integrada.
 - **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
 - **Checklist §4:** el ítem i18n se reescribe sin `UpdateMod`; sigue abierto por Creator, Testing/TestingReports y cuerpo de Configuración/colores.
+
+## 245. i18n de Testing: códigos, Kanban del To-do y modal (§4, tanda 245)
+
+- **Alcance:** `src/components/UpdateMod/Testing.jsx`: 61 claves `testing.*` × 15 idiomas (paridad verificada), reutilizando `common.save/cancel`. `TABS`/`COLUMNS` pasan a `labelKey`, `CODE_STATUS_LABELS` a `CODE_STATUS_KEYS`, y los datos de ejemplo del modo preview (nombres propios) quedan como datos. `TestingReports` sigue en la lista.
+- **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/fr/ja/zh-Hans/ar con interpolación); `tests/testingKanban.test.mjs` y `tests/testingReports.test.mjs` actualizados a las claves vigentes.
+- **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
+- **Checklist §4:** el ítem i18n se reescribe sin `Testing`; sigue abierto por Creator, TestingReports y cuerpo de Configuración/colores.

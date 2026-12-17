@@ -75,8 +75,8 @@ record("el sidebar muestra «Crear nueva sección» a ancho completo y la lista 
 
 record("sin secciones el Kanban invita a crear una",
     testing.includes("sections.length === 0")
-    && testing.includes("Todavía no hay un Kanban")
-    && testing.includes("Creá una sección para empezar tu to-do list")
+    && testing.includes('t("testing.noKanbanTitle")')
+    && testing.includes('t("testing.noKanbanManage")')
     && testingCss.includes(".boardEmpty"));
 
 record("el nombre de la sección se edita inline, sin window.prompt",

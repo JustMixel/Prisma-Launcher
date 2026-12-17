@@ -105,7 +105,7 @@ record("«Añadir a To-Do List» pide el nombre de la tarea y la sección del Ka
 
 record("borrar una sección del Kanban muestra la cantidad de tareas en un recuadro",
     testing.includes("deleteSectionTarget")
-    && testing.includes("tareas") && testing.includes("se eliminan junto con la sección")
+    && testing.includes('t("testing.deleteSectionText", { name: deleteSectionTarget.name, count: deleteSectionTarget.tasks.length })')
     && testing.includes("kanban-section-delete-title")
     && !testing.includes("sectionConfirmText"));
 
@@ -206,7 +206,7 @@ record("los testers entran a sus sesiones y solo ven Reportes",
     && creator.includes("testingProjects.find((entry) => entry.id === selectedId)")
     && testing.includes('const visibleTabs = canManage ? TABS : TABS.filter((entry) => entry.id === "reportes" || entry.id === "todo")')
     && testing.includes('useState(canManage ? "codigos" : "reportes")')
-    && testing.includes('{ id: "codigos", label: "Códigos" }')
+    && testing.includes('{ id: "codigos", labelKey: "testing.tabCodes" }')
     && !testing.includes('{ id: "inicio", label: "Inicio" }')
     && testing.includes("canManage={canManage}"),
     "falta el acceso del tester a sus sesiones o la vista reducida de Testing");
@@ -221,7 +221,7 @@ record("los códigos se crean con usos y expiración, y se pueden revocar",
     testing.includes("createProjectCode(projectId, { maxUses, expiresAt })")
     && testing.includes("updateProjectCode(projectId, entry.code, { active: !entry.active })")
     && testing.includes('type="datetime-local"')
-    && testing.includes("Revocar")
+    && testing.includes('t("testing.revoke")')
     && creator.includes("projectCodes={Array.isArray(project.codes) ? project.codes : []}")
     && creator.includes("onCodesChanged={() => reload()}")
     && api.includes("export function createProjectCode")

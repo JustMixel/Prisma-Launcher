@@ -177,6 +177,16 @@ record("el formulario de Actualizar Mod consume el diccionario (§244)",
     && source("../src/components/UpdateMod/UpdateMod.jsx").includes('t("updateMod.title")')
     && source("../src/components/UpdateMod/UpdateMod.jsx").includes("hoverMusicMessage"));
 
+record("la vista de Testing consume el diccionario (§245)",
+    translate("es", "testing.tabCodes") === "Códigos"
+    && translate("en", "testing.addTask") === "+ Add task"
+    && translate("fr", "testing.deleteSectionText", { name: "X", count: 2 }).includes("2 tâche")
+    && translate("ja", "testing.statusExhausted") === "使い切り"
+    && translate("zh-Hans", "testing.renameSectionTitle") === "重命名分区"
+    && translate("ar", "testing.deleting") === "جارٍ الحذف…"
+    && source("../src/components/UpdateMod/Testing.jsx").includes("const { t } = useLanguage();")
+    && source("../src/components/UpdateMod/Testing.jsx").includes("t(CODE_STATUS_KEYS[status])"));
+
 if (failed) {
     process.exit(1);
 }
