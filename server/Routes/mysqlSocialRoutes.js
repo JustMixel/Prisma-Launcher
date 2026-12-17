@@ -1318,6 +1318,17 @@ const authenticate = sessionAuth(getTenant);
         return role === 'developer' || role === 'founder';
     }
 
+    // Ningún rol inferior toca a un Founder (§238): ni el developer que
+    // gestiona perfiles puede editar la cuenta de un Founder ajena sin
+    // ser Founder, sin ser él mismo, o sin la aserción firmada.
+    function founderTargetBlocked(target, viewer, req) {
+        if (!target || !viewer) return false;
+        if (String(target.role || '').toLowerCase() !== 'founder') return false;
+        if (viewer.id === target.id) return false;
+        if (String(viewer.role || '').toLowerCase() === 'founder') return false;
+        return !validFounderAssertionFromRequest(req || {});
+    }
+
     async function findUserFlexible(serverId, value) {
         if (value === null || value === undefined || value === '') return null;
         const numeric = Number(value);
@@ -1470,6 +1481,9 @@ const authenticate = sessionAuth(getTenant);
             && !validFounderAssertionFromRequest(req)) {
             return res.status(403).json({ error: 'protected_founder' });
         }
+        if (founderTargetBlocked(target, req.sessionUser, req)) {
+            return res.status(403).json({ error: 'forbidden' });
+        }
         const { displayName, avatar, banner, bio, privacy } = req.body || {};
         if (typeof bio === 'string' && bio.trim() && bio.length > PROFILE_BIO_MAX) {
             return res.status(400).json({ error: 'invalid_bio' });
@@ -1535,6 +1549,9 @@ const authenticate = sessionAuth(getTenant);
         if (target.is_protected_founder && req.sessionUser.id !== target.id
             && !validFounderAssertionFromRequest(req)) {
             return res.status(403).json({ error: 'protected_founder' });
+        }
+        if (founderTargetBlocked(target, req.sessionUser, req)) {
+            return res.status(403).json({ error: 'forbidden' });
         }
         const { currentPassword, newPassword } = req.body || {};
         if (typeof currentPassword !== 'string' || !(await verifyPassword(currentPassword, target.password_hash))) {

@@ -104,6 +104,16 @@ const authenticate = sessionAuth(getTenant);
         return Boolean(target?.is_protected_founder) && !validFounderAssertionFromRequest(req);
     }
 
+    // Ningún rol inferior toca a un Founder (§238): sobre una cuenta con
+    // rol Founder sólo puede actuar otro Founder (o la aserción firmada
+    // del emisor, que ya cubre a la protegida). El administrador modera
+    // el resto de la red, no a los fundadores.
+    function lowerRoleCannotTouchFounder(actor, target, req) {
+        return String(target?.role || '').toLowerCase() === 'founder'
+            && String(actor?.role || '').toLowerCase() !== 'founder'
+            && !validFounderAssertionFromRequest(req || {});
+    }
+
     async function updateUserRow(sql, params, allowProtected) {
         if (!allowProtected) {
             await query(sql, params);
@@ -261,6 +271,9 @@ const authenticate = sessionAuth(getTenant);
         if (founderChangeBlocked(req, target)) {
             return res.status(403).json({ error: 'protected_founder' });
         }
+        if (lowerRoleCannotTouchFounder(viewer, target, req)) {
+            return res.status(403).json({ error: 'forbidden' });
+        }
         const nextStatus = String((req.body || {}).status || '').toLowerCase();
         if (!PROFILE_STATUSES.has(nextStatus)) {
             return res.status(400).json({ error: 'invalid_status' });
@@ -300,6 +313,9 @@ const authenticate = sessionAuth(getTenant);
         if (!target) return res.status(404).json({ error: 'user_not_found' });
         if (founderChangeBlocked(req, target)) {
             return res.status(403).json({ error: 'protected_founder' });
+        }
+        if (lowerRoleCannotTouchFounder(viewer, target, req)) {
+            return res.status(403).json({ error: 'forbidden' });
         }
 
         const { sanctions } = req.body || {};

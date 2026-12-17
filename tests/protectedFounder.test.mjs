@@ -49,6 +49,12 @@ record("perfil y contraseña de la protegida sólo responden a su sesión o a la
     && social.includes("validFounderAssertionFromRequest(req)")
     && social.includes("SET @prisma_allow_protected_founder_change = 1"));
 
+record("ningún rol inferior toca a un Founder: guarda por objetivo en moderación y perfil (§238)",
+    (moderation.match(/lowerRoleCannotTouchFounder\(viewer, target, req\)/g) || []).length === 2
+    && moderation.includes("String(actor?.role || '').toLowerCase() !== 'founder'")
+    && (social.match(/founderTargetBlocked\(target, req\.sessionUser, req\)/g) || []).length === 2
+    && social.includes("String(target.role || '').toLowerCase() !== 'founder'"));
+
 record("la ruta de rol resuelve el actor desde la sesión, no desde el body (§237)",
     moderation.includes("const viewer = req.sessionUser || await userByUsername(req.tenant.id, creator)"));
 
