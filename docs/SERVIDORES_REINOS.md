@@ -88,6 +88,15 @@
   verificar la aserción server-side con `verifyGlobalFounderAssertion()`,
   porque un cliente siempre puede mintar un username en local. Si la
   clave del emisor rota, hay que re-embeber la nueva pública y recompilar.
+- **Fila protegida por reino (§236):** la cuenta sembrada como fundadora
+  de cada reino nace `is_protected_founder = 1`; triggers (migración 018)
+  y guardas de API impiden borrarla o cambiarle rol/estado/username/
+  password sin sesión propia o aserción firmada verificada por ese reino
+  (cabecera `x-prisma-founder-assertion` + pública configurada). Pueden
+  existir otros fundadores locales sin marca. Contra quien tenga root de
+  la BD no hay inmunidad de fila posible (verificado: `TRUNCATE` plano
+  falla por FKs, pero con `FOREIGN_KEY_CHECKS=0` vacía): la defensa es
+  usuario de app sin `DROP`, backups fuera del host y resiembra.
 
 ## Base de datos de referencia para crear servidores (§4)
 

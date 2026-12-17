@@ -81,6 +81,15 @@ async function seedUsers(serverId, profile) {
         );
         ids.set(seed.username, rows[0].id);
     }
+    // La cuenta fundadora de este reino nace protegida (§236): la fila
+    // del fundador del perfil no puede eliminarse ni bajar de rol/estado
+    // por API ni por SQL directo (triggers de la migración 018). Otros
+    // fundadores locales no llevan la marca: el rol no es único.
+    const founderUsername = profile === 'prod' ? FOUNDER_USERNAME : 'dev';
+    const founderId = ids.get(founderUsername);
+    if (founderId) {
+        await query('UPDATE users SET is_protected_founder = 1 WHERE id = ?', [founderId]);
+    }
     return ids;
 }
 

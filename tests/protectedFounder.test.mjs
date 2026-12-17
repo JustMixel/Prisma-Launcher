@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+
+let failed = false;
+
+function record(name, ok, detail = null) {
+    console.log(`${ok ? "ok" : "FAIL"} ${name}`);
+    if (!ok) {
+        if (detail) console.log(`   ${detail}`);
+        failed = true;
+    }
+}
+
+function source(relativePath) {
+    return readFileSync(new URL(relativePath, import.meta.url), "utf8");
+}
+
+const migration = source("../server/db/mysql/migrations/018_protected_founder.sql");
+const seed = source("../server/db/mysql/seedFromMock.mjs");
+const moderation = source("../server/Routes/mysqlModerationRoutes.js");
+const social = source("../server/Routes/mysqlSocialRoutes.js");
+const founderUtil = source("../server/utils/globalFounder.js");
+
+record("la migración 018 marca la fila fundadora y bloquea UPDATE/DELETE por trigger",
+    migration.includes("ADD COLUMN is_protected_founder")
+    && migration.includes("trg_users_protected_update")
+    && migration.includes("trg_users_protected_delete")
+    && migration.includes("SIGNAL SQLSTATE '45000'")
+    && migration.includes("@prisma_allow_protected_founder_change")
+    && migration.includes("TRUNCATE TABLE no dispara triggers"));
+
+record("el rol no es único: la protección es de la fila marcada, no del rol Founder",
+    migration.includes("username = 'dev' AND role = 'Founder'")
+    && seed.includes("is_protected_founder = 1")
+    && seed.includes("profile === 'prod' ? FOUNDER_USERNAME : 'dev'")
+    && !migration.includes("UNIQUE KEY") && !migration.includes("UNIQUE("));
+
+const blocks = (text) => (text.match(/protected_founder/g) || []).length;
+
+record("las rutas de moderación bloquean estado, sanciones y rol sin aserción firmada",
+    blocks(moderation) >= 3
+    && moderation.includes("founderChangeBlocked(req, target)")
+    && moderation.includes("validFounderAssertionFromRequest(req)")
+    && moderation.includes("SET @prisma_allow_protected_founder_change = 1")
+    && moderation.includes("getPool().getConnection()"));
+
+record("perfil y contraseña de la protegida sólo responden a su sesión o a la aserción",
+    blocks(social) >= 2
+    && social.includes("req.sessionUser.id !== target.id")
+    && social.includes("validFounderAssertionFromRequest(req)")
+    && social.includes("SET @prisma_allow_protected_founder_change = 1"));
+
+record("la cabecera de aserción se verifica server-side contra la pública del reino",
+    founderUtil.includes("x-prisma-founder-assertion")
+    && founderUtil.includes("verifyGlobalFounderAssertion(String(header).trim(), options)"));
+
+if (failed) {
+    process.exit(1);
+}
+console.log("protected founder ok");

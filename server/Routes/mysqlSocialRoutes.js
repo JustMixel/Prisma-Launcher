@@ -1,6 +1,7 @@
 import express from 'express';
 import { marked } from 'marked';
-import { query } from '../db/mysql/pool.js';
+import { getPool, query } from '../db/mysql/pool.js';
+import { validFounderAssertionFromRequest } from '../utils/globalFounder.js';
 import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRole } from '../utils/sessionAuth.js';
 import { hashPassword, toPublicUser, verifyPassword } from '../services/authService.js';
 import { socialErrorStatus } from '../services/socialService.js';
@@ -1463,6 +1464,12 @@ const authenticate = sessionAuth(getTenant);
         if (!canManageProfile(target, req.sessionUser)) {
             return res.status(403).json({ error: 'forbidden' });
         }
+        // Cuenta fundadora protegida (§236): sólo ella misma (o una
+        // aserción firmada válida) puede editarla; otro gestor, no.
+        if (target.is_protected_founder && req.sessionUser.id !== target.id
+            && !validFounderAssertionFromRequest(req)) {
+            return res.status(403).json({ error: 'protected_founder' });
+        }
         const { displayName, avatar, banner, bio, privacy } = req.body || {};
         if (typeof bio === 'string' && bio.trim() && bio.length > PROFILE_BIO_MAX) {
             return res.status(400).json({ error: 'invalid_bio' });
@@ -1525,6 +1532,10 @@ const authenticate = sessionAuth(getTenant);
         if (!canManageProfile(target, req.sessionUser)) {
             return res.status(403).json({ error: 'forbidden' });
         }
+        if (target.is_protected_founder && req.sessionUser.id !== target.id
+            && !validFounderAssertionFromRequest(req)) {
+            return res.status(403).json({ error: 'protected_founder' });
+        }
         const { currentPassword, newPassword } = req.body || {};
         if (typeof currentPassword !== 'string' || !(await verifyPassword(currentPassword, target.password_hash))) {
             return res.status(400).json({ error: 'invalid_current_password' });
@@ -1532,7 +1543,21 @@ const authenticate = sessionAuth(getTenant);
         if (typeof newPassword !== 'string' || newPassword.length < 6) {
             return res.status(400).json({ error: 'invalid_new_password' });
         }
-        await query('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(newPassword), target.id]);
+        const newHash = await hashPassword(newPassword);
+        if (target.is_protected_founder) {
+            // El trigger de la migración 018 exige la variable por
+            // conexión: aquí ya se verificó identidad (sesión propia o
+            // aserción firmada) y la contraseña actual.
+            const conn = await getPool().getConnection();
+            try {
+                await conn.query('SET @prisma_allow_protected_founder_change = 1');
+                await conn.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, target.id]);
+            } finally {
+                conn.release();
+            }
+        } else {
+            await query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, target.id]);
+        }
         return res.json({ ok: true });
     });
 

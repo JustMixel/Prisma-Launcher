@@ -29,6 +29,14 @@ nada. Sembrar es idempotente: correrlo dos veces no duplica.
 > `PRISMA_FOUNDER_SIGNING_KEY_PATH` (generación:
 > `scripts/generate-founder-key.mjs`). Un reino externo con un `dev`
 > local ya **no** es fundador global por ese hecho.
+>
+> **Fila protegida (§236):** la siembra marca la fila del fundador con
+> `is_protected_founder = 1` (migración 018); triggers de BD + guardas de
+> API impiden eliminarla o cambiar rol/estado/username/password salvo
+> sesión propia o aserción firmada válida. Otras cuentas con rol
+> `Founder` existen sin marca y funcionan normal. `TRUNCATE` plano falla
+> por las FKs (1701), pero con root y `FOREIGN_KEY_CHECKS=0` sí vacía:
+> la defensa en producción es usuario de app sin `DROP` + backups.
 
 ## Sembrar un reino nuevo
 

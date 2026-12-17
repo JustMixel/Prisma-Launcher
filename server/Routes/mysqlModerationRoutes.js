@@ -1,6 +1,7 @@
 import express from 'express';
-import { query } from '../db/mysql/pool.js';
+import { getPool, query } from '../db/mysql/pool.js';
 import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRole } from '../utils/sessionAuth.js';
+import { validFounderAssertionFromRequest } from '../utils/globalFounder.js';
 import { toIsoDateTime } from '../utils/serverDates.js';
 import { toPublicUser } from '../services/authService.js';
 
@@ -93,6 +94,28 @@ const authenticate = sessionAuth(getTenant);
             return null;
         }
         return viewer;
+    }
+
+    // Cuenta fundadora protegida (§236): sin una aserción firmada válida
+    // del emisor oficial, ni otro fundador local puede tocar su estado,
+    // sanciones o rol por API. Con aserción, el UPDATE va en una conexión
+    // con la variable que los triggers de la migración 018 aceptan.
+    function founderChangeBlocked(req, target) {
+        return Boolean(target?.is_protected_founder) && !validFounderAssertionFromRequest(req);
+    }
+
+    async function updateUserRow(sql, params, allowProtected) {
+        if (!allowProtected) {
+            await query(sql, params);
+            return;
+        }
+        const conn = await getPool().getConnection();
+        try {
+            await conn.query('SET @prisma_allow_protected_founder_change = 1');
+            await conn.query(sql, params);
+        } finally {
+            conn.release();
+        }
     }
 
     async function recordModeration({ serverId, action, targetType, targetId, targetKey, targetName, by, meta = {} }) {
@@ -235,16 +258,20 @@ const authenticate = sessionAuth(getTenant);
         if (viewer.id === target.id) {
             return res.status(400).json({ error: 'cannot_sanction_self' });
         }
+        if (founderChangeBlocked(req, target)) {
+            return res.status(403).json({ error: 'protected_founder' });
+        }
         const nextStatus = String((req.body || {}).status || '').toLowerCase();
         if (!PROFILE_STATUSES.has(nextStatus)) {
             return res.status(400).json({ error: 'invalid_status' });
         }
 
-        await query(
+        await updateUserRow(
             `UPDATE users SET status = ?,
              activated_at = CASE WHEN ? = 'active' THEN COALESCE(activated_at, UTC_TIMESTAMP(3)) ELSE NULL END
              WHERE id = ?`,
-            [nextStatus, nextStatus, target.id]
+            [nextStatus, nextStatus, target.id],
+            Boolean(target.is_protected_founder)
         );
         await recordModeration({
             serverId: req.tenant.id,
@@ -271,6 +298,9 @@ const authenticate = sessionAuth(getTenant);
 
         const target = await resolveUser(req.tenant.id, req.params.userId);
         if (!target) return res.status(404).json({ error: 'user_not_found' });
+        if (founderChangeBlocked(req, target)) {
+            return res.status(403).json({ error: 'protected_founder' });
+        }
 
         const { sanctions } = req.body || {};
         if (!sanctions || typeof sanctions !== 'object' || Array.isArray(sanctions)) {
@@ -487,12 +517,15 @@ const authenticate = sessionAuth(getTenant);
         if (viewer.id === target.id) {
             return res.status(400).json({ error: 'cannot_change_own_role' });
         }
+        if (founderChangeBlocked(req, target)) {
+            return res.status(403).json({ error: 'protected_founder' });
+        }
         const nextRole = String(role || '').toLowerCase();
         if (nextRole !== 'administrator' && nextRole !== 'member') {
             return res.status(400).json({ error: 'invalid_role' });
         }
 
-        await query('UPDATE users SET role = ? WHERE id = ?', [nextRole, target.id]);
+        await updateUserRow('UPDATE users SET role = ? WHERE id = ?', [nextRole, target.id], Boolean(target.is_protected_founder));
         const updated = await resolveUser(req.tenant.id, target.id);
         const all = await query(
             'SELECT * FROM users WHERE server_id = ? AND deleted_at IS NULL ORDER BY username',

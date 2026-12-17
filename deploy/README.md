@@ -12,6 +12,16 @@ Toda la configuración vive en `server/.env` (formato en
 si falta `MYSQL_PASSWORD` o si `PORT` no es un entero válido (§230).
 Nunca se commitea `server/.env`.
 
+**Privilegios mínimos en producción (§236):** el usuario MySQL de la app
+no debe ser `root` ni tener `DROP` (en MySQL, `TRUNCATE TABLE` exige
+`DROP`): basta `SELECT, INSERT, UPDATE, DELETE` sobre `prisma_launcher`
+con grants por tabla para migraciones sólo durante el despliegue. Así,
+ni un proceso comprometido de la app puede vaciar tablas, y la cuenta
+fundadora protegida (triggers de la migración 018) ni siquiera puede
+tocarse con `UPDATE`/`DELETE` directos. Quien sí tenga root del host/BD
+puede siempre borrarlo todo: contra eso defienden las copias fuera del
+host y la resiembra idempotente del fundador.
+
 ## Opción A — Docker Compose (recomendada)
 
 Desde la raíz del repo, con `MYSQL_PASSWORD` en el entorno o en

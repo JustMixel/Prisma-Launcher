@@ -94,6 +94,18 @@ export function parseAssertionClaims(assertion) {
     }
 }
 
+// Lee la aserción de la cabecera x-prisma-founder-assertion y la
+// verifica server-side (§236). La usa la protección de la cuenta
+// fundadora: sin aserción válida (o sin pública configurada en este
+// reino), la cuenta protegida no se toca por API.
+export function validFounderAssertionFromRequest(req, options = {}) {
+    const header = typeof req?.get === 'function'
+        ? req.get('x-prisma-founder-assertion')
+        : req?.headers?.['x-prisma-founder-assertion'];
+    if (!header) return null;
+    return verifyGlobalFounderAssertion(String(header).trim(), options);
+}
+
 // Verifica firma, emisor, alcance y expiración. Devuelve los claims o null.
 export function verifyGlobalFounderAssertion(assertion, options = {}) {
     const env = options.env || process.env;

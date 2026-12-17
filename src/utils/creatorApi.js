@@ -92,6 +92,7 @@ export const API_ERRORS = {
     missing_media: "Agregá al menos una imagen o un video.",
     media_not_found: "Esa publicación ya no está disponible.",
     dlc_not_found: "Ese DLC ya no está disponible.",
+    protected_founder: "La cuenta fundadora protegida no se puede modificar.",
     invalid_current_password: "La contraseña actual no coincide.",
     invalid_new_password: "La contraseña nueva debe tener al menos 6 caracteres."
 };
