@@ -299,8 +299,8 @@ record("Nuevo proyecto vuelve al formulario sin overlay",
     !creatorSource.includes("dashboardOpen") &&
     !creatorSource.includes("PrismaDashboardManager"));
 record("dashboard es vista principal con autorización real",
-    configSource.includes("Abrir dashboard") &&
-    configSource.includes("acceso al dashboard") &&
+    configSource.includes('t("config.openDashboard")') &&
+    configSource.includes('t("config.roleAccess"') &&
     appSource.includes('activeTab === "dashboard"') &&
     appSource.includes("<PrismaDashboardManager") &&
     appSource.includes("await selectStorageRole(activeRole)") &&

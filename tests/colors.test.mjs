@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { translate } from "../src/utils/i18n.js";
 import {
     assessThemeHarmony,
     buildHarmonyPalette,
@@ -265,13 +266,13 @@ record("los overrides manuales se filtran por separado", Object.keys(manualFilte
 
 const config = readFileSync(new URL("../src/components/Configuration.jsx", import.meta.url), "utf8");
 record("configuración expone scroll horizontal con controles", config.includes("theme-carousel") && config.includes("theme-viewport") && config.includes("scrollTheme"));
-record("configuración tiene controles de izquierda y derecha", config.includes("Ver temas anteriores") && config.includes("Ver temas siguientes"));
+record("configuración tiene controles de izquierda y derecha", config.includes("config.prevThemes") && config.includes("config.nextThemes"));
 record("configuración ya no usa el slider anterior", !config.includes("theme-slider"));
-record("configuración expone selector de color personalizado", config.includes("Elegir color de tema personalizado") && config.includes("HexColorInput"));
+record("configuración expone selector de color personalizado", config.includes("config.chooseCustomTheme") && config.includes("HexColorInput"));
 
 const inventedLabels = ["Prisma", "Sangre", "Fuego", "Cielo"];
 record("los presets usan nombres reales de color", THEME_PRESETS.every((preset) => !inventedLabels.includes(preset.label)));
-record("PERSONALIZADO es el primer elemento del slider", config.includes('{ id: "custom", label: "PERSONALIZADO", value: activeThemeColor }'));
+record("PERSONALIZADO es el primer elemento del slider", config.includes('{ id: "custom", label: t("config.customTheme"), value: activeThemeColor }'));
 record("el índice activo compensa el desplazamiento del custom", config.includes("presetIndex >= 0 ? presetIndex + 1 : 0"));
 record("el picker personalizado salió de debajo del slider", !config.includes("theme-picker-row") && !config.includes("Color personalizado"));
 
@@ -281,14 +282,14 @@ record("tarjetas del slider achicadas verticalmente", /\.theme-card\s*\{[^}]*hei
 record("el selector conserva los overrides manuales", config.includes("manualOverridesFrom(colorOverrides)"));
 record("el reseteo por grupo respeta manuales y followTheme", config.includes("entry.deriveFrom || isManualEntry(group, entry)"));
 record("el picker del sub-color 1 de Textos cambia el tema", config.includes("entry.accent || entry.followTheme"));
-record("la UI distingue secciones mixtas", config.includes('? "Mixto"'));
-record("cada sección tiene su botón de restablecer", config.includes("Restablecer ${group.label}"));
+record("la UI distingue secciones mixtas", config.includes('? t("config.labelMixed")'));
+record("cada sección tiene su botón de restablecer", config.includes('resetGroupButton", { label: group.label }'));
 record("el reseteo general usa el tema actual", config.includes("buildThemePalette(activeThemeColor)"));
 record("seleccionar el preset publicado aplica sus overrides exactos", config.includes("const palette = paletteFor(color);")
     && config.includes("const preset = findThemePreset(color);")
     && config.includes("overrides: { ...preset.overrides }"));
 record("restaurar el original vuelve al preset publicado", config.includes("handleThemeColorChange(DEFAULT_THEME_PRESET.value)")
-    && config.includes("Tema ${DEFAULT_THEME_PRESET.label} restaurado."));
+    && config.includes('themeRestored", { label: DEFAULT_THEME_PRESET.label }'));
 record("los encabezados usan su propio subcolor", /\.card h2\s*\{[^}]*color: var\(--c-encabezado-1/s.test(css));
 record("el borde de las tarjetas usa el grupo manual", /\.card\s*\{[^}]*border: 1px solid var\(--c-recuadro-1/s.test(css));
 record("los recuadros del inventario usan el grupo manual", /\.color-group\s*\{[^}]*border: 1px solid var\(--c-recuadro-1[^}]*background-color: var\(--c-recuadro-2/s.test(css));
@@ -383,7 +384,8 @@ record("los botones de cancelación confirmados usan Color 9",
     /\.cancel-btn\s*\{[^}]*--c-boton-7/s.test(creatorCss)
     && /\.download-cancel-btn\s*\{[^}]*--c-boton-7/s.test(modViewCss)
     && /\.danger\s*\{[^}]*--c-boton-7/s.test(dashboardCss));
-record("la configuración menciona cajas de texto en el contrato de tema", config.includes("botones, iconos y cajas de texto no cambian"));
+record("la configuración menciona cajas de texto en el contrato de tema",
+    config.includes('t("config.themeApplied"') && translate("es", "config.themeApplied", { hex: "#ABCDEF" }).includes("cajas de texto no cambian"));
 
 record("la luminosidad sRGB sigue la curva WCAG", relativeLuminance("#ffffff") === 1
     && Math.abs(relativeLuminance("#000000")) < 1e-9
@@ -455,10 +457,10 @@ record("la normalización de overrides ignora claves y valores inválidos", Obje
     "c-boton-3": "#ffffff"
 })).length === 1 && normalizeHexColor("#ABCDEF") === "#abcdef" && isValidHexColor("naranja") === false);
 record("el rediseño conserva carrusel, acordeones y biblioteca", [
-    "Ver temas anteriores",
-    "Ver temas siguientes",
-    "Galería de temas",
-    "Inventario de colores",
+    "config.prevThemes",
+    "config.nextThemes",
+    "config.themesGallery",
+    "config.colorsInventory",
     "color-group-toggle",
     "token-card",
     "ThemeManager"

@@ -2529,3 +2529,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** registro nuevo en `tests/i18n.test.mjs` (es/en/de/pt/ja/ar); `tests/testingReports.test.mjs` actualizado en 13 guardas a las claves vigentes.
 - **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
 - **Checklist §4:** el ítem i18n se reescribe sin `TestingReports`; sigue abierto por Creator (proyectos/grupos) y cuerpo de Configuración/colores.
+
+## 247. i18n del cuerpo de Configuración (Configuration.jsx) (§4, tanda 247)
+
+- **Alcance:** `src/components/Configuration.jsx` completo: 117 claves `config.*` nuevas × 15 idiomas (paridad verificada), incluidas las etiquetas de los cinco checks de contraste, los cinco estados de token con sus notas, avisos de temas y biblioteca, pestañas internas de Apariencia, controles de fondo/gradiente/imagen, niveles A/B/C del rediseño de colores, sección Acerca de y tab Dev. `HexColorInput` usa el hook para su aria-label. Sin texto visible en español residual en el archivo.
+- **Contratos:** `tests/colors.test.mjs` (6 guardas) y `tests/sigv4.test.mjs` (1) actualizados a las claves vigentes; `translate` importado en `colors.test.mjs` para verificar el mensaje del contrato de tema.
+- **Verificación:** `npm test` ✅ exit 0 completo, `npm run build` ✅.
+- **Resto declarado en el ítem §4:** las etiquetas de datos de `colors.js`/`colorHarmony.js` que pinta la tab Apariencia, los paneles hijos de ajustes y Creator.

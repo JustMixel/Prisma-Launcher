@@ -62,6 +62,7 @@ function clamp(value, min, max)
 
 function HexColorInput({ value, onChange, compact = false })
 {
+    const { t } = useLanguage();
     const [draft, setDraft] = useState(value);
 
     useEffect(() => {
@@ -87,7 +88,7 @@ function HexColorInput({ value, onChange, compact = false })
             onBlur={() => setDraft(value)}
             spellCheck={false}
             maxLength={7}
-            aria-label="Color en hexadecimal"
+            aria-label={t("config.hexAria")}
         />
     );
 }
@@ -129,7 +130,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
     const presetIndex = THEME_PRESETS.findIndex((preset) => preset.value === activeThemeColor
         && (!preset.overrides || Object.entries(preset.overrides).every(([cssVar, value]) => colorOverrides[cssVar] === value)));
     const themeStops = [
-        { id: "custom", label: "PERSONALIZADO", value: activeThemeColor },
+        { id: "custom", label: t("config.customTheme"), value: activeThemeColor },
         ...THEME_PRESETS
     ];
     const themeIndex = presetIndex >= 0 ? presetIndex + 1 : 0;
@@ -151,7 +152,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         });
 
     const variantOptions = useMemo(() => getThemeVariants(variantBase), [variantBase]);
-    const variantLabel = variantOptions.find((option) => option.id === activeVariantId)?.label || "Original";
+    const variantLabel = variantOptions.find((option) => option.id === activeVariantId)?.label || t("config.originalVariant");
 
     function paletteFor(color)
     {
@@ -205,7 +206,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
 
         return [
             evaluateContrast({
-                label: "Texto principal sobre panel",
+                label: t("config.contrastMain"),
                 foreground: valueOf("--c-gris-15"),
                 background: panel,
                 required: 4.5,
@@ -213,7 +214,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 surfaceToken: "--c-gris-4"
             }),
             evaluateContrast({
-                label: "Texto secundario sobre panel",
+                label: t("config.contrastSecondary"),
                 foreground: valueOf("--c-gris-13"),
                 background: panel,
                 required: 4.5,
@@ -221,7 +222,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 surfaceToken: "--c-gris-4"
             }),
             evaluateContrast({
-                label: "Encabezado sobre panel",
+                label: t("config.contrastHeading"),
                 foreground: valueOf("--c-encabezado-1"),
                 background: panel,
                 required: 3,
@@ -229,7 +230,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 surfaceToken: "--c-gris-4"
             }),
             evaluateContrast({
-                label: "Texto de botón",
+                label: t("config.contrastButton"),
                 foreground: valueOf("--c-boton-3"),
                 background: button,
                 required: 4.5,
@@ -237,7 +238,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 surfaceToken: "--c-boton-1"
             }),
             evaluateContrast({
-                label: "Texto dentro de campos",
+                label: t("config.contrastField"),
                 foreground: valueOf("--c-caja-texto-3"),
                 background: field,
                 required: 4.5,
@@ -273,7 +274,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         try {
             const savedPath = await invoke("save_background_image", { path });
             onSettingChange(SETTINGS_KEYS.customBackgroundImage, savedPath);
-            setNotice("Fondo actualizado.");
+            setNotice(t("config.backgroundUpdated"));
         } catch (backgroundError) {
             setError(String(backgroundError));
         } finally {
@@ -310,7 +311,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             setActiveVariantId("original");
         }
         setError("");
-        setNotice(`Tema ${color.toUpperCase()} aplicado. El Sub-color 1 de Textos sigue el tema y los otros diez reconstruyen su escala; botones, iconos y cajas de texto no cambian.`);
+        setNotice(t("config.themeApplied", { hex: color.toUpperCase() }));
     }
 
     function applyVariantTheme(hex, variantId, message)
@@ -327,7 +328,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         applyVariantTheme(
             option.value,
             option.id,
-            `Variante ${option.label} aplicada sobre ${variantBase.toUpperCase()}.`
+            t("config.variantApplied", { label: option.label, hex: variantBase.toUpperCase() })
         );
     }
 
@@ -342,7 +343,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         applyVariantTheme(
             shifted,
             "original",
-            `Acento ${delta > 0 ? "aclarado" : "oscurecido"} sin tocar los grupos manuales.`
+            delta > 0 ? t("config.accentLightened") : t("config.accentDarkened")
         );
     }
 
@@ -352,7 +353,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         applyVariantTheme(
             analogous?.colors[0] || variantBase,
             "original",
-            "Armonía análoga recuperada desde el color base."
+            t("config.harmonyRecovered")
         );
     }
 
@@ -365,7 +366,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             SETTINGS_KEYS.colorOverrides,
             JSON.stringify({ ...colorOverrides, [check.token]: check.suggestion })
         );
-        setNotice(`Contraste corregido en ${check.token}: ${check.suggestion.toUpperCase()}.`);
+        setNotice(t("config.contrastFixed", { token: check.token, hex: check.suggestion.toUpperCase() }));
     }
 
     function persistSavedThemes(next)
@@ -376,11 +377,11 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
     function handleSaveTheme(name)
     {
         if (savedThemes.length >= MAX_SAVED_THEMES) {
-            setNotice(`La biblioteca admite hasta ${MAX_SAVED_THEMES} temas.`);
+            setNotice(t("config.libraryLimit", { max: MAX_SAVED_THEMES }));
             return false;
         }
         const theme = createSavedTheme({
-            name: name || `Tema ${savedThemes.length + 1}`,
+            name: name || t("config.defaultThemeName", { n: savedThemes.length + 1 }),
             themeColor: activeThemeColor,
             accentColor: settings.accentColor || activeThemeColor,
             colorOverrides,
@@ -388,7 +389,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         });
         persistSavedThemes([theme, ...savedThemes]);
         setSelectedThemeId(theme.id);
-        setNotice(`Tema ${theme.name} guardado en la biblioteca.`);
+        setNotice(t("config.themeSaved", { name: theme.name }));
         return true;
     }
 
@@ -404,7 +405,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             colorOverrides,
             variant: activeVariantId
         }));
-        setNotice(`Tema ${current.name} actualizado con la configuración vigente.`);
+        setNotice(t("config.themeUpdated", { name: current.name }));
     }
 
     function handleApplySavedTheme(theme)
@@ -416,13 +417,13 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         setVariantBase(theme.themeColor);
         setActiveVariantId(theme.variant);
         setError("");
-        setNotice(`Tema ${theme.name} aplicado.`);
+        setNotice(t("config.themeAppliedShort", { name: theme.name }));
     }
 
     function handleRenameSavedTheme(id, name)
     {
         persistSavedThemes(updateSavedTheme(savedThemes, id, { name }));
-        setNotice(`Tema renombrado a ${name}.`);
+        setNotice(t("config.themeRenamed", { name }));
     }
 
     function handleDuplicateSavedTheme(id)
@@ -432,7 +433,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             return;
         }
         persistSavedThemes(next);
-        setNotice("Tema duplicado.");
+        setNotice(t("config.themeDuplicated"));
     }
 
     function handleDeleteSavedTheme(id)
@@ -441,14 +442,14 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         if (selectedThemeId === id) {
             setSelectedThemeId(null);
         }
-        setNotice("Tema eliminado de la biblioteca.");
+        setNotice(t("config.themeDeleted"));
     }
 
     function handleRestoreOriginal()
     {
         handleThemeColorChange(DEFAULT_THEME_PRESET.value);
         setSelectedThemeId(null);
-        setNotice(`Tema ${DEFAULT_THEME_PRESET.label} restaurado.`);
+        setNotice(t("config.themeRestored", { label: DEFAULT_THEME_PRESET.label }));
     }
 
     function handleColorChange(entry, value)
@@ -501,7 +502,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             delete next[entry.cssVar];
         }
         onSettingChange(SETTINGS_KEYS.colorOverrides, JSON.stringify(next));
-        setNotice(`${entry.label} restablecido.`);
+        setNotice(t("config.entryReset", { label: entry.label }));
     }
 
     function handleToggleGroup(groupId)
@@ -512,18 +513,18 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
     function tokenStatus(group, entry)
     {
         if (entry.accent) {
-            return { label: "Vinculado", level: "linked", note: "Cambia el color principal del tema." };
+            return { label: t("config.statusLinked"), level: "linked", note: t("config.noteAccent") };
         }
         if (entry.deriveFrom) {
-            return { label: "Derivado", level: "derived", note: "Se calcula desde el Sub-color 1 de Amarillo." };
+            return { label: t("config.statusDerived"), level: "derived", note: t("config.noteDerived") };
         }
         if (entry.followTheme) {
-            return { label: "Vinculado", level: "linked", note: "Toma el color elegido de forma exacta." };
+            return { label: t("config.statusLinked"), level: "linked", note: t("config.noteLinked") };
         }
         if (entry.followThemeScale || !isManualEntry(group, entry)) {
-            return { label: "Automático", level: "automatic", note: "Se reconstruye con el tema; conserva su posición de luminosidad." };
+            return { label: t("config.statusAutomatic"), level: "automatic", note: t("config.noteAutomatic") };
         }
-        return { label: "Manual", level: "manual", note: "Independiente del color principal." };
+        return { label: t("config.statusManual"), level: "manual", note: t("config.noteManual") };
     }
 
     function handleGradientChange(part, value)
@@ -557,7 +558,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         }
 
         onSettingChange(SETTINGS_KEYS.colorOverrides, JSON.stringify(next));
-        setNotice(`${group.label} restablecido.`);
+        setNotice(t("config.entryReset", { label: group.label }));
     }
 
     function handleResetAllColors()
@@ -568,7 +569,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         onSettingChange(SETTINGS_KEYS.colorOverrides, JSON.stringify(palette.overrides));
         onSettingChange(SETTINGS_KEYS.accentColor, palette.accent);
         onSettingChange(SETTINGS_KEYS.themeColor, palette.accent);
-        setNotice("Todas las secciones se restablecieron al tema actual.");
+        setNotice(t("config.allReset"));
     }
 
 
@@ -580,7 +581,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
         setNotice("");
         try {
             await selectStorageRole(role);
-            setNotice(`Rol ${roleLabel(role)} autorizado en el Worker.`);
+            setNotice(t("config.roleAuthorized", { label: roleLabel(role) }));
         } catch (roleError) {
             setError(roleError.message);
         }
@@ -631,35 +632,35 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                         type="button"
                         onClick={() => setAparienciaTab("colores")}
                     >
-                        Colores
+                        t("config.tabColors")
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "fondo" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("fondo")}
                     >
-                        Imagen de fondo
+                        t("config.tabBackground")
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "fuentes" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("fuentes")}
                     >
-                        Fuentes
+                        t("config.tabFonts")
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "filtros" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("filtros")}
                     >
-                        Filtros
+                        t("config.tabFilters")
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "escritorio" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("escritorio")}
                     >
-                        Escritorio
+                        t("config.tabDesktop")
                     </button>
                 </div>
 
@@ -678,12 +679,12 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 ) : aparienciaTab === "fondo" ? (
                     <div className={styles["tab-panel"]}>
                         <div className={styles["setting-block"]}>
-                            <span className={styles["label"]}>Tipo de fondo</span>
+                            <span className={styles["label"]}>{t("config.backgroundType")}</span>
                             <div className={styles["segmented"]}>
                                 {[
-                                    { value: "solid", label: "Color sólido" },
-                                    { value: "gradient", label: "Gradiente" },
-                                    { value: "image", label: "Imagen" }
+                                    { value: "solid", label: t("config.solidColor") },
+                                    { value: "gradient", label: t("config.gradient") },
+                                    { value: "image", label: t("config.imageOption") }
                                 ].map((option) => (
                                     <button
                                         key={option.value}
@@ -699,40 +700,40 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
 
                         {settings.backgroundType === "solid" && (
                             <div className={styles["setting-block"]}>
-                                <span className={styles["label"]}>Color de fondo</span>
+                                <span className={styles["label"]}>{t("config.backgroundColor")}</span>
                                 <div className={styles["color-row"]}>
                                     <input
                                         className={styles["color-picker"]}
                                         type="color"
                                         value={settings.customBackgroundColor || "#121212"}
                                         onChange={(event) => onSettingChange(SETTINGS_KEYS.customBackgroundColor, event.target.value)}
-                                        aria-label="Elegir color de fondo"
+                                        aria-label={t("config.chooseBackgroundColor")}
                                     />
                                     <HexColorInput
                                         value={settings.customBackgroundColor || "#121212"}
                                         onChange={(hex) => onSettingChange(SETTINGS_KEYS.customBackgroundColor, hex)}
                                     />
                                 </div>
-                                <p className={styles["hint"]}>Color plano que cubre el área principal del launcher.</p>
+                                <p className={styles["hint"]}>{t("config.solidHint")}</p>
                             </div>
                         )}
 
                         {settings.backgroundType === "gradient" && (
                             <div className={styles["setting-block"]}>
-                                <span className={styles["label"]}>Gradiente</span>
+                                <span className={styles["label"]}>{t("config.gradientLabel")}</span>
                                 <div
                                     className={styles["gradient-preview"]}
                                     style={{ backgroundImage: `linear-gradient(${settings.customGradient.angle}deg, ${settings.customGradient.from}, ${settings.customGradient.to})` }}
                                 ></div>
                                 <div className={styles["gradient-row"]}>
                                     <div className={styles["gradient-stop"]}>
-                                        <span>Desde</span>
+                                        <span>{t("config.from")}</span>
                                         <input
                                             className={styles["color-picker"]}
                                             type="color"
                                             value={settings.customGradient.from}
                                             onChange={(event) => handleGradientChange("from", event.target.value)}
-                                            aria-label="Color inicial del gradiente"
+                                            aria-label={t("config.gradientFromAria")}
                                         />
                                         <HexColorInput
                                             value={settings.customGradient.from}
@@ -740,13 +741,13 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                         />
                                     </div>
                                     <div className={styles["gradient-stop"]}>
-                                        <span>Hasta</span>
+                                        <span>{t("config.to")}</span>
                                         <input
                                             className={styles["color-picker"]}
                                             type="color"
                                             value={settings.customGradient.to}
                                             onChange={(event) => handleGradientChange("to", event.target.value)}
-                                            aria-label="Color final del gradiente"
+                                            aria-label={t("config.gradientToAria")}
                                         />
                                         <HexColorInput
                                             value={settings.customGradient.to}
@@ -755,7 +756,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                     </div>
                                 </div>
                                 <div className={styles["angle-row"]}>
-                                    <label htmlFor="gradient-angle">Ángulo</label>
+                                    <label htmlFor="gradient-angle">{t("config.angle")}</label>
                                     <input
                                         id="gradient-angle"
                                         type="range"
@@ -769,13 +770,13 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                     />
                                     <span className={styles["angle-value"]}>{settings.customGradient.angle}°</span>
                                 </div>
-                                <p className={styles["hint"]}>Mezcla dos colores en la dirección indicada por el ángulo (0° = hacia arriba).</p>
+                                <p className={styles["hint"]}>{t("config.gradientHint")}</p>
                             </div>
                         )}
 
                         {settings.backgroundType === "image" && (
                             <div className={styles["setting-block"]}>
-                                <label className={styles["label"]} htmlFor="custom-background">Imagen de fondo</label>
+                                <label className={styles["label"]} htmlFor="custom-background">{t("config.backgroundImage")}</label>
                                 <div className={styles["name-row"]}>
                                     <input
                                         id="custom-background"
@@ -783,14 +784,14 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                         type="text"
                                         value={settings.customBackgroundImage || ""}
                                         readOnly
-                                        placeholder="Ninguna imagen seleccionada"
+                                        placeholder={t("config.noImageSelected")}
                                     />
                                     <button
                                         className={styles["btn"]}
                                         type="button"
                                         onClick={() => setBackgroundDialogOpen(true)}
                                     >
-                                        {settings.customBackgroundImage ? "Cambiar" : "Examinar"}
+                                        {settings.customBackgroundImage ? t("config.change") : t("dlcPublish.browse")}
                                     </button>
                                     {settings.customBackgroundImage && (
                                         <button
@@ -798,13 +799,12 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                             type="button"
                                             onClick={() => onSettingChange(SETTINGS_KEYS.customBackgroundImage, "")}
                                         >
-                                            Quitar
+                                            {t("config.remove")}
                                         </button>
                                     )}
                                 </div>
                                 <p className={styles["hint"]}>
-                                    Medidas recomendadas: 1920×1080 px (16:9). Formatos: PNG, JPG, JPEG, WEBP, BMP y
-                                    GIF (con animación soportada). Sin imagen se usa el fondo por defecto del launcher.
+                                    {t("config.backgroundHint")}
                                 </p>
                             </div>
                         )}
@@ -814,9 +814,9 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                         <div className={styles["theme-block"]}>
                             <div className={styles["section-heading"]}>
                                 <div>
-                                    <span className={styles["eyebrow"]}>Nivel A · Personalización rápida</span>
-                                    <h3>Galería de temas</h3>
-                                    <p>Elige un color base o ajusta el personalizado. Todo se aplica al instante.</p>
+                                    <span className={styles["eyebrow"]}>{t("config.levelA")}</span>
+                                    <h3>{t("config.themesGallery")}</h3>
+                                    <p>{t("config.themesGalleryHint")}</p>
                                 </div>
                                 <span className={styles["theme-value"]}>
                                     {themeStops[themeIndex].label} · {activeThemeColor.toUpperCase()}
@@ -829,7 +829,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                     type="button"
                                     disabled={themeScroll.atStart}
                                     onClick={() => scrollTheme(-1)}
-                                    aria-label="Ver temas anteriores"
+                                    aria-label={t("config.prevThemes")}
                                 >
                                     ‹
                                 </button>
@@ -849,7 +849,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                             type="color"
                                                             value={activeThemeColor}
                                                             onChange={(event) => handleThemeColorChange(event.target.value)}
-                                                            aria-label="Elegir color de tema personalizado"
+                                                            aria-label={t("config.chooseCustomTheme")}
                                                         />
                                                         <HexColorInput
                                                             value={activeThemeColor}
@@ -874,7 +874,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                     type="button"
                                                     className={`${styles["theme-card"]} ${themeIndex === index ? styles["active"] : ""}`}
                                                     onClick={() => handleThemeColorChange(stop.value)}
-                                                    aria-label={`Aplicar tema ${stop.label}`}
+                                                    aria-label={t("config.applyTheme", { label: stop.label })}
                                                     aria-pressed={themeIndex === index}
                                                 >
                                                     <span
@@ -903,24 +903,21 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                     type="button"
                                     disabled={themeScroll.atEnd}
                                     onClick={() => scrollTheme(1)}
-                                    aria-label="Ver temas siguientes"
+                                    aria-label={t("config.nextThemes")}
                                 >
                                     ›
                                 </button>
                             </div>
 
                             <p className={styles["hint"]}>
-                                Al elegir un color, las familias temáticas se reconstruyen como escalas reales
-                                de ese color: la luminosidad original decide la posición y el color elegido
-                                marca el punto medio. El Sub-color 1 de Textos toma el color elegido, los otros
-                                diez reconstruyen su escala y los recuadros, botones, iconos y cajas de texto no cambian.
+                                {t("config.galleryHint")}
                             </p>
                         </div>
 
                         <div className={styles["variant-block"]}>
                             <div className={styles["variant-head"]}>
-                                <span className={styles["label"]}>Variantes de apariencia</span>
-                                <span className={styles["hint"]}>Base: {variantBase.toUpperCase()}</span>
+                                <span className={styles["label"]}>{t("config.variantsTitle")}</span>
+                                <span className={styles["hint"]}>{t("config.baseColor", { hex: variantBase.toUpperCase() })}</span>
                             </div>
                             <div className={styles["variant-row"]}>
                                 {variantOptions.map((option) => (
@@ -943,7 +940,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                 ))}
                             </div>
                             <p className={styles["hint"]}>
-                                Las variantes recalculan el acento sin alterar Recuadros, Botones, Iconos ni Cajas de texto.
+                                {t("config.variantsHint")}
                             </p>
                         </div>
 
@@ -952,11 +949,11 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                         <section className={styles["harmony"]} aria-labelledby="theme-harmony-title">
                             <header className={styles["harmony-head"]}>
                                 <div>
-                                    <span className={styles["eyebrow"]}>Nivel C · Validación visual</span>
-                                    <h3 id="theme-harmony-title">Contraste y armonía</h3>
+                                    <span className={styles["eyebrow"]}>{t("config.levelC")}</span>
+                                    <h3 id="theme-harmony-title">{t("config.contrastTitle")}</h3>
                                 </div>
                                 <span className={`${styles["level-badge"]} ${styles[`level-${harmony.level}`]}`}>
-                                    {harmony.level === "correct" ? "Correcto" : harmony.level === "recommendation" ? "Recomendación" : "Advertencia"}
+                                    {harmony.level === "correct" ? t("config.harmonyCorrect") : harmony.level === "recommendation" ? t("config.harmonyRecommendation") : t("config.harmonyWarning")}
                                 </span>
                             </header>
 
@@ -977,7 +974,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                     type="button"
                                                     onClick={() => handleContrastSuggestion(check)}
                                                 >
-                                                    Mejorar contraste · {check.suggestion.toUpperCase()}
+                                                    {t("config.improveContrast", { hex: check.suggestion.toUpperCase() })}
                                                 </button>
                                             )}
                                         </div>
@@ -986,7 +983,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
 
                                 <div className={styles["harmony-side"]}>
                                     <div className={styles["harmony-temperature"]}>
-                                        <span>Temperatura</span>
+                                        <span>{t("config.temperature")}</span>
                                         <strong>{harmony.temperature}</strong>
                                     </div>
                                     <ul className={styles["harmony-notes"]}>
@@ -1010,19 +1007,19 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                     </div>
                                     <div className={styles["correction-row"]}>
                                         <button className={styles["inline-action"]} type="button" onClick={() => handleVariantSelect(variantOptions.find((option) => option.id === "suave"))}>
-                                            Suavizar saturación
+                                            {t("config.softenSaturation")}
                                         </button>
                                         <button className={styles["inline-action"]} type="button" onClick={() => handleShiftLightness(-8)}>
-                                            Oscurecer ligeramente
+                                            {t("config.darken")}
                                         </button>
                                         <button className={styles["inline-action"]} type="button" onClick={() => handleShiftLightness(8)}>
-                                            Aclarar ligeramente
+                                            {t("config.lighten")}
                                         </button>
                                         <button className={styles["inline-action"]} type="button" onClick={handleRecoverHarmony}>
-                                            Recuperar armonía
+                                            {t("config.recoverHarmony")}
                                         </button>
                                         <button className={styles["inline-action"]} type="button" onClick={handleRestoreOriginal}>
-                                            Restaurar combinación original
+                                            {t("config.restoreOriginal")}
                                         </button>
                                     </div>
                                 </div>
@@ -1031,11 +1028,10 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
 
                         <div className={styles["section-heading"]}>
                             <div>
-                                <span className={styles["eyebrow"]}>Nivel B · Edición avanzada</span>
-                                <h3>Inventario de colores</h3>
+                                <span className={styles["eyebrow"]}>{t("config.levelB")}</span>
+                                <h3>{t("config.colorsInventory")}</h3>
                                 <p>
-                                    Once grupos y sus escalas. Cada token indica si es automático, vinculado, manual o derivado;
-                                    el editor aparece solo al seleccionarlo.
+                                    {t("config.colorsInventoryHint")}
                                 </p>
                             </div>
                             <button
@@ -1043,14 +1039,14 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                 type="button"
                                 onClick={handleResetAllColors}
                             >
-                                Restablecer todos
+                                {t("config.resetAll")}
                             </button>
                         </div>
 
                         {COLOR_GROUPS.map((group) => {
                             const manualCount = group.entries.filter((entry) => isManualEntry(group, entry)).length;
                             const themedCount = group.entries.filter((entry) => isThemeDrivenEntry(group, entry)).length;
-                            const tag = manualCount > 0 && themedCount > 0 ? "Mixto" : manualCount > 0 ? "Manual" : "";
+                            const tag = manualCount > 0 && themedCount > 0 ? t("config.labelMixed") : manualCount > 0 ? t("config.labelManual") : "";
                             const expanded = Boolean(expandedGroups[group.id]);
 
                             return (
@@ -1084,20 +1080,20 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                         <div id={`group-${group.id}`} className={styles["color-group-body"]}>
                                             <div className={styles["color-group-head"]}>
                                                 <span className={styles["hint"]}>
-                                                    {group.entries.length} sub-colores · {manualCount} manuales · {themedCount} vinculados al tema
+                                                    {t("config.groupSummary", { entries: group.entries.length, manual: manualCount, themed: themedCount })}
                                                 </span>
                                                 <button
                                                     className={`${styles["btn"]} ${styles["btn-ghost"]}`}
                                                     type="button"
                                                     onClick={() => handleResetGroup(group)}
-                                                    aria-label={`Restablecer ${group.label}`}
+                                                    aria-label={t("config.resetGroupButton", { label: group.label })}
                                                     title={manualCount > 0 && themedCount > 0
-                                                        ? "Recalcula los tokens de tema y restablece los manuales"
+                                                        ? t("config.resetGroupMixedTitle")
                                                         : manualCount > 0
-                                                            ? "Vuelve a los valores fijos de esta sección"
-                                                            : "Recalcula esta sección con el color de tema actual"}
+                                                            ? t("config.resetGroupManualTitle")
+                                                            : t("config.resetGroupThemeTitle")}
                                                 >
-                                                    Restablecer {group.label}
+                                                    {t("config.resetGroupButton", { label: group.label })}
                                                 </button>
                                             </div>
 
@@ -1141,7 +1137,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                                                 type="color"
                                                                                 value={value}
                                                                                 onChange={(event) => handleColorChange(entry, event.target.value)}
-                                                                                aria-label={`Editar ${entry.label}`}
+                                                                                aria-label={t("config.editTokenAria", { label: entry.label })}
                                                                             />
                                                                             <HexColorInput
                                                                                 value={value}
@@ -1153,14 +1149,14 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                                                                 type="button"
                                                                                 onClick={() => handleResetEntry(group, entry)}
                                                                             >
-                                                                                Restablecer token
+                                                                                {t("config.resetToken")}
                                                                             </button>
                                                                         </div>
                                                                     ) : (
                                                                         <p className={styles["status-note"]}>
                                                                             {entry.deriveFrom
-                                                                                ? `Se calcula desde ${entry.deriveFrom}.`
-                                                                                : "Cambia el color principal de la galería."}
+                                                                                ? t("config.derivedFrom", { token: entry.deriveFrom })
+                                                                                : t("config.accentNote")}
                                                                         </p>
                                                                     )}
                                                                 </div>
@@ -1189,7 +1185,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                             onRestore={handleRestoreOriginal}
                         />
 
-                        <p className={styles["hint"]}>Los cambios se aplican al instante.</p>
+                        <p className={styles["hint"]}>{t("config.applyInstant")}</p>
                     </div>
                 )}
             </section>
@@ -1200,7 +1196,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 <h2>{t("config.launcher")}</h2>
 
                 <label className={styles["switch-row"]}>
-                    <span>Recordar última pestaña</span>
+                    <span>{t("config.rememberTab")}</span>
                     <input
                         type="checkbox"
                         checked={settings.rememberTab}
@@ -1210,7 +1206,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 </label>
 
                 <div className={styles["setting-block"]}>
-                    <label className={styles["label"]} htmlFor="startup-tab">Pestaña inicial</label>
+                    <label className={styles["label"]} htmlFor="startup-tab">{t("config.startupTab")}</label>
                     <select
                         id="startup-tab"
                         className={styles["select"]}
@@ -1223,7 +1219,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                         ))}
                     </select>
                     {settings.rememberTab && (
-                        <p className={styles["hint"]}>Se usará la última pestaña visitada.</p>
+                        <p className={styles["hint"]}>{t("config.lastTabHint")}</p>
                     )}
                 </div>
             </section>
@@ -1268,12 +1264,12 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             <section className={styles["card"]}>
                 <h2>{t("config.acerca")}</h2>
                 <div className={styles["about-grid"]}>
-                    <div><span>Aplicación</span><strong>Prisma Launcher</strong></div>
-                    <div><span>Versión</span><strong>0.1.0</strong></div>
-                    <div><span>Stack</span><strong>Tauri v2 · React 19</strong></div>
-                    <div><span>Catálogo</span><strong>Mods de GTA SA</strong></div>
+                    <div><span>{t("config.aboutApp")}</span><strong>Prisma Launcher</strong></div>
+                    <div><span>{t("config.aboutVersion")}</span><strong>0.1.0</strong></div>
+                    <div><span>{t("config.aboutStack")}</span><strong>Tauri v2 · React 19</strong></div>
+                    <div><span>{t("config.aboutCatalog")}</span><strong>{t("config.aboutCatalogValue")}</strong></div>
                 </div>
-                <p className={styles["hint"]}>Hecho para Prisma Studios.</p>
+                <p className={styles["hint"]}>{t("config.aboutMadeFor")}</p>
             </section>
             )}
 
@@ -1281,13 +1277,12 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
             <section className={styles["card"]}>
                 <h2>{t("config.dev")}</h2>
                 <p className={styles["hint"]}>
-                    Opciones de cuenta y acceso reservadas a fundadores. Tu rol visible no define
-                    estos privilegios.
+                    {t("config.devHint")}
                 </p>
 
                 {FEATURE_ROLE_COMBO_ENABLED ? (
                     <div className={styles["setting-block"]}>
-                        <label className={styles["label"]} htmlFor="active-role">Rol visible</label>
+                        <label className={styles["label"]} htmlFor="active-role">{t("config.visibleRole")}</label>
                         <select
                             id="active-role"
                             className={styles["select"]}
@@ -1299,8 +1294,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                             ))}
                         </select>
                         <p className={styles["hint"]}>
-                            Rol visible: {roleLabel(activeRole)} · acceso al dashboard:{" "}
-                            {canOpenDashboard(activeRole) ? "autorizado" : "denegado"}.
+                            {t("config.roleAccess", { label: roleLabel(activeRole), access: canOpenDashboard(activeRole) ? t("config.accessAllowed") : t("config.accessDenied") })}
                         </p>
                         {canOpenDashboard(activeRole) && (
                             <button
@@ -1308,19 +1302,19 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                                 className={styles["btn"]}
                                 onClick={onOpenDashboard}
                             >
-                                Abrir dashboard
+                                {t("config.openDashboard")}
                             </button>
                         )}
                     </div>
                 ) : (
-                    <p className={styles["hint"]}>El selector de rol está desactivado.</p>
+                    <p className={styles["hint"]}>{t("config.roleSelectorOff")}</p>
                 )}
             </section>
             )}
 
             {backgroundDialogOpen && (
                 <CustomFileDialog
-                    title="Selecciona una imagen de fondo"
+                    title={t("config.chooseBackgroundDialog")}
                     filters={IMAGE_FILTERS}
                     onSelect={handleSelectBackground}
                     onCancel={() => setBackgroundDialogOpen(false)}
