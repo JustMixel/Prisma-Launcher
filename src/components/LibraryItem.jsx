@@ -1,10 +1,12 @@
-import testCrop from "../assets/modRender.png";
+import testCrop from "../assets/placeholders/generic-landscape.svg";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
 import { useDownloads } from "../context/DownloadsContext.jsx";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./LibraryItem.module.css";
 
 function LibraryItem({ item, compact = false })
 {
+    const { t } = useLanguage();
     const { pauseDownload, resumeDownload, cancelDownload, formatEta } = useDownloads();
 
     const coverSource = item.libraryItem.cover || testCrop;
@@ -33,16 +35,16 @@ function LibraryItem({ item, compact = false })
 
                     <div className={styles["controls"]}>
                         {isDownloading && (
-                            <button className={styles["control-btn"]} onClick={() => pauseDownload(item.id)} title="Pausar">
+                            <button className={styles["control-btn"]} onClick={() => pauseDownload(item.id)} title={t("downloads.pause")}>
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>
                             </button>
                         )}
                         {isPaused && (
-                            <button className={styles["control-btn"]} onClick={() => resumeDownload(item.id)} title="Reanudar">
+                            <button className={styles["control-btn"]} onClick={() => resumeDownload(item.id)} title={t("downloads.resume")}>
                                 <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="7,5 19,12 7,19"/></svg>
                             </button>
                         )}
-                        <button className={`${styles["control-btn"]} ${styles["cancel"]}`} onClick={() => cancelDownload(item.id)} title="Cancelar">
+                        <button className={`${styles["control-btn"]} ${styles["cancel"]}`} onClick={() => cancelDownload(item.id)} title={t("common.cancel")}>
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
                         </button>
                     </div>

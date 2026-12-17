@@ -1,24 +1,21 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import styles from "./FirstRunSetup.module.css";
+import TermsOfService from "./TermsOfService.jsx";
 import { isValidName } from "../utils/name.js";
-
-const PLACEHOLDERS = [
-    "Que tal, me dices tu nombre?",
-    "Voy a necesitar tu nombre...",
-    "Creo que voy a necesitar tu nombre para esto, hermano.",
-    "Me das tu nombre?",
-    "Hola, nombre, si.",
-    "La gente pide a gritos tu nombre...",
-    "Vamos, dame tu nombre y terminemos esto de una vez."
-];
+import { SETTINGS_KEYS, readSetting } from "../utils/settings.js";
+import { TERMS_VERSION, resolveTermsLanguage } from "../utils/terms.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 
 function FirstRunSetup({ onComplete })
 {
+    const { t } = useLanguage();
     const [name, setName] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
-    const [placeholder] = useState(() => PLACEHOLDERS[Math.floor(Math.random() * PLACEHOLDERS.length)]);
+    const [phase, setPhase] = useState("name");
+    const [termsBusy, setTermsBusy] = useState(false);
+    const [termsError, setTermsError] = useState("");
 
     const valid = isValidName(name);
 
@@ -33,13 +30,42 @@ function FirstRunSetup({ onComplete })
         setError("");
         try {
             await invoke("save_user_name", { name: name.trim() });
+            // La ventana de setup nace chica para el nombre; los términos
+            // necesitan alto para el documento y el pie de acciones.
+            await invoke("resize_setup_window", { width: 780, height: 620 }).catch(() => {});
+            setPhase("terms");
+            setSaving(false);
+        } catch (saveError) {
+            setError(String(saveError));
+            setSaving(false);
+        }
+    }
+
+    async function handleAcceptTerms()
+    {
+        if (termsBusy) {
+            return;
+        }
+        setTermsBusy(true);
+        setTermsError("");
+        try {
+            await invoke("accept_terms", { version: TERMS_VERSION });
             await invoke("complete_setup");
             if (onComplete) {
                 onComplete();
             }
-        } catch (saveError) {
-            setError(String(saveError));
-            setSaving(false);
+        } catch (acceptError) {
+            setTermsError(String(acceptError));
+            setTermsBusy(false);
+        }
+    }
+
+    async function handleRejectTerms()
+    {
+        try {
+            await invoke("exit_app");
+        } catch {
+            window.close();
         }
     }
 
@@ -57,11 +83,23 @@ function FirstRunSetup({ onComplete })
         }
     }
 
+    if (phase === "terms") {
+        return (
+            <TermsOfService
+                language={resolveTermsLanguage(readSetting(SETTINGS_KEYS.termsLanguage))}
+                onAccept={handleAcceptTerms}
+                onReject={handleRejectTerms}
+                busy={termsBusy}
+                error={termsError}
+            />
+        );
+    }
+
     return (
         <div className={styles["overlay"]}>
             <div className={styles["panel"]} role="dialog" aria-modal="true">
                 <div className={styles["drag-bar"]} onMouseDown={handleDragStart}></div>
-                <button className={styles["close-btn"]} onClick={handleClose} aria-label="Cerrar">✕</button>
+                <button className={styles["close-btn"]} onClick={handleClose} aria-label={t("firstrun.close")}>✕</button>
 
                 <form className={styles["form"]} onSubmit={handleSubmit}>
                     <div className={styles["brand"]}>
@@ -73,7 +111,7 @@ function FirstRunSetup({ onComplete })
                         type="text"
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        placeholder={placeholder}
+                        placeholder={t("firstrun.placeholder")}
                         maxLength={40}
                         autoFocus
                     />

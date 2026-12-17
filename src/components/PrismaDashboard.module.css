@@ -92,6 +92,38 @@
     color: var(--accent, #d9cd00);
 }
 
+.stuckAlert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 181, 71, 0.45);
+    border-radius: 8px;
+    background: rgba(255, 181, 71, 0.08);
+    color: #ffd28a;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.rateLimitAlert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 92, 92, 0.6);
+    border-radius: 8px;
+    background: rgba(255, 64, 64, 0.14);
+    color: #ffc2c2;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.rateLimitAlert strong {
+    color: #ffdede;
+}
+
 .buttonRow {
     display: flex;
     align-items: center;
@@ -106,14 +138,14 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.4px;
-    color: #080807;
-    background-color: var(--accent, #d9cd00);
-    border: none;
+    color: var(--c-boton-3, #f0f0f0);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
     cursor: pointer;
 }
 
 .btn:hover:not(:disabled) {
-    filter: brightness(1.08);
+    filter: none;
 }
 
 .btn:disabled {
@@ -128,9 +160,9 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.4px;
-    color: #0b1a10;
-    background-color: #7fae8b;
-    border: 1px solid #96c2a1;
+    color: var(--c-boton-1, #000000);
+    background-color: var(--c-boton-8, #a8d08a);
+    border: 1px solid var(--c-boton-2, #777777);
     cursor: pointer;
 }
 
@@ -144,20 +176,20 @@
 }
 
 .ghost {
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
     background-color: transparent;
-    border: 1px solid var(--c-gris-9, #3a3a3a);
+    border: 1px solid var(--c-boton-2, #777777);
 }
 
 .ghost:hover:not(:disabled) {
-    border-color: var(--c-gris-17, #ffffff);
+    border-color: var(--c-boton-3, #f0f0f0);
     filter: none;
 }
 
 .danger {
-    color: var(--c-gris-17, #ffffff);
-    background-color: rgba(150, 30, 30, 0.75);
-    border: 1px solid rgba(255, 120, 120, 0.45);
+    color: var(--c-boton-1, #000000);
+    background-color: var(--c-boton-7, #ff5a5a);
+    border: 1px solid var(--c-boton-7, #ff5a5a);
 }
 
 .field {
@@ -173,21 +205,35 @@
     padding: 0 10px;
     font-family: inherit;
     font-size: 13px;
-    color: var(--c-gris-17, #ffffff);
-    background-color: var(--c-gris-1, #080807);
-    border: 1px solid #333333;
+    color: var(--c-caja-texto-3, #f0f0f0);
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
     box-sizing: border-box;
+}
+
+.input::placeholder {
+    color: var(--c-caja-texto-4, #777777);
 }
 
 .input:focus {
     outline: none;
-    border-color: var(--accent, #d9cd00);
+    background-color: var(--c-caja-texto-5, #1e1e1e);
+    border-color: var(--c-caja-texto-6, #777777);
 }
 
 .formGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+}
+
+.filterBar {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 12px;
 }
 
 .accountScroller {
@@ -274,14 +320,14 @@
 
 .secretToggle {
     min-width: 78px;
-    color: var(--c-gris-17, #ffffff);
-    background: transparent;
-    border: 1px solid var(--c-gris-9, #3a3a3a);
+    color: var(--c-boton-3, #f0f0f0);
+    background-color: transparent;
+    border: 1px solid var(--c-boton-2, #777777);
     cursor: pointer;
 }
 
 .secretToggle:hover:not(:disabled) {
-    border-color: var(--c-gris-17, #ffffff);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
 
 .secretToggle:disabled {
@@ -319,14 +365,14 @@
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.4px;
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
     background-color: transparent;
-    border: 1px solid var(--c-gris-9, #3a3a3a);
+    border: 1px solid var(--c-boton-2, #777777);
     cursor: pointer;
 }
 
 .pageButton:hover:not(:disabled) {
-    border-color: var(--c-gris-17, #ffffff);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
 
 .pageButton:disabled {
@@ -347,8 +393,48 @@
     border-color: #a34848;
 }
 
+.retryCard {
+    border-color: #c9a24a;
+}
+
+.contextMenu {
+    position: fixed;
+    z-index: 50;
+    min-width: 180px;
+    padding: 4px;
+    background-color: #141414;
+    border: 1px solid var(--c-gris-9, #3a3a3a);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.contextMenuItem {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 12px;
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c-boton-3, #f0f0f0);
+    text-align: left;
+    background-color: transparent;
+    border: none;
+    cursor: pointer;
+}
+
+.contextMenuItem:hover:not(:disabled) {
+    color: var(--c-boton-8, #a8d08a);
+    background-color: var(--c-boton-4, #1e1e1e);
+}
+
+.contextMenuItem:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
 .successLabel,
-.failedLabel {
+.failedLabel,
+.retryLabel {
     margin: 0;
     font-size: 13px;
     font-weight: 700;
@@ -360,6 +446,20 @@
 
 .failedLabel {
     color: #ff9a9a;
+}
+
+.retryLabel {
+    color: #e3c46d;
+}
+
+.retryDetail,
+.retryAt {
+    color: #d7bd7a;
+}
+
+.retryAt {
+    margin: 6px 0 0;
+    font-size: 12px;
 }
 
 .stepList {
@@ -384,7 +484,8 @@
 @media (max-width: 900px) {
     .statGrid,
     .formGrid,
-    .secretGrid {
+    .secretGrid,
+    .filterBar {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
@@ -392,7 +493,8 @@
 @media (max-width: 620px) {
     .statGrid,
     .formGrid,
-    .secretGrid {
+    .secretGrid,
+    .filterBar {
         grid-template-columns: minmax(0, 1fr);
     }
 }

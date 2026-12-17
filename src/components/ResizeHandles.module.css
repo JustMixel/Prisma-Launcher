@@ -1,0 +1,69 @@
+.handle {
+    position: absolute;
+    z-index: 40;
+    touch-action: none;
+}
+
+.n {
+    top: 0;
+    left: 12px;
+    right: 12px;
+    height: 6px;
+    cursor: ns-resize;
+}
+
+.s {
+    bottom: 0;
+    left: 12px;
+    right: 12px;
+    height: 6px;
+    cursor: ns-resize;
+}
+
+.e {
+    top: 12px;
+    right: 0;
+    bottom: 12px;
+    width: 6px;
+    cursor: ew-resize;
+}
+
+.w {
+    top: 12px;
+    left: 0;
+    bottom: 12px;
+    width: 6px;
+    cursor: ew-resize;
+}
+
+.ne {
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nesw-resize;
+}
+
+.nw {
+    top: 0;
+    left: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+
+.se {
+    bottom: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+
+.sw {
+    bottom: 0;
+    left: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nesw-resize;
+}

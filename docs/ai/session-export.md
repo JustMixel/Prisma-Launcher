@@ -4,7 +4,7 @@
 |---|---|
 | Session ID | `ses_eaf08c52bffeHu0u44Clqn0baV` |
 | Título | Prisma Launcher Session |
-| Directorio | `E:/Archivos Erick/StoryLines/Launcher/Prisma Studios Launcher/Tauri-Version/Prisma Launcher` |
+| Directorio | `<workspace>` |
 | Mensajes | 2645 |
 | Creada | 2026-10-18T21:42:22.164Z |
 | Actualizada | 2026-11-24T21:10:13.715Z |
@@ -2471,7 +2471,7 @@ Resumen que reemplazó el historial:
 ## Important Details
 - Idioma: español.
 - Usuario quiere que el agente implemente directamente; la regla inicial de “yo hago todo” fue anulada.
-- Proyecto root: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Proyecto root: `<workspace>`.
 - Stack: Tauri v2 + React 19 + Vite + Node.js.
 - Backend planeado: SQL Server local primero; todavía no conectado. Se usan datos mock/API mock.
 - Tema principal: total conversion mods para GTA SA.
@@ -2567,29 +2567,29 @@ Resumen que reemplazó el historial:
 4. Ejecutar `npm run build` y `cargo check`.
 
 ## Relevant Files
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\App.jsx`: navegación Store/Library/Downloads, `DownloadsProvider`, badge `unseenCount`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\App.css`: estilo `.download-badge`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Store.jsx`: Store avanzado original; búsqueda/filtros propios; usa `Card`, `StudioCard`, `ModView`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Card.jsx`: card original con gradientes/countdown; estadísticas agregadas.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\ModView.jsx`: vista de detalle; botón de descarga con estados rojo/progreso/pausa/reanudar/cancelar.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\ModView.module.css`: estilos de botones de descarga/rating.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\context\DownloadsContext.jsx`: estado global de descargas/library/notificaciones.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Downloads.jsx`: vista de descargas real.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\LibraryItem.jsx`: item de descarga con progreso y controles.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Library.jsx`: vista Library; botón agregar mod; búsqueda/filtros; integra `AddLocalMod`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\LibraryCard.jsx`: card de library sin badge de origen.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\AddLocalMod.jsx`: formulario local; actualmente usa `open()` nativo; punto de integración del diálogo custom.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\AddLocalMod.module.css`: estilos del formulario y fila de exploración.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\CustomFileDialog.jsx`: archivo planeado para diálogo custom.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\CustomFileDialog.module.css`: estilos planeados del diálogo custom.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\hooks\useModSearch.js`: lógica de búsqueda/filtros usada por Library.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\ModSearchBar.jsx`: buscador/filtros usado por Library.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\tauri.conf.json`: configuración Tauri; ventana principal `main`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\src\lib.rs`: comandos Tauri y registro de plugins; sitio para comandos filesystem del diálogo custom.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\Cargo.toml`: dependencias Rust; ya incluye `tauri-plugin-dialog = "2"`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\capabilities\default.json`: permisos Tauri; incluye `"core:default"`, `"opener:default"`, `"dialog:default"`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\package.json`: dependencias JS; ya incluye `@tauri-apps/plugin-dialog`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\assets`: assets disponibles; no hay logo dedicado confirmado.
+- `<workspace>\src\App.jsx`: navegación Store/Library/Downloads, `DownloadsProvider`, badge `unseenCount`.
+- `<workspace>\src\App.css`: estilo `.download-badge`.
+- `<workspace>\src\components\Store.jsx`: Store avanzado original; búsqueda/filtros propios; usa `Card`, `StudioCard`, `ModView`.
+- `<workspace>\src\components\Card.jsx`: card original con gradientes/countdown; estadísticas agregadas.
+- `<workspace>\src\components\ModView.jsx`: vista de detalle; botón de descarga con estados rojo/progreso/pausa/reanudar/cancelar.
+- `<workspace>\src\components\ModView.module.css`: estilos de botones de descarga/rating.
+- `<workspace>\src\context\DownloadsContext.jsx`: estado global de descargas/library/notificaciones.
+- `<workspace>\src\components\Downloads.jsx`: vista de descargas real.
+- `<workspace>\src\components\LibraryItem.jsx`: item de descarga con progreso y controles.
+- `<workspace>\src\components\Library.jsx`: vista Library; botón agregar mod; búsqueda/filtros; integra `AddLocalMod`.
+- `<workspace>\src\components\LibraryCard.jsx`: card de library sin badge de origen.
+- `<workspace>\src\components\AddLocalMod.jsx`: formulario local; actualmente usa `open()` nativo; punto de integración del diálogo custom.
+- `<workspace>\src\components\AddLocalMod.module.css`: estilos del formulario y fila de exploración.
+- `<workspace>\src\components\CustomFileDialog.jsx`: archivo planeado para diálogo custom.
+- `<workspace>\src\components\CustomFileDialog.module.css`: estilos planeados del diálogo custom.
+- `<workspace>\src\hooks\useModSearch.js`: lógica de búsqueda/filtros usada por Library.
+- `<workspace>\src\components\ModSearchBar.jsx`: buscador/filtros usado por Library.
+- `<workspace>\src\tauri.conf.json`: configuración Tauri; ventana principal `main`.
+- `<workspace>\src-tauri\src\lib.rs`: comandos Tauri y registro de plugins; sitio para comandos filesystem del diálogo custom.
+- `<workspace>\src-tauri\Cargo.toml`: dependencias Rust; ya incluye `tauri-plugin-dialog = "2"`.
+- `<workspace>\src-tauri\capabilities\default.json`: permisos Tauri; incluye `"core:default"`, `"opener:default"`, `"dialog:default"`.
+- `<workspace>\package.json`: dependencias JS; ya incluye `@tauri-apps/plugin-dialog`.
+- `<workspace>\src\assets`: assets disponibles; no hay logo dedicado confirmado.
 
 ---
 
@@ -2911,7 +2911,7 @@ Arreglado:
 
 _2026-11-20T16:19:08.082Z_
 
-me sale esto al correr el comando PS E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher> npm run tauri dev
+me sale esto al correr el comando PS <workspace>> npm run tauri dev
 npm notice run prisma-launcher@0.1.0 tauri
 npm notice run tauri dev
      Running BeforeDevCommand (`npm run dev`)
@@ -2925,7 +2925,7 @@ npm notice run vite
 tauri (v2.11.5) : @tauri-apps/api (v2.12.5)
 tauri-plugin-dialog (v2.7.3) : @tauri-apps/plugin-dialog (v2.8.4)
      Running DevCommand (`cargo  run --no-default-features --color always --`)
-        Info Watching E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri for changes...
+        Info Watching <workspace>\src-tauri for changes...
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.50s
      Running `target\debug\prisma-launcher.exe` 
 
@@ -4530,7 +4530,7 @@ Resumen que reemplazó el historial:
 ## Important Details
 - Idioma: español.
 - Usuario quiere implementación directa, no solo instrucciones.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2 + React 19 + Vite. Backend/SQL Server planeado después; ahora mocks Express en `server/Routes/launcherRoutes.js`.
 - No quiere sistema de comentarios ni subida de mods aún.
 - Quiere conservar diseño avanzado: gradientes, cards oscuras, countdown badge, ModView/StudioCard.
@@ -4631,30 +4631,30 @@ Resumen que reemplazó el historial:
 - (none)
 
 ## Next Move
-1. En `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\src\lib.rs`, registrar `get_window_label` y `complete_setup`; agregar comando para drag de setup si se usa Rust (`window.start_dragging()`); correr `cargo check`.
+1. En `<workspace>\src-tauri\src\lib.rs`, registrar `get_window_label` y `complete_setup`; agregar comando para drag de setup si se usa Rust (`window.start_dragging()`); correr `cargo check`.
 2. Actualizar `src/components/FirstRunSetup.jsx`, `src/components/FirstRunSetup.module.css` y `src/App.jsx` para ventana setup separada, topbar invisible, diseño pedido y sincronización por evento; luego correr `npm run build`.
 
 ## Relevant Files
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\src\lib.rs`: comandos Tauri, cifrado AES-GCM, setup window closure, pendiente registrar comandos nuevos.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\tauri.conf.json`: ventana `main` con `"visible": false`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src-tauri\Cargo.toml`: dependencias Rust (`aes-gcm`, `sha2`, `rand_core`, `base64`, Tauri pins).
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\package.json`: dependencias NPM con versiones alineadas.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\FirstRunSetup.jsx`: setup actual; placeholder del input; pendiente logo/drag/complete_setup.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\FirstRunSetup.module.css`: estilos actuales; pendiente ancho 484, sin bordes, input cuadrado, focus gris, drag-bar.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\App.jsx`: boot gate actual; pendiente label de ventana y evento `prisma-setup-complete`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\App.css`: `.boot-screen`, `.boot-error`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\CustomFileDialog.jsx`: diálogo custom reutilizable, filtros e icono Prisma.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\CustomFileDialog.module.css`: estilos del diálogo custom.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\AddLocalMod.jsx`: form local, ejecutable y portada.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\utils\update.js`: `getUpdateLabel`, `compareVersions`, `getAvailableUpdate`.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\server\Routes\launcherRoutes.js`: mocks de mods, updates y versiones.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Store.jsx`: Store y pase de updates visibles a Card.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Card.jsx`: badge dorado en cards de Store.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\ModView.jsx`: badge/title-row y tab UPDATES.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\Library.jsx`: fetch de updates del servidor y pase a LibraryCard.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\LibraryCard.jsx`: badge dorado condicional.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\context\DownloadsContext.jsx`: descargas simuladas, library y versión instalada.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\assets\prisma-icon.png`: icono copiado desde `src-tauri/icons/icon.png`.
+- `<workspace>\src-tauri\src\lib.rs`: comandos Tauri, cifrado AES-GCM, setup window closure, pendiente registrar comandos nuevos.
+- `<workspace>\src-tauri\tauri.conf.json`: ventana `main` con `"visible": false`.
+- `<workspace>\src-tauri\Cargo.toml`: dependencias Rust (`aes-gcm`, `sha2`, `rand_core`, `base64`, Tauri pins).
+- `<workspace>\package.json`: dependencias NPM con versiones alineadas.
+- `<workspace>\src\components\FirstRunSetup.jsx`: setup actual; placeholder del input; pendiente logo/drag/complete_setup.
+- `<workspace>\src\components\FirstRunSetup.module.css`: estilos actuales; pendiente ancho 484, sin bordes, input cuadrado, focus gris, drag-bar.
+- `<workspace>\src\App.jsx`: boot gate actual; pendiente label de ventana y evento `prisma-setup-complete`.
+- `<workspace>\src\App.css`: `.boot-screen`, `.boot-error`.
+- `<workspace>\src\components\CustomFileDialog.jsx`: diálogo custom reutilizable, filtros e icono Prisma.
+- `<workspace>\src\components\CustomFileDialog.module.css`: estilos del diálogo custom.
+- `<workspace>\src\components\AddLocalMod.jsx`: form local, ejecutable y portada.
+- `<workspace>\src\utils\update.js`: `getUpdateLabel`, `compareVersions`, `getAvailableUpdate`.
+- `<workspace>\server\Routes\launcherRoutes.js`: mocks de mods, updates y versiones.
+- `<workspace>\src\components\Store.jsx`: Store y pase de updates visibles a Card.
+- `<workspace>\src\components\Card.jsx`: badge dorado en cards de Store.
+- `<workspace>\src\components\ModView.jsx`: badge/title-row y tab UPDATES.
+- `<workspace>\src\components\Library.jsx`: fetch de updates del servidor y pase a LibraryCard.
+- `<workspace>\src\components\LibraryCard.jsx`: badge dorado condicional.
+- `<workspace>\src\context\DownloadsContext.jsx`: descargas simuladas, library y versión instalada.
+- `<workspace>\src\assets\prisma-icon.png`: icono copiado desde `src-tauri/icons/icon.png`.
 
 ---
 
@@ -6461,7 +6461,7 @@ Resumen que reemplazó el historial:
 
 ## Important Details
 - Idioma: español; el usuario quiere implementación directa, no solo instrucciones.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/launcherRoutes.js` (SQL Server real pendiente).
 - Comandos de verificación: `npm run build` (desde root) y `cargo check` (desde `src-tauri/`); el usuario espera build inmediato tras cada ajuste fino.
 - Persistencia: `%APPDATA%\.prisma` con `.prisma\assets` y `userData.json` cifrado AES-256-GCM.
@@ -6495,7 +6495,7 @@ Resumen que reemplazó el historial:
 2. Esperar feedback visual del usuario sobre ModPlayView (tamaño/posición de logo, botones, footer); si pide más ajustes, iterar en `ModPlayView.module.css` y rebuild inmediato.
 
 ## Relevant Files
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher\src\components\ModPlayView.jsx`: vista del mod (logo STEL3 con fallback, gear→abrir carpeta, JUGAR→`launch_executable`/`openUrl`, riel 3 iconos, paneles stats/logros).
+- `<workspace>\src\components\ModPlayView.jsx`: vista del mod (logo STEL3 con fallback, gear→abrir carpeta, JUGAR→`launch_executable`/`openUrl`, riel 3 iconos, paneles stats/logros).
 - `...\src\components\ModPlayView.module.css`: estilos de la vista; `.logo-img` recién escalado a 1176×399; fondo SC1; `.actions-wrap` bottom:34px; `.footer` flex centrado.
 - `...\Mock\Main Screens\ModPlay_Screen.png`: mock de referencia de la vista.
 - `...\Mock\Main Screens\SC1.png`: fondo temporal 1920×1080.
@@ -7554,7 +7554,7 @@ Resumen que reemplazó el historial:
 
 ## Important Details
 - Idioma: español; implementación directa, no solo instrucciones. Build (`npm run build` desde root) tras cada ajuste.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/` (SQL real pendiente — flujo SQL/API **obviado a pedido** del usuario).
 - **Repo**: remoto `https://github.com/JustMixel/Prisma-Launcher.git`; **commits van a `dev`** (decisión del usuario). `origin/main` = proyecto C# WinForms distinto (force-push, no tocar). Historia local renombrada `main`→`dev` con upstream `origin/dev`. Último push: `e555a8c`.
 - Preferencia: explicar plan/qué hacer primero; código solo si pide implementar. UI en español.
@@ -8833,7 +8833,7 @@ Resumen que reemplazó el historial:
 
 ## Important Details
 - Idioma: español; implementación directa; build (`npm run build` desde root) tras cada ajuste. Preferencia: explicar plan primero, implementar cuando pide.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/` (SQL pendiente, obviado a pedido del usuario).
 - **Repo**: `https://github.com/JustMixel/Prisma-Launcher.git`; **commits a `dev`**. `origin/main` = proyecto C# distinto (no tocar). Último push: `6315cae`.
 - PowerShell jobs no persisten entre invocaciones: smoke tests server en **una sola** tanda con `Start-Job`/`Stop-Job`. Puerto 3000 = server viejo del usuario (ya reiniciado, login OK); tests en 3100 con `PORT=3100`.
@@ -9075,7 +9075,7 @@ Verificado: `node --check` OK, `npm run build` OK, smoke test en puerto 3100 OK 
 
 _2026-11-22T19:41:56.274Z_
 
-en el bar de idiomas, que puedas clickear el tab y escribir el idioma para agregarlo, asi sera mas preciso y manejable, que en la galeria de screenshots uno pueda ajustar el orden de las fotos por arrastre y no vi que en estas les puedas poner nombre ni desc a las imagenes, por cierto, cuando abres el dialog para buscar imagenes, que soporte routing, por ejemplo que pongas una ruta como E:\Archivos Erick\StoryLines\Images y al dar enter te lleve a esa ruta, tambine, en lo de los assets pon las medidas mas recomendadas para que aparezcan en buena calidad y fiel al size de los cards y demas contenedores de iamgenes
+en el bar de idiomas, que puedas clickear el tab y escribir el idioma para agregarlo, asi sera mas preciso y manejable, que en la galeria de screenshots uno pueda ajustar el orden de las fotos por arrastre y no vi que en estas les puedas poner nombre ni desc a las imagenes, por cierto, cuando abres el dialog para buscar imagenes, que soporte routing, por ejemplo que pongas una ruta como <images-path> y al dar enter te lleve a esa ruta, tambine, en lo de los assets pon las medidas mas recomendadas para que aparezcan en buena calidad y fiel al size de los cards y demas contenedores de iamgenes
 
 ## Turno 83 — Asistente
 
@@ -9430,7 +9430,7 @@ Listo — commit `551cac8` en `dev` (pusheado). Todo lo que pediste:
    - **Reordenar por arrastre** (reordenamiento en vivo + índice numérico en cada miniatura).
    - **Clic en una imagen** abre un editor debajo con **nombre** y **descripción** opcionales.
    - Modelo `{src, name, description}`; las imágenes viejas (string simple) se normalizan al editar.
-3. **Dialog con routing**: la **barra de direcciones ahora es editable** — pegás `E:\Archivos Erick\StoryLines\Images` y Enter te lleva. El campo de nombre de archivo también acepta rutas con Enter (carpeta → navega; archivo → lo selecciona).
+3. **Dialog con routing**: la **barra de direcciones ahora es editable** — pegás `<images-path>` y Enter te lleva. El campo de nombre de archivo también acepta rutas con Enter (carpeta → navega; archivo → lo selecciona).
 4. **Medidas recomendadas** como hint bajo cada campo (basadas en los tamaños reales de los contenedores):
    - Portada / imagen Library / hover image: **440 × 640** (card 220 × 320 @2x, ratio 11:16)
    - Banner Store: **1920 × 480**
@@ -10075,7 +10075,7 @@ Resumen que reemplazó el historial:
 
 ## Important Details
 - Idioma: español; implementación directa; build (`npm run build` desde root) tras cada ajuste; `node --check` para routers.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/` (SQL pendiente, obviado a pedido). Instalados `marked` + `dompurify` en raíz.
 - **Repo**: `https://github.com/JustMixel/Prisma-Launcher.git`; **commits a `dev`**. `origin/main` = proyecto C# distinto (no tocar). Último push: `397ed15`.
 - PowerShell jobs no persisten: smoke tests server en **una sola** tanda (`Start-Job`/`Stop-Job`), puerto 3100 con `PORT=3100` (3000 = server viejo del usuario).
@@ -10899,7 +10899,7 @@ Resumen que reemplazó el historial:
 
 ## Requirements
 - Idioma español; implementación directa; build (`npm run build` desde root) tras cada ajuste; `cargo check --manifest-path src-tauri\Cargo.toml` cuando cambie Rust.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/` (SQL pendiente, obviado a pedido). `marked` + `dompurify` en raíz.
 - **Repo**: `https://github.com/JustMixel/Prisma-Launcher.git`; **commits a `dev`**; `origin/main` = proyecto C# distinto (no tocar). Último push: `2c9f6b7`.
 - PowerShell no soporta `grep`; usar herramienta `grep` nativa o scripts PowerShell con `[regex]`.
@@ -12345,7 +12345,7 @@ Resumen que reemplazó el historial:
 
 ## Requirements
 - Idioma español; implementación directa; build (`npm run build` desde root) tras cada ajuste; `cargo check --manifest-path src-tauri\Cargo.toml` cuando cambie Rust.
-- Root exacto: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`.
+- Root exacto: `<workspace>`.
 - Stack: Tauri v2.11.5 + React 19 + Vite 7; mocks Express en `server/Routes/` (SQL pendiente, obviado a pedido). `marked` + `dompurify` en raíz.
 - **Repo**: `https://github.com/JustMixel/Prisma-Launcher.git`; **commits a `dev`**; `origin/main` = proyecto C# distinto (no tocar). Último push: `6d711f5`.
 - PowerShell no soporta `grep`; usar herramienta `grep` nativa o scripts PowerShell con `[regex]`.
@@ -23476,7 +23476,7 @@ Confirmado: la sesión actual es `ses_eaf08c52bffeHu0u44Clqn0baV` — la **Prism
 
 ## [cambio de ubicación] 2026-11-24T18:57:47.009Z
 
-E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher → E:\Archivos Erick\VibeCoding\LarpCode
+<workspace> → <larpcode-workspace>
 
 ---
 
@@ -23499,13 +23499,13 @@ Movida y verificada.
 **Estado**
 - Sesión: `ses_eaf08c52bffeHu0u44Clqn0baV` — *Prisma Launcher Session*
 - Proyecto: `3ea9f4e054e315746cb9a1c9fe7cddb67bb6b893` (LarpCode)
-- Directorio: `E:\Archivos Erick\VibeCoding\LarpCode`
+- Directorio: `<larpcode-workspace>`
 - `opencode session list` desde LarpCode ya la devuelve.
 
 **Cómo abrirla**
 
 ```powershell
-cd "E:\Archivos Erick\VibeCoding\LarpCode"
+cd "<larpcode-workspace>"
 opencode --session ses_eaf08c52bffeHu0u44Clqn0baV
 ```
 
@@ -23516,7 +23516,7 @@ o `opencode -s ses_eaf08c52bffeHu0u44Clqn0baV`. En la TUI: `Ctrl+O` o `<leader>l
 1. Esta sesión vive en el servidor del CLI de npm (puerto `28894`), no en LarpCode Desktop. LarpCode Desktop usa otra base (`%APPDATA%\ai.larpcode.desktop\xdg\data\opencode\opencode.db`) y no la va a listar. Si la quieres ahí, hay que exportarla e importarla.
 2. Mover la sesión no repone tokens. El modelo sigue siendo `deepseek-v4.1-flash-free` (provider `opencode`). Si se agotó, cambia de modelo en la TUI con `<leader>m` o `/models`.
 
-El trabajo de Yeap sigue en `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`; los archivos no se movieron, solo el `cwd` de esta sesión.
+El trabajo de Yeap sigue en `<workspace>`; los archivos no se movieron, solo el `cwd` de esta sesión.
 
 ---
 
@@ -23693,7 +23693,7 @@ En Yeap quedamos así:
 3. Si entra: verificar email en Mail.tm → login → bucket público → quota 10 GB → CORS → access key.
 4. Adaptar `storageManager.js`, `yeapcloud.js` y `Creator.jsx`, guardar en Stronghold, subir un mod real, verificar URL pública, tests/build y commit.
 
-El repo de Yeap sigue en `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`; esta sesión ahora vive en LarpCode.
+El repo de Yeap sigue en `<workspace>`; esta sesión ahora vive en LarpCode.
 
 ---
 
@@ -23713,7 +23713,7 @@ _2026-11-24T19:09:30.526Z_ · finish: tool-calls
 
 ## [cambio de ubicación] 2026-11-24T19:09:33.813Z
 
-E:\Archivos Erick\VibeCoding\LarpCode → E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher
+<larpcode-workspace> → <workspace>
 
 ---
 
@@ -23749,7 +23749,7 @@ _2026-11-24T19:09:59.346Z_ · finish: tool-calls
 
 <sub>tool `grep` · error</sub>
 
-> error: {"type":"tool.execution","message":"Search path does not exist: E:\\Archivos Erick\\VibeCoding\\LarpCode\\packages\\opencode\\src"}
+> error: {"type":"tool.execution","message":"Search path does not exist: <larpcode-workspace>\\packages\\opencode\\src"}
 
 ---
 
@@ -23793,7 +23793,7 @@ Resumen que reemplazó el historial:
 
 ### Completed
 - Read `prompt_requests/session_export.md`; identified `ses_eaf08c52bffeHu0u44Clqn0baV` as the session to transfer.
-- Moved it to `E:\Archivos Erick\VibeCoding\LarpCode`; verified via `opencode api get` and `opencode session list` (projectID `3ea9f4e054e315746cb9a1c9fe7cddb67bb6b893`).
+- Moved it to `<larpcode-workspace>`; verified via `opencode api get` and `opencode session list` (projectID `3ea9f4e054e315746cb9a1c9fe7cddb67bb6b893`).
 - Hover work committed `0900859` on `dev` (pushed to `origin/dev` per earlier state).
 - Mail.tm validated; mailbox `prismab1507df7@euploading.com` stored in `mailbox.json`.
 - Yeap captcha reverse-engineered; slider solved; `/challenge/verify` returns 200.
@@ -23801,7 +23801,7 @@ Resumen que reemplazó el historial:
 - Authorization note found; `playwright-core` and `pngjs` installed in F:.
 
 ### Active
-- Moving the session back to the launcher path: `session_move` returned success and the environment changed, but `opencode api get /api/session/ses_eaf08c52bffeHu0u44Clqn0baV` still reports `projectID 3ea9f4e054e315746cb9a1c9fe7cddb67bb6b893` and `location.directory E:\Archivos Erick\VibeCoding\LarpCode`; `opencode session list` from the launcher path does not include it. The assistant was inspecting the LarpCode source for `session_move`.
+- Moving the session back to the launcher path: `session_move` returned success and the environment changed, but `opencode api get /api/session/ses_eaf08c52bffeHu0u44Clqn0baV` still reports `projectID 3ea9f4e054e315746cb9a1c9fe7cddb67bb6b893` and `location.directory <larpcode-workspace>`; `opencode session list` from the launcher path does not include it. The assistant was inspecting the LarpCode source for `session_move`.
 - Export/import DB: `export-session.mjs` created but not run; import not executed.
 - Yeap registration: fix captcha token handoff.
 
@@ -23815,7 +23815,7 @@ Resumen que reemplazó el historial:
 
 ## Next Move
 1. Verify the session move after the safe boundary; if still LarpCode, inspect `session_move` in the LarpCode repo or update the npm CLI DB/server so it appears under the launcher path.
-2. If still wanted, run `opencode session export ses_eaf08c52bffeHu0u44Clqn0baV` to a JSON file, then `larpcode session import <file> --directory "E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher"`.
+2. If still wanted, run `opencode session export ses_eaf08c52bffeHu0u44Clqn0baV` to a JSON file, then `larpcode session import <file> --directory "<workspace>"`.
 3. Yeap: wrap `opts.onSuccess` in `Captchala.init`, capture the exact token, retry `/auth/register` with `X-Captcha-Id`, `X-Captcha-Token`, `cfkey`, and non-empty `X-Captcha-Answer`; re-check the slider target.
 4. Once registered: Mail.tm polling → `/auth/verify-email` → `/auth/login`; create public bucket, quota 10 GB, CORS, access key.
 5. Adapt `storageManager.js`, `yeapcloud.js`, `Creator.jsx`; save secrets in Stronghold; upload a real mod; verify public URL; run tests/build; commit/push.
@@ -23836,7 +23836,7 @@ Resumen que reemplazó el historial:
 - `CONTEXT.md`: project state; still says B2 current, Yeap historical.
 - `%USERPROFILE%\.local\share\opencode\opencode.db`: npm CLI DB (current session lives here).
 - `%APPDATA%\ai.larpcode.desktop\xdg\data\opencode\opencode.db`: LarpCode Desktop DB.
-- `E:\Archivos Erick\VibeCoding\LarpCode\packages`: source for `session_move` implementation.
+- `<larpcode-workspace>\packages`: source for `session_move` implementation.
 
 ## Important Context
 - Two installations: npm CLI (`opencode`, port 28894, DB `%USERPROFILE%\.local\share\opencode\opencode.db`) and LarpCode Desktop (`larpcode`, ports 13420/3085, DB `%APPDATA%\ai.larpcode.desktop\xdg\data\opencode\opencode.db`). The current session lives in the npm CLI DB.
@@ -24021,10 +24021,10 @@ olliE: absolute olliE — la sesión ya está en el launcher. El `session_move` 
 Confirmado en la base viva (LarpCode Desktop, tabla `session_v2`):
 
 - `project_id`: `eefb5a7ca31d05c42c8cd7c33f8c2d69daaddb0f` — proyecto Prisma Launcher
-- `directory`: `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`
+- `directory`: `<workspace>`
 - `larpcode session list` la devuelve en esa ruta, con la marca de tiempo de este turno.
 
-Lo que pasó: el comando `opencode` de npm lee otra base — `%USERPROFILE%\.local\share\opencode\opencode.db` — donde quedó una copia vieja de la misma sesión todavía apuntando a `E:\Archivos Erick\VibeCoding\LarpCode`. Esa copia es la rama anterior (Yeap/captcha), no la que estás usando. Por eso `opencode api get` mostraba LarpCode y `opencode session list` no la incluía.
+Lo que pasó: el comando `opencode` de npm lee otra base — `%USERPROFILE%\.local\share\opencode\opencode.db` — donde quedó una copia vieja de la misma sesión todavía apuntando a `<larpcode-workspace>`. Esa copia es la rama anterior (Yeap/captcha), no la que estás usando. Por eso `opencode api get` mostraba LarpCode y `opencode session list` no la incluía.
 
 No hace falta export/import: la sesión viva ya está donde la querías. La copia npm quedó atrás en LarpCode; si quieres la archivo o la borro, pero no toco nada sin tu OK.
 
@@ -24223,9 +24223,9 @@ Resumen que reemplazó el historial:
 
 ## Work State
 ### Completed
-- Session transfer verified: `larpcode session list` shows `ses_eaf08c52bffeHu0u44Clqn0baV` at `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Prisma Launcher`, projectId `eefb5a7ca31d05c42c8cd7c33f8c2d69daaddb0f`.
+- Session transfer verified: `larpcode session list` shows `ses_eaf08c52bffeHu0u44Clqn0baV` at `<workspace>`, projectId `eefb5a7ca31d05c42c8cd7c33f8c2d69daaddb0f`.
 - Confirmed the live session is in the LarpCode Desktop DB (`%APPDATA%\ai.larpcode.desktop\xdg\data\opencode\opencode.db`, table `session_v2`), not the npm DB.
-- Confirmed npm DB (`%USERPROFILE%\.local\share\opencode\opencode.db`) holds a stale duplicate at `E:\Archivos Erick\VibeCoding\LarpCode`; this is why `opencode api get` showed the old path.
+- Confirmed npm DB (`%USERPROFILE%\.local\share\opencode\opencode.db`) holds a stale duplicate at `<larpcode-workspace>`; this is why `opencode api get` showed the old path.
 - Tor is installed at `C:\Users\PC Gamer\AppData\Local\opencode-unlimited\tor\tor\tor.exe`; started successfully on `127.0.0.1:9050`.
 - curl present at `C:\Windows\System32\curl.exe` (8.13.0).
 - Hover work committed `0900859` on `dev` (pushed to `origin/dev` per earlier state).
@@ -24259,8 +24259,8 @@ Resumen que reemplazó el historial:
 - `F:\Games\Zelda Remake\Triforce\Temp\yeap-work\scan-captchala.txt`: Captchala SDK strings, including `err_rate_limited`.
 - `F:\Games\Zelda Remake\Triforce\Temp\yeap-work\mailbox.json`: Mail.tm credentials.
 - `C:\Users\PC Gamer\AppData\Local\opencode-unlimited\`: bypass tool data, logs, Tor install, `lane\egress_mode.json` (currently `warp`).
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Opencode-Unlimited-Limit-Bypass-\src\tor_manager.py`: Tor locate/start logic.
-- `E:\Archivos Erick\StoryLines\Launcher\Prisma Studios Launcher\Tauri-Version\Opencode-Unlimited-Limit-Bypass-\src\ouc_common.py`: curl egress probes and data paths.
+- `<opencode-unlimited-path>\src\tor_manager.py`: Tor locate/start logic.
+- `<opencode-unlimited-path>\src\ouc_common.py`: curl egress probes and data paths.
 - `CONTEXT.md`: project state; still says B2 current, Yeap historical.
 - `prompt_requests/note.md`: authorization for Mail.tm and captcha automation.
 

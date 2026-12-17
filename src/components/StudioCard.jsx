@@ -1,4 +1,4 @@
-import testCrop from "../assets/modRender.png"
+import testCrop from "../assets/placeholders/generic-landscape.svg"
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
 import Highlight from "./Highlight.jsx";
 import styles from "./StudioCard.module.css";

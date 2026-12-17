@@ -1,19 +1,27 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import testCrop from "../assets/modRender.png";
+import placeholderCover from "../assets/placeholders/cover-generic.svg";
+import placeholderLandscape from "../assets/placeholders/generic-landscape.svg";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
+import { boundedImageDataUrl } from "../utils/imageResize.js";
 import styles from "./AddLocalMod.module.css";
 
 const CATEGORIES = ["Total Conversion", "Vehículos", "Mapas", "Armas", "Scripts", "Texturas", "Sonidos", "Otro"];
 
 export { CATEGORIES };
 
+const IMAGE_SLOTS = [
+    { key: "cover", label: "Portada (URL o archivo local)" },
+    { key: "hoverImage", label: "Imagen de hover (URL o archivo local, opcional)" },
+    { key: "background", label: "Fondo de la vista de juego (URL o archivo local, opcional)" }
+];
+
 function AddLocalMod({ onBack, onSave })
 {
     const [dialogOpen, setDialogOpen] = useState(false);
-    const [coverDialogOpen, setCoverDialogOpen] = useState(false);
-    const [coverDataUrl, setCoverDataUrl] = useState("");
-    const [coverPath, setCoverPath] = useState("");
+    const [imageSlot, setImageSlot] = useState(null);
+    const [images, setImages] = useState({ cover: "", hoverImage: "", background: "" });
+    const [imagePaths, setImagePaths] = useState({ cover: "", hoverImage: "", background: "" });
     const [form, setForm] = useState({
         name: "",
         description: "",
@@ -21,6 +29,10 @@ function AddLocalMod({ onBack, onSave })
         cover: "",
         creator: "",
         executablePath: "",
+        version: "",
+        accentcolor: "#d9cd00",
+        hoverImage: "",
+        background: "",
         tags: ""
     });
 
@@ -35,23 +47,28 @@ function AddLocalMod({ onBack, onSave })
         setDialogOpen(true);
     }
 
-    async function handleSelectCover(path)
+    async function handleSelectImage(path)
     {
+        const slot = imageSlot;
         try {
             const dataUrl = await invoke("read_file_as_data_url", { path });
-            setCoverDataUrl(dataUrl);
-            setCoverPath(path);
+            const bounded = await boundedImageDataUrl(dataUrl);
+            if (slot) {
+                setImages((previous) => ({ ...previous, [slot]: bounded }));
+                setImagePaths((previous) => ({ ...previous, [slot]: path }));
+            }
         } catch (error) {
-            console.error("No se pudo cargar la portada:", error);
+            console.error("No se pudo cargar la imagen:", error);
         } finally {
-            setCoverDialogOpen(false);
+            setImageSlot(null);
         }
     }
 
-    function handleClearCover()
+    function handleClearImage(slot)
     {
-        setCoverDataUrl("");
-        setCoverPath("");
+        setImages((previous) => ({ ...previous, [slot]: "" }));
+        setImagePaths((previous) => ({ ...previous, [slot]: "" }));
+        setForm((previous) => ({ ...previous, [slot]: "" }));
     }
 
     function handleSubmit(event)
@@ -60,16 +77,22 @@ function AddLocalMod({ onBack, onSave })
         if (!form.executablePath) {
             return;
         }
+        // Sin assets del usuario: placeholders locales (cover genérica y
+        // paisaje para hover/fondo), para que ModPlayView se vea completa.
         onSave({
             id: `local-${Date.now()}`,
             name: form.name,
             description: form.description,
             category: form.category,
-            cover: coverDataUrl || form.cover.trim() || null,
+            cover: images.cover || form.cover.trim() || placeholderCover,
+            hoverImage: images.hoverImage || form.hoverImage.trim() || placeholderLandscape,
+            background: images.background || form.background.trim() || placeholderLandscape,
             publisher: form.creator.trim() || null,
             producer: form.creator.trim() || null,
             executablePath: form.executablePath.trim() || null,
-            version: null,
+            version: form.version.trim() || "1.0.0",
+            accentcolor: form.accentcolor || "#d9cd00",
+            shadowColor: form.accentcolor || "#d9cd00",
             downloads: 0,
             rating: 0,
             tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
@@ -94,7 +117,7 @@ function AddLocalMod({ onBack, onSave })
                 <form onSubmit={handleSubmit} className={styles["form"]}>
                     <div className={styles["preview-row"]}>
                         <div className={styles["preview-frame"]}>
-                            <img src={coverDataUrl || form.cover.trim() || testCrop} alt="Vista previa" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                            <img src={images.cover || form.cover.trim() || placeholderCover} alt="Vista previa" onError={(event) => { event.currentTarget.src = placeholderCover; }} />
                         </div>
                         <div className={styles["preview-info"]}>
                             <p className={styles["preview-name"]}>{form.name || "Nombre del mod"}</p>
@@ -121,33 +144,47 @@ function AddLocalMod({ onBack, onSave })
                         </select>
                     </label>
 
-                    <div className={styles["label"]}>
-                        Portada (URL o archivo local)
-                        <div className={styles["cover-row"]}>
-                            <input
-                                className={styles["input"]}
-                                type="url"
-                                name="cover"
-                                value={form.cover}
-                                onChange={handleChange}
-                                placeholder="https://..."
-                            />
-                            <button type="button" className={styles["cover-btn"]} onClick={() => setCoverDialogOpen(true)}>
-                                Examinar
-                            </button>
-                            {coverPath && (
-                                <button type="button" className={styles["cover-clear"]} onClick={handleClearCover} title="Quitar portada local">
-                                    ✕
+                    {IMAGE_SLOTS.map((slot) => (
+                        <div className={styles["label"]} key={slot.key}>
+                            {slot.label}
+                            <div className={styles["cover-row"]}>
+                                <input
+                                    className={styles["input"]}
+                                    type="url"
+                                    name={slot.key}
+                                    value={slot.key === "cover" ? form.cover : form[slot.key]}
+                                    onChange={handleChange}
+                                    placeholder="https://..."
+                                />
+                                <button type="button" className={styles["cover-btn"]} onClick={() => setImageSlot(slot.key)}>
+                                    Examinar
                                 </button>
-                            )}
+                                {imagePaths[slot.key] && (
+                                    <button type="button" className={styles["cover-clear"]} onClick={() => handleClearImage(slot.key)} title="Quitar imagen local">
+                                        ✕
+                                    </button>
+                                )}
+                            </div>
+                            {imagePaths[slot.key] && <p className={styles["cover-path"]}>{imagePaths[slot.key]}</p>}
                         </div>
-                        {coverPath && <p className={styles["cover-path"]}>{coverPath}</p>}
-                    </div>
+                    ))}
 
                     <label className={styles["label"]}>
                         Grupo de desarrollo o Productor
                         <input className={styles["input"]} type="text" name="creator" value={form.creator} onChange={handleChange} />
                     </label>
+
+                    <div className={styles["form-row"]}>
+                        <label className={styles["label"]}>
+                            Versión
+                            <input className={styles["input"]} type="text" name="version" value={form.version} onChange={handleChange} placeholder="1.0.0" />
+                        </label>
+
+                        <label className={styles["label"]}>
+                            Color de acento
+                            <input className={styles["input"]} type="color" name="accentcolor" value={form.accentcolor} onChange={handleChange} />
+                        </label>
+                    </div>
 
                     <div className={styles["label"]}>
                         Ruta del ejecutable del mod
@@ -192,12 +229,12 @@ function AddLocalMod({ onBack, onSave })
                 />
             )}
 
-            {coverDialogOpen && (
+            {imageSlot && (
                 <CustomFileDialog
-                    title="Selecciona la portada del mod"
+                    title="Selecciona la imagen"
                     filters={IMAGE_FILTERS}
-                    onSelect={handleSelectCover}
-                    onCancel={() => setCoverDialogOpen(false)}
+                    onSelect={handleSelectImage}
+                    onCancel={() => setImageSlot(null)}
                 />
             )}
         </div>

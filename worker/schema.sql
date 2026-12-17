@@ -60,6 +60,25 @@ CREATE INDEX IF NOT EXISTS mods_public_id_idx ON mods(public_id);
 CREATE INDEX IF NOT EXISTS mods_sha256_idx ON mods(sha256);
 CREATE INDEX IF NOT EXISTS mods_account_idx ON mods(storage_account_id);
 
+CREATE TABLE IF NOT EXISTS distributed_objects (
+    id TEXT PRIMARY KEY,
+    public_id TEXT NOT NULL UNIQUE,
+    creator_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    content_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256 TEXT NOT NULL,
+    shard_count INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    failure_reason TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS distributed_public_id_idx ON distributed_objects(public_id);
+CREATE INDEX IF NOT EXISTS distributed_sha256_idx ON distributed_objects(sha256);
+
 CREATE TABLE IF NOT EXISTS quota_reservations (
     id TEXT PRIMARY KEY,
     storage_account_id TEXT NOT NULL REFERENCES storage_accounts(id),
@@ -86,6 +105,8 @@ CREATE TABLE IF NOT EXISTS upload_sessions (
     sha256 TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active',
     reserved_bytes INTEGER NOT NULL,
+    distributed_object_id TEXT,
+    shard_index INTEGER,
     failure_reason TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -94,6 +115,7 @@ CREATE TABLE IF NOT EXISTS upload_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS upload_creator_idx ON upload_sessions(creator_id);
+CREATE INDEX IF NOT EXISTS upload_distributed_idx ON upload_sessions(distributed_object_id, shard_index);
 
 CREATE TABLE IF NOT EXISTS upload_parts (
     upload_session_id TEXT NOT NULL REFERENCES upload_sessions(id) ON DELETE CASCADE,
@@ -125,6 +147,7 @@ CREATE TABLE IF NOT EXISTS provision_config (
     max_per_day INTEGER NOT NULL DEFAULT 100,
     bucket_prefix TEXT NOT NULL DEFAULT 'prisma-mods-',
     bucket_suffix TEXT NOT NULL DEFAULT '',
+    next_pool_index INTEGER NOT NULL DEFAULT 1,
     next_run_at TEXT,
     updated_at TEXT NOT NULL,
     updated_by TEXT
@@ -162,12 +185,17 @@ CREATE TABLE IF NOT EXISTS provision_items (
     next_run_at TEXT,
     claimed_at TEXT,
     completed_at TEXT,
+    agent_id TEXT,
+    lease_token TEXT,
+    heartbeat_at TEXT,
+    lease_expires_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS provision_items_job_idx ON provision_items(job_id);
 CREATE INDEX IF NOT EXISTS provision_items_status_idx ON provision_items(status, next_run_at);
+CREATE INDEX IF NOT EXISTS provision_items_lease_idx ON provision_items(status, lease_expires_at);
 
 CREATE TABLE IF NOT EXISTS provision_secrets (
     item_id TEXT PRIMARY KEY REFERENCES provision_items(id) ON DELETE CASCADE,

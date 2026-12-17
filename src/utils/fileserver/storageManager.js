@@ -5,19 +5,23 @@
 // directo a Tigris. Nunca ve access keys, object keys internos ni URLs
 // firmadas guardadas.
 
-import { LOCAL_CHUNK_BYTES, Sha256, bytesToBase64, getLocalFileSize, hashLocalFile, readLocalChunk } from "./s3.js";
+import { LOCAL_CHUNK_BYTES, Sha256, bytesToBase64, getLocalFileSize, hashLocalFile, readLocalChunk, readLocalPart } from "./s3.js";
 import {
     MAX_PRESIGN_SECONDS,
     SIGN_BATCH_SIZE,
     abortUpload,
     cancelProvision,
+    clearProvisionHistory,
     clearStorageToken,
     completeProvisionItem,
     completeUpload,
     createStorageAccount,
     deleteStorageAccount,
+    cancelDistributedUpload,
     failProvisionItem,
+    finalizeDistributedUpload,
     getStorageToken,
+    initiateDistributedUpload,
     initiateUpload,
     isStorageConfigured,
     nextProvisionItem,
@@ -25,8 +29,10 @@ import {
     permanentDownloadUrl,
     provisionConfig,
     provisionStatus,
+    reviveProvisionAgent,
     refreshStorageInventory,
     revealProvisionSecrets,
+    retryProvisionItem,
     revealStorageCredentials,
     revokeStorageCredentials,
     rotateStorageCredentials,
@@ -50,21 +56,27 @@ import {
 export {
     MAX_PRESIGN_SECONDS,
     SIGN_BATCH_SIZE,
+    cancelDistributedUpload,
     cancelProvision,
+    clearProvisionHistory,
     clearStorageToken,
     completeProvisionItem,
     createStorageAccount,
+    finalizeDistributedUpload,
     deleteStorageAccount,
     failProvisionItem,
     getStorageToken,
+    initiateDistributedUpload,
     isStorageConfigured,
     nextProvisionItem,
     patchProvisionConfig,
     permanentDownloadUrl,
     provisionConfig,
     provisionStatus,
+    reviveProvisionAgent,
     refreshStorageInventory,
     revealProvisionSecrets,
+    retryProvisionItem,
     revealStorageCredentials,
     revokeStorageCredentials,
     rotateStorageCredentials,
@@ -80,8 +92,10 @@ export {
     updateStorageAccount
 };
 
-export const MAX_FILE_BYTES = 5_000_000_000;
-export const MAX_TOTAL_BYTES = 5_000_000_000;
+export const MAX_SINGLE_FILE_BYTES = 5_000_000_000;
+export const MAX_ACCOUNT_BYTES = 5_000_000_000;
+export const MAX_FILE_BYTES = 100_000_000_000;
+export const MAX_TOTAL_BYTES = 100_000_000_000;
 export const PART_SIZE_BYTES = 64 * 1024 * 1024;
 const MAX_UPLOAD_ATTEMPTS = 3;
 
@@ -99,23 +113,27 @@ function formatGB(bytes) {
  * Límites decimales del contrato. El backend vuelve a validarlos antes de
  * reservar capacidad; esta capa sólo evita leer un archivo que nunca entraría.
  */
-export function checkUploadSize(fileBytes, usedBytes = 0) {
+export function checkUploadSize(fileBytes, usedBytes = 0, limitBytes = MAX_TOTAL_BYTES) {
     if (!Number.isFinite(fileBytes) || fileBytes <= 0) {
         return { ok: false, reason: "empty" };
     }
     if (fileBytes > MAX_FILE_BYTES) {
         return { ok: false, reason: "file", fileBytes, limit: MAX_FILE_BYTES };
     }
-    if (Number(usedBytes) + fileBytes > MAX_TOTAL_BYTES) {
+    const requested = Number(limitBytes);
+    const totalLimit = Number.isFinite(requested) && requested >= 0
+        ? requested
+        : MAX_TOTAL_BYTES;
+    if (Number(usedBytes) + fileBytes > totalLimit) {
         return {
             ok: false,
             reason: "total",
             fileBytes,
             usedBytes: Number(usedBytes),
-            limit: MAX_TOTAL_BYTES
+            limit: totalLimit
         };
     }
-    return { ok: true, fileBytes, usedBytes: Number(usedBytes), limit: MAX_TOTAL_BYTES };
+    return { ok: true, fileBytes, usedBytes: Number(usedBytes), limit: totalLimit };
 }
 
 function failSize(check) {
@@ -126,7 +144,7 @@ function failSize(check) {
         );
     }
     fail(
-        `La cuenta alcanzaría ${formatGB(check.usedBytes + check.fileBytes)} GB y superaría el tope de ${formatGB(check.limit)} GB.`,
+        `El almacenamiento alcanzaría ${formatGB(check.usedBytes + check.fileBytes)} GB y superaría el tope de ${formatGB(check.limit)} GB.`,
         "espacio"
     );
 }
@@ -135,13 +153,20 @@ function failSize(check) {
 export async function checkStorageUsage() {
     const snapshot = await storageCapacity();
     const totals = snapshot.totals || {};
+    const accounts = Array.isArray(snapshot.accounts) ? snapshot.accounts : [];
+    const capacityBytes = accounts.length > 0
+        ? accounts
+            .filter((account) => account.status === "active")
+            .reduce((sum, account) => sum + Number(account.capacityBytes || 0), 0)
+        : Number(totals.capacityBytes || 0);
     return {
         bytes: Number(totals.usedBytes || 0),
         reservedBytes: Number(totals.reservedBytes || 0),
         objects: Number(totals.inventoryObjects || 0),
-        limit: MAX_TOTAL_BYTES,
-        accounts: snapshot.accounts || [],
-        accountCount: Number(snapshot.accountCount || 0)
+        limit: capacityBytes,
+        capacityBytes,
+        accounts,
+        accountCount: Number(snapshot.accountCount || accounts.length)
     };
 }
 
@@ -157,20 +182,25 @@ export async function storageHealthCheck() {
 }
 
 /** SHA-256 de cada parte, sin retener más que un bloque local en memoria. */
-async function scanPartChecksums(localPath, partSize, total, { signal, onProgress }) {
+async function scanPartChecksums(localPath, partSize, total, {
+    signal,
+    onProgress,
+    startOffset = 0
+} = {}) {
     const size = Number(partSize);
     if (!Number.isSafeInteger(size) || size < 5 * 1024 * 1024) {
         fail("El Worker devolvió un tamaño de parte inválido.", "backend");
     }
+    const end = Number(startOffset) + Number(total);
     const parts = [];
     let hash = new Sha256();
     let partBytes = 0;
-    let offset = 0;
+    let offset = Number(startOffset);
     let partNumber = 1;
 
-    while (offset < total) {
+    while (offset < end) {
         if (signal?.aborted) fail("Subida cancelada.", "cancel");
-        const length = Math.min(LOCAL_CHUNK_BYTES, total - offset);
+        const length = Math.min(LOCAL_CHUNK_BYTES, end - offset);
         const bytes = await readLocalChunk(localPath, offset, length);
         if (bytes.byteLength !== length) {
             fail("El archivo local cambió de tamaño durante el cálculo de partes.", "lectura");
@@ -179,7 +209,7 @@ async function scanPartChecksums(localPath, partSize, total, { signal, onProgres
         partBytes += bytes.byteLength;
         offset += bytes.byteLength;
 
-        if (partBytes === size || offset === total) {
+        if (partBytes === size || offset === end) {
             parts.push({
                 partNumber,
                 checksumSha256: bytesToBase64(hash.digestBytes()),
@@ -189,7 +219,7 @@ async function scanPartChecksums(localPath, partSize, total, { signal, onProgres
             hash = new Sha256();
             partBytes = 0;
         }
-        onProgress(offset, total);
+        onProgress(offset - Number(startOffset), total);
     }
     return { parts, totalParts: Math.ceil(total / size) };
 }
@@ -235,6 +265,69 @@ async function putPart(url, bytes, checksumSha256, signal) {
     fail(`Tigris rechazó una parte con HTTP ${lastStatus}.`, "tigris");
 }
 
+async function uploadShardParts(localPath, shard, shardOffset, sha256Hex, {
+    onProgress,
+    onStep,
+    signal,
+    progress,
+    size
+}) {
+    const partSize = Number(shard.partSize || PART_SIZE_BYTES);
+    const shardSize = Number(shard.sizeBytes);
+    const totalParts = Number(shard.totalParts || Math.ceil(shardSize / partSize));
+    const { parts } = await scanPartChecksums(localPath, partSize, shardSize, {
+        signal,
+        onProgress: () => {},
+        startOffset: shardOffset
+    });
+    if (parts.length !== totalParts) {
+        fail(`El fragmento ${shard.shardIndex} no coincide con la reserva.`, "lectura");
+    }
+
+    const completedParts = [];
+    for (let start = 0; start < parts.length; start += SIGN_BATCH_SIZE) {
+        if (signal?.aborted) fail("Subida cancelada.", "cancel");
+        const batch = parts.slice(start, start + SIGN_BATCH_SIZE);
+        onStep(`Fragmento ${shard.shardIndex}: firmando partes ${batch[0].partNumber}-${batch[batch.length - 1].partNumber} de ${totalParts}...`);
+        const signed = await signUploadParts(shard.uploadId, batch.map((part) => ({
+            partNumber: part.partNumber,
+            checksumSha256: part.checksumSha256,
+            sizeBytes: part.sizeBytes
+        })), { signal });
+
+        const signedByNumber = new Map(
+            (signed.parts || []).map((part) => [Number(part.partNumber), part.url])
+        );
+
+        for (const part of batch) {
+            const url = signedByNumber.get(part.partNumber);
+            if (!url) fail(`El backend no firmó la parte ${part.partNumber} del fragmento ${shard.shardIndex}.`, "backend");
+            const absoluteOffset = shardOffset + (part.partNumber - 1) * partSize;
+            const { bytes, checksumBase64 } = await readLocalPart(localPath, absoluteOffset, part.sizeBytes);
+            if (checksumBase64 !== part.checksumSha256) {
+                fail(`El archivo cambió mientras se subía el fragmento ${shard.shardIndex}, parte ${part.partNumber}.`, "lectura");
+            }
+            onStep(`Fragmento ${shard.shardIndex}: subiendo parte ${part.partNumber} de ${totalParts}...`);
+            const etag = await putPart(url, bytes, checksumBase64, signal);
+            completedParts.push({
+                partNumber: part.partNumber,
+                etag,
+                checksumSha256: checksumBase64,
+                sizeBytes: part.sizeBytes
+            });
+            progress.bytes += part.sizeBytes;
+            onProgress(Math.round((progress.bytes / size) * 100), progress.bytes, size);
+        }
+    }
+
+    onStep(`Fragmento ${shard.shardIndex}: verificando integridad en Tigris...`);
+    await completeUpload(shard.uploadId, {
+        sha256: sha256Hex,
+        parts: completedParts
+    }, { signal });
+    return completedParts;
+}
+
 /**
  * Sube un paquete con multipart firmado por el Worker.
  *
@@ -270,6 +363,7 @@ export async function uploadPackage(localPath, {
 
     const fileName = String(localPath).split(/[\\/]/).pop() || "mod.zip";
     let uploadId = null;
+    let distributedPublicId = null;
     let completed = false;
 
     try {
@@ -279,7 +373,7 @@ export async function uploadPackage(localPath, {
 
         const usage = await checkStorageUsage();
         const usedBytes = Number(usage.bytes || 0) + Number(usage.reservedBytes || 0);
-        const check = checkUploadSize(size, usedBytes);
+        const check = checkUploadSize(size, usedBytes, usage.limit);
         if (!check.ok) failSize(check);
 
         onStep("Calculando SHA-256...");
@@ -288,6 +382,77 @@ export async function uploadPackage(localPath, {
             fail("El archivo local cambió de tamaño durante el cálculo del hash.", "lectura");
         }
         const sha256Hex = hashed.sha256Hex;
+
+        if (size > MAX_SINGLE_FILE_BYTES) {
+            onStep("Repartiendo el archivo entre los buckets con espacio disponible...");
+            const initiatedDistributed = await initiateDistributedUpload({
+                fileName,
+                title: title || fileName,
+                contentType,
+                sizeBytes: size,
+                sha256: sha256Hex
+            }, { signal: controller.signal });
+
+            if (initiatedDistributed.duplicate) {
+                onStep("El archivo ya estaba almacenado. Reutilizando el enlace permanente.");
+                onProgress(100, size, size);
+                return {
+                    duplicate: true,
+                    distributed: true,
+                    publicId: initiatedDistributed.publicId,
+                    downloadUrl: initiatedDistributed.downloadUrl,
+                    fileName: initiatedDistributed.fileName || fileName,
+                    sizeBytes: Number(initiatedDistributed.sizeBytes || size),
+                    sha256: sha256Hex,
+                    integrity: "duplicate"
+                };
+            }
+
+            distributedPublicId = initiatedDistributed.publicId;
+            const shards = Array.isArray(initiatedDistributed.shards) ? initiatedDistributed.shards : [];
+            if (!distributedPublicId || shards.length === 0) {
+                fail("El backend no devolvió fragmentos para la subida distribuida.", "backend");
+            }
+            if (shards.length !== Number(initiatedDistributed.shardCount || shards.length)) {
+                fail("El backend y el plan de fragmentos no coinciden.", "backend");
+            }
+
+            const progress = { bytes: 0 };
+            let shardOffset = 0;
+            for (const shard of shards) {
+                await uploadShardParts(localPath, shard, shardOffset, sha256Hex, {
+                    onProgress,
+                    onStep,
+                    signal: controller.signal,
+                    progress,
+                    size
+                });
+                shardOffset += Number(shard.sizeBytes);
+            }
+            if (shardOffset !== size) {
+                fail("Los fragmentos no cubren el tamaño del archivo local.", "backend");
+            }
+
+            onStep("Cerrando el objeto distribuido y publicando el enlace único...");
+            const finalized = await finalizeDistributedUpload(distributedPublicId, {
+                signal: controller.signal
+            });
+            completed = true;
+            const downloadUrl = finalized.downloadUrl || permanentDownloadUrl(distributedPublicId);
+            onProgress(100, size, size);
+            onStep("Listo. El enlace permanente se copió en «Descarga principal».");
+            return {
+                duplicate: false,
+                distributed: true,
+                publicId: finalized.publicId || distributedPublicId,
+                downloadUrl,
+                fileName,
+                sizeBytes: Number(finalized.sizeBytes || size),
+                sha256: finalized.sha256 || sha256Hex,
+                shardCount: Number(finalized.shardCount || shards.length),
+                integrity: finalized.integrity || "verified-all-shards"
+            };
+        }
 
         onStep("Solicitando la reserva de capacidad al backend...");
         const initiated = await initiateUpload({
@@ -384,6 +549,7 @@ export async function uploadPackage(localPath, {
         onStep("Listo. El enlace permanente se copió en «Descarga principal».");
         return {
             duplicate: false,
+            distributed: false,
             publicId: result.publicId || initiated.publicId,
             downloadUrl: result.downloadUrl || initiated.downloadUrl,
             sizeBytes: Number(result.sizeBytes || size),
@@ -394,6 +560,11 @@ export async function uploadPackage(localPath, {
         if (uploadId && !completed) {
             try {
                 await abortUpload(uploadId);
+            } catch {}
+        }
+        if (distributedPublicId && !completed) {
+            try {
+                await cancelDistributedUpload(distributedPublicId);
             } catch {}
         }
         if (controller.signal.aborted) {

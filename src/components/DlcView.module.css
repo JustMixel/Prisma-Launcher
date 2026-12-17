@@ -1,0 +1,480 @@
+.dlcView {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    font-family: Bahnschrift, sans-serif;
+}
+
+/* Portada como elemento visual principal (sin banner), misma altura que el
+   área de banner de la Store pero con la imagen del DLC a todo lo ancho. */
+.dlcCoverBlock {
+    position: relative;
+    height: 42%;
+    min-height: 260px;
+    flex-shrink: 0;
+    background-color: var(--c-gris-2, #0f0f0e);
+    overflow: hidden;
+}
+
+.dlcVideoTitle {
+    display: block;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--c-gris-15, #e8e8e8);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dlcCoverImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.dlcCoverPlaceholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-align: center;
+    color: var(--c-gris-13, #b8b8b8);
+}
+
+.backBtn {
+    align-self: flex-start;
+    padding: 7px 14px;
+    background: none;
+    border: 1px solid var(--c-boton-2, #555555);
+    color: var(--c-gris-13, #d8d8d8);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.backBtn:hover {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.hero {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.cover {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    background-color: #000000;
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+}
+
+.heroInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.modName {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--c-gris-11, #9a9a9a);
+}
+
+/* El título va en un tono más claro que la descripción, como en la Store. */
+.title {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--c-gris-17, #ffffff);
+}
+
+.description {
+    margin: 0;
+    max-width: 760px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.metaRow {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.downloadBtn {
+    height: 32px;
+    padding: 0 16px;
+    margin-left: auto;
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.downloadBtn:hover {
+    background-color: var(--accent, #d9cd00);
+    color: #000000;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sectionTitle {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--c-gris-13, #b8b8b8);
+}
+
+.gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+
+.thumb {
+    padding: 0;
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+    background: none;
+    cursor: pointer;
+}
+
+.thumb img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.thumb:hover {
+    border-color: var(--accent, #d9cd00);
+}
+
+.videoList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.video {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+    cursor: pointer;
+    text-align: left;
+}
+
+.video img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.videoTitle {
+    padding: 0 10px 10px;
+    font-size: 12px;
+    color: var(--c-gris-14, #d0d0d0);
+}
+
+.reviewsHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.sortLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.sortSelect {
+    height: 30px;
+    padding: 0 8px;
+    background-color: var(--c-caja-texto-1, #0d0d0d);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    color: var(--c-caja-texto-3, #e8e8e8);
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.reviewForm {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+}
+
+.reviewFormTitle {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--c-gris-15, #e8e8e8);
+}
+
+.ratingRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.reviewText {
+    padding: 10px;
+    background-color: var(--c-caja-texto-1, #0d0d0d);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    color: var(--c-caja-texto-3, #e8e8e8);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.reviewFoot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.hint {
+    font-size: 11px;
+    color: var(--c-gris-10, #8a8a8a);
+}
+
+.submit {
+    height: 32px;
+    padding: 0 16px;
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    color: var(--c-boton-3, #f0f0f0);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.submit:hover:not(:disabled) {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.reviewList {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.reviewCard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+}
+
+.reviewHead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.reviewHead strong {
+    display: block;
+    font-size: 13px;
+    color: var(--c-gris-15, #e8e8e8);
+}
+
+.playtime {
+    display: block;
+    font-size: 11px;
+    color: var(--c-gris-11, #9a9a9a);
+}
+
+.avatar {
+    width: 36px;
+    height: 36px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.reviewBody {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--c-gris-14, #d0d0d0);
+}
+
+.reviewFootMeta {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--c-gris-10, #8a8a8a);
+}
+
+.own {
+    color: var(--accent, #d9cd00);
+    font-weight: 700;
+}
+
+.empty {
+    margin: 0;
+    font-size: 13px;
+    color: var(--c-gris-11, #9a9a9a);
+}
+
+.error {
+    margin: 0;
+    font-size: 12px;
+    color: var(--c-red-2, #e07878);
+}
+
+.notice {
+    margin: 0;
+    font-size: 12px;
+    color: var(--c-green-4, #a8d08a);
+}
+
+.errorBox {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--c-red-1, #b32d2d);
+    color: var(--c-red-2, #e07878);
+    font-size: 13px;
+}
+
+.retry {
+    height: 28px;
+    padding: 0 12px;
+    background: none;
+    border: 1px solid var(--c-red-1, #b32d2d);
+    color: var(--c-red-2, #e07878);
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.88);
+}
+
+.lightboxImage {
+    max-width: 92vw;
+    max-height: 88vh;
+    object-fit: contain;
+}
+
+.lightboxFrame {
+    width: min(1100px, 92vw);
+    aspect-ratio: 16 / 9;
+    border: none;
+}
+
+.lightboxClose {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 38px;
+    height: 38px;
+    background: none;
+    border: 1px solid var(--c-boton-2, #777777);
+    color: #f0f0f0;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.uninstall-btn {
+    background: transparent;
+    border: 1px solid var(--c-boton-7, #ff5a5a);
+    color: var(--c-boton-7, #ff5a5a);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.uninstall-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+}
+
+.uninstall-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.uninstall-btn-confirm {
+    background-color: var(--c-boton-7, #ff5a5a);
+    color: #111111;
+}
+
+.uninstall-btn-ghost {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: var(--c-gris-15, #e8e8e8);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.uninstall-btn-ghost:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

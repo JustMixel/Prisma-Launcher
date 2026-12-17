@@ -2,6 +2,8 @@
 // Tigris, object keys internos ni URLs firmadas guardadas: sólo habla con el
 // Worker y recibe enlaces permanentes o URLs de una hora para subir partes.
 
+import { notifyStorageChange } from "./storageEvents.js";
+
 const metaEnv = (typeof import.meta.env === "object" && import.meta.env) || {};
 const TOKEN_KEY = "prisma-storage-token";
 let workerUrlOverride = "";
@@ -89,6 +91,7 @@ export async function storageRequest(path, {
     if (!response.ok) {
         fail(String(data.message || `El backend respondió HTTP ${response.status}.`), response.status);
     }
+    if (method !== "GET" && method !== "HEAD") notifyStorageChange(path);
     return data;
 }
 
@@ -104,9 +107,9 @@ export async function storageLogin({ username, password }) {
 }
 
 export async function selectStorageRole(role) {
+    // El Worker exige el token de Fundador vigente: se adjunta el guardado.
     const data = await storageRequest("/api/auth/select-role", {
         method: "POST",
-        auth: false,
         body: { role }
     });
     if (!data.token) fail("El backend no devolvió una sesión válida para el rol.", 502);
@@ -132,6 +135,29 @@ export async function initiateUpload(payload, { signal = null } = {}) {
         method: "POST",
         body: payload,
         signal
+    });
+}
+
+export async function initiateDistributedUpload(payload, { signal = null } = {}) {
+    return storageRequest("/api/uploads/distributed/initiate", {
+        method: "POST",
+        body: payload,
+        signal
+    });
+}
+
+export async function finalizeDistributedUpload(publicId, { signal = null } = {}) {
+    return storageRequest(`/api/uploads/distributed/${encodeURIComponent(publicId)}/finalize`, {
+        method: "POST",
+        body: {},
+        signal
+    });
+}
+
+export async function cancelDistributedUpload(publicId) {
+    return storageRequest(`/api/uploads/distributed/${encodeURIComponent(publicId)}/cancel`, {
+        method: "POST",
+        body: {}
     });
 }
 
@@ -245,6 +271,14 @@ export async function provisionStatus() {
     return storageRequest("/api/admin/provision/status");
 }
 
+/** Libera claims huérfanos tras confirmar que el agente local murió. */
+export async function reviveProvisionAgent() {
+    return storageRequest("/api/admin/provision/revive", {
+        method: "POST",
+        body: {}
+    });
+}
+
 export async function nextProvisionItem() {
     return storageRequest("/api/admin/provision/next");
 }
@@ -264,6 +298,14 @@ export async function stopProvision() {
     });
 }
 
+/** Borra el historial cerrado sin tocar cuentas, buckets ni tareas activas. */
+export async function clearProvisionHistory() {
+    return storageRequest("/api/admin/provision/history", {
+        method: "DELETE",
+        body: {}
+    });
+}
+
 export async function completeProvisionItem(itemId, payload) {
     return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/complete`, {
         method: "POST",
@@ -275,6 +317,14 @@ export async function failProvisionItem(itemId, error) {
     return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/fail`, {
         method: "POST",
         body: { error }
+    });
+}
+
+/** Reencola manualmente un bucket cerrado, cancelado o huérfano sin agente. */
+export async function retryProvisionItem(itemId) {
+    return storageRequest(`/api/admin/provision/items/${encodeURIComponent(itemId)}/retry`, {
+        method: "POST",
+        body: {}
     });
 }
 

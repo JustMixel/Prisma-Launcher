@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <rect width="1920" height="1080" fill="#141414"/>
+  <rect x="0" y="1066" width="1920" height="14" fill="#d9cd00"/>
+  <circle cx="1578" cy="194" r="367" fill="#d9cd00" opacity="0.14"/>
+  <text x="960" y="540" text-anchor="middle" font-family="Arial, sans-serif" font-size="72" font-weight="bold" fill="#d9cd00">PRISMA MOD</text>
+</svg>

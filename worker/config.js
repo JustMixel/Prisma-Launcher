@@ -5,6 +5,11 @@
 export const DEFAULT_ACCOUNT_CAPACITY_BYTES = 5_000_000_000;
 export const MAX_ACCOUNT_CAPACITY_BYTES = 5_000_000_000;
 export const MAX_FILE_BYTES = 5_000_000_000;
+// Un objeto distribuido agrega until MAX_DISTRIBUTED_SHARDS shards de hasta
+// MAX_ACCOUNT_CAPACITY_BYTES cada uno. El tope sigue siendo por cuenta/bucket.
+export const MAX_DISTRIBUTED_FILE_BYTES = 100_000_000_000;
+export const MAX_DISTRIBUTED_SHARDS = 64;
+export const MAX_SHARD_BYTES = MAX_ACCOUNT_CAPACITY_BYTES;
 export const PRESIGN_SECONDS = 3600;
 export const PART_SIZE_BYTES = 64 * 1024 * 1024;
 export const MAX_PARTS = 1000;
@@ -37,14 +42,61 @@ export const PROVISION_MIN_MAX_PER_DAY = 1;
 export const PROVISION_MAX_MAX_PER_DAY = 500;
 export const PROVISION_DEFAULT_BUCKET_PREFIX = "prisma-mods-";
 export const PROVISION_DEFAULT_BUCKET_SUFFIX = "";
+// Piso persistente de numeración: un nombre rechazado no se recicla al limpiar historial.
+export const PROVISION_DEFAULT_NEXT_POOL_INDEX = 1;
+export const PROVISION_MIN_NEXT_POOL_INDEX = 1;
+export const PROVISION_MAX_NEXT_POOL_INDEX = 100000;
 export const PROVISION_MAX_BUCKET_AFFIX_LENGTH = 40;
 export const PROVISION_MIN_BUCKET_LENGTH = 3;
 export const PROVISION_MAX_BUCKET_LENGTH = 63;
-export const PROVISION_MAX_ATTEMPTS = 5;
-export const PROVISION_BACKOFF_BASE_MINUTES = 15;
-export const PROVISION_BACKOFF_MAX_MINUTES = 240;
+export const PROVISION_MAX_ATTEMPTS = 3;
+export const PROVISION_BACKOFF_BASE_SECONDS = 15;
+export const PROVISION_BACKOFF_MAX_SECONDS = 120;
+// Umbral legacy para filas sin lease: un claim sin fecha de expiración se
+// devuelve a la cola tras este plazo. Los leases modernos caducan por
+// lease_expires_at, sin esperar 30 minutos desde claimed_at.
+export const PROVISION_STALE_CLAIM_MINUTES = 30;
+// Un agente que reinicia por timeout de verificación vuelve a reclamar pronto.
+export const PROVISION_VERIFY_TIMEOUT_RETRY_MS = 2000;
+// El cliente confirma la muerte del agente antes de liberar un claim reciente.
+export const PROVISION_REVIVE_CLAIM_GRACE_SECONDS = 5;
+// Lease server-side: el agente renueva mientras procesa; un lease expirado puede reencolarse.
+export const PROVISION_LEASE_SECONDS = 300;
+export const PROVISION_LEASE_HEARTBEAT_SECONDS = 60;
+export const PROVISION_LEASE_GRACE_SECONDS = 30;
+export const PROVISION_AGENT_LOST_ERROR = "Agente desconectado; bucket pendiente de resolución.";
+// D1 conserva este texto en items cerrados antes del cambio de contrato.
+export const PROVISION_LEGACY_AGENT_LOST_ERROR = "Agente desconectado; bucket cancelado.";
+export const PROVISION_RESOLUTION_EXHAUSTED_ERROR =
+    "Agente desconectado; bucket cancelado tras agotar los reintentos.";
+// Tras tres muertes del agente el bucket conserva su índice y recibe buzón nuevo.
+export const PROVISION_AGENT_LOST_DISCARD_ERROR =
+    "Agente desconectado tras 3 intentos; mismo bucket con buzón nuevo";
+export const PROVISION_REPLACED_ERROR =
+    "Reemplazo cancelado; el bucket original sigue en resolución.";
+// Un nombre ocupado en el namespace global no se reintenta con el mismo bucket.
+export const PROVISION_BUCKET_NAME_UNAVAILABLE_ERROR =
+    "nombre de bucket globalmente ocupado";
+export const PROVISION_BUCKET_UNCONFIRMED_ERROR =
+    "bucket no confirmado en la consola";
+// Un reintento que ya creó el bucket no puede emitir un alta nueva: el nombre
+// es global y quedaría quemado sin credenciales. Se bloquea el índice igual
+// que un nombre ocupado por un tercero.
+export const PROVISION_BUCKET_ORPHANED_ERROR =
+    "bucket creado sin credenciales";
+// Tras tres intentos sin código de verificación se descarta la cuenta, no el bucket.
+export const PROVISION_VERIFY_DISCARD_ERROR =
+    "verify: cuenta descartada tras 3 intentos; mismo bucket con cuenta nueva";
 export const PROVISION_MAX_LIST_ITEMS = 500;
 export const PROVISION_MAX_LIST_JOBS = 100;
+
+// Mismo backoff para /fail y para la reconciliación de agentes caídos.
+export function provisionBackoffMs(attempts) {
+    return Math.min(
+        PROVISION_BACKOFF_MAX_SECONDS,
+        PROVISION_BACKOFF_BASE_SECONDS * (2 ** Math.max(0, Number(attempts || 1) - 1))
+    ) * 1000;
+}
 
 export const DEFAULT_TIGRIS_ENDPOINT = "https://t3.storage.dev";
 export const DEFAULT_TIGRIS_REGION = "auto";

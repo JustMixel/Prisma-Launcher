@@ -3,42 +3,52 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import testCrop from "../assets/modRender.png";
+import defaultStudioLogo from "../assets/default-studio-logo.svg";
+import testCrop from "../assets/placeholders/generic-landscape.svg";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
+import CreatorPreview from "./CreatorPreview.jsx";
+import ProfileEditor from "./ProfileEditor.jsx";
+import UpdateMod from "./UpdateMod/UpdateMod.jsx";
+import Testing from "./UpdateMod/Testing.jsx";
+import ProjectStats from "./ProjectStats.jsx";
 import { CATEGORIES } from "./AddLocalMod.jsx";
-import { clearSession, getSession, saveSession } from "../utils/session.js";
-import { canOpenDashboard, resolveEffectiveRole } from "../utils/roles.js";
+import { clearSession, getSession, getSessionToken, saveSession } from "../utils/session.js";
+import { ARCHIVE_EXTENSIONS, isArchivePath } from "../utils/archiveFiles.js";
+import { uploadPackage } from "../utils/fileserver/storageManager.js";
 import {
-    checkStorageUsage,
-    clearStorageToken,
-    createStorageAccount,
-    deleteStorageAccount,
-    getStorageToken,
-    isStorageConfigured,
-    loginStorage,
-    permanentDownloadUrl,
-    refreshStorageInventory,
-    revokeStorageCredentials,
-    rotateStorageCredentials,
-    selectStorageRole,
-    storageAccounts,
-    storageAudit,
-    storageSession,
-    updateStorageAccount,
-    uploadPackage,
-    verifyDownloadUrl
-} from "../utils/fileserver/storageManager.js";
+    CREATOR_API,
+    createProjectDlc,
+    createProjectMedia,
+    createProjectVersion,
+    deleteProjectDlc,
+    deleteProjectMedia,
+    deleteProjectVersion,
+    fetchJson,
+    jsonOptions,
+    mapApiError as mapError,
+    updateProjectDlc,
+    updateProjectVersion
+} from "../utils/creatorApi.js";
+import { HOVER_MUSIC_FILTERS, HOVER_MUSIC_READ_ERROR, validateHoverMusic } from "../utils/hoverMusic.js";
+import { hasPendingUpdate } from "../utils/versionHistory.js";
+import { boundedImageDataUrl } from "../utils/imageResize.js";
+import { hasAdminPrivileges, hasFounderPrivileges } from "../utils/roles.js";
+import { useNotifications } from "../context/NotificationsContext.jsx";
+import { useLanguage } from "../hooks/useLanguage.js";
+import { DEFAULT_SHADOW_COLOR, normalizeShadowColor } from "../utils/shadowColor.js";
+import CreateGroup from "./CreateGroup.jsx";
+import DlcPublishing from "./UpdateMod/DlcPublishing.jsx";
+import UserProfile from "./UserProfile.jsx";
+import AccountSettings from "./AccountSettings.jsx";
 import styles from "./Creator.module.css";
 
-const API = "http://localhost:3000/api";
-
-const AUDIO_FILTERS = [
-    { label: "Audio (*.mp3, *.ogg, *.wav)", extensions: ["mp3", "ogg", "wav"] },
-    { label: "Todos los archivos (*.*)", extensions: [] }
-];
+const API = CREATOR_API;
 
 const PACKAGE_FILTERS = [
-    { label: "Paquetes de mod (*.zip, *.rar, *.7z)", extensions: ["zip", "rar", "7z"] },
+    {
+        label: `Paquetes de mod (${ARCHIVE_EXTENSIONS.map((extension) => `*.${extension}`).join(", ")})`,
+        extensions: ARCHIVE_EXTENSIONS
+    },
     { label: "Todos los archivos (*.*)", extensions: [] }
 ];
 
@@ -52,29 +62,9 @@ const ROLE_LABELS = {
     member: "Miembro",
     activated: "Miembro activado",
     tester: "Tester",
-    developer: "Desarrollador"
-};
-
-// Mock local de invitaciones (flujo real pendiente — ver CONTEXT.md)
-
-const API_ERRORS = {
-    missing_fields: "Faltan campos obligatorios.",
-    unknown_creator: "Creador desconocido.",
-    not_found: "Proyecto no encontrado.",
-    invalid_visibility: "Visibilidad inválida.",
-    invalid_max_uses: "Cantidad de usos inválida.",
-    user_not_found: "Usuario no encontrado.",
-    not_activated: "Ese usuario no está activado.",
-    invalid_action: "Acción inválida.",
-    group_not_found: "Grupo no encontrado.",
-    invalid_group_code: "Código de grupo inválido.",
-    already_member: "Ese usuario ya pertenece al grupo.",
-    already_invited: "Ya hay una invitación pendiente para ese usuario.",
-    owner_cannot_leave: "El dueño no puede salir del grupo.",
-    not_a_member: "No pertenecés a ese grupo.",
-    forbidden: "No tenés permiso para esta acción.",
-    request_not_found: "La invitación ya no está disponible.",
-    invalid_publish_as: "No podés publicar con ese grupo."
+    developer: "Desarrollador",
+    administrator: "Administrador",
+    Founder: "Founder"
 };
 
 const EMPTY_FORM = {
@@ -85,37 +75,40 @@ const EMPTY_FORM = {
     executablePath: "",
     tags: "",
     version: "0.1.0",
-    statsIni: "",
     releaseMode: "today",
     releaseDate: "",
     countdownBadge: true,
     credits: "",
     links: "",
     requirements: "",
-    changelog: "",
     languages: [],
     downloadMain: "",
     downloadUpdate: "",
+    packagePath: "",
+    videos: [],
     publishAs: "self"
 };
 
 const EMPTY_ASSETS = {
     banner: "",
     icon: "",
+    projectCardImage: "",
     logo: "",
     libraryImage: "",
     hoverImage: "",
     hoverMusic: "",
+    shadowColor: DEFAULT_SHADOW_COLOR,
     trailer: ""
 };
 
 const ASSET_FIELDS = [
     { key: "banner", label: "Banner de Store", hint: "Recomendado: 1920 × 480 px (banner ancho 4:1)" },
     { key: "icon", label: "Icono / ejecutable del launcher", hint: "Recomendado: 512 × 512 px, PNG con alfa" },
+    { key: "projectCardImage", label: "Imagen de ProjectCard", hint: "Recomendado: 320 × 192 px (card 160 × 96 @2x); se usa en Tus mods, Actualizar Mod y Testing" },
     { key: "logo", label: "Logo (ModPlayView)", hint: "Recomendado: PNG con alfa, ancho mínimo 1920 px (escala hasta 3528 × 1197)" },
     { key: "libraryImage", label: "Imagen de Library", hint: "Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)" },
     { key: "hoverImage", label: "Hover image", hint: "Recomendado: 440 × 640 px (misma proporción que la card)" },
-    { key: "hoverMusic", label: "Hover music (audio)", hint: "Recomendado: MP3/OGG, 30–60 s, máx. ~3 MB" }
+    { key: "hoverMusic", label: "Hover music (audio)", hint: "Obligatorio: formato .ogg, duración máxima 60 s" }
 ];
 
 function makeSessionId() {
@@ -146,40 +139,97 @@ function isoToLocalInput(iso) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function mapError(error) {
-    const message = String(error?.message || error);
-    if (message.includes("fetch") || message.includes("Failed")) {
-        return "No se pudo conectar con el servidor.";
-    }
-    return API_ERRORS[message] || message;
+// Secuencia final de capturas: mezcla publicadas y nuevas según el orden
+// unificado de la sección (`pub:<src>` / `new:<dataUrl>`), aplicando las
+// ediciones de las publicadas. Sin orden manual conserva el comportamiento
+// anterior (publicadas primero, nuevas al final).
+function buildOrderedScreenshots(kept, edits, orderKeys, newImages) {
+    const pubBySrc = new Map();
+    kept.forEach((shot) => {
+        const src = typeof shot === "string" ? shot : String(shot?.src || "");
+        if (!src) {
+            return;
+        }
+        const edit = edits?.[src];
+        pubBySrc.set(src, edit ? {
+            src,
+            name: edit.name ?? (typeof shot === "string" ? "" : String(shot?.name || "")),
+            description: edit.description ?? (typeof shot === "string" ? "" : String(shot?.description || ""))
+        } : shot);
+    });
+
+    const newQueues = new Map();
+    (Array.isArray(newImages) ? newImages : []).forEach((image) => {
+        if (!image?.dataUrl) {
+            return;
+        }
+        const key = `new:${image.id || image.dataUrl}`;
+        if (!newQueues.has(key)) {
+            newQueues.set(key, []);
+        }
+        newQueues.get(key).push(image.dataUrl);
+    });
+
+    const result = [];
+    const usedPub = new Set();
+    (Array.isArray(orderKeys) ? orderKeys : []).forEach((key) => {
+        if (typeof key !== "string") {
+            return;
+        }
+        if (key.startsWith("pub:")) {
+            const src = key.slice(4);
+            if (pubBySrc.has(src) && !usedPub.has(src)) {
+                result.push(pubBySrc.get(src));
+                usedPub.add(src);
+            }
+        } else if (key.startsWith("new:")) {
+            const queue = newQueues.get(key);
+            if (queue?.length) {
+                result.push(queue.shift());
+            }
+        }
+    });
+
+    pubBySrc.forEach((shot, src) => {
+        if (!usedPub.has(src)) {
+            result.push(shot);
+        }
+    });
+    newQueues.forEach((queue) => {
+        queue.forEach((url) => result.push(url));
+    });
+    return result.filter(Boolean);
 }
 
-async function fetchJson(url, options) {
-    const response = await fetch(url, options);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(data.error || `Error HTTP ${response.status}`);
-    }
-    return data;
-}
-
-function jsonOptions(method, body) {
-    return {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-    };
-}
-
-function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
+function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 {
     const [session, setSession] = useState(getSession);
-    const isDeveloper = session?.role === "developer";
+    const { t } = useLanguage();
+    const { notify } = useNotifications();
+    const isFounder = hasFounderPrivileges(session);
+    const isDeveloper = session?.role === "developer" || isFounder;
+    const isTester = session?.role === "tester";
+    const isAdministrator = hasAdminPrivileges(session);
+    const canAccessCreator = isDeveloper || isTester || isAdministrator;
 
-    const [view, setView] = useState("list");
+    const [view, setView] = useState(() => (profileRequest?.userId != null ? "profile" : "list"));
+    const [accountReturnView, setAccountReturnView] = useState("list");
+    const [sectionQueries, setSectionQueries] = useState({});
+    const [collapsedSections, setCollapsedSections] = useState(() => {
+        try {
+            const parsed = JSON.parse(localStorage.getItem("pcn-collapsed-sections") || "{}");
+            return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+            return {};
+        }
+    });
     const [status, setStatus] = useState("loading");
     const [reloadKey, setReloadKey] = useState(0);
+    const [profileId, setProfileId] = useState(() => profileRequest?.userId ?? null);
+    const [profileReloadKey, setProfileReloadKey] = useState(0);
     const [projects, setProjects] = useState([]);
+    const [ownProjects, setOwnProjects] = useState([]);
+    const [testingProjects, setTestingProjects] = useState([]);
     const [users, setUsers] = useState([]);
     const [error, setError] = useState("");
     const [selectedId, setSelectedId] = useState(null);
@@ -189,53 +239,37 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
     const [coverPath, setCoverPath] = useState("");
     const [assets, setAssets] = useState({ ...EMPTY_ASSETS });
     const [screenshots, setScreenshots] = useState([]);
+    const [formDlcs, setFormDlcs] = useState([]);
     const [assetDialog, setAssetDialog] = useState(null);
     const [shotsDialog, setShotsDialog] = useState(false);
     const [showDescPreview, setShowDescPreview] = useState(false);
     const [languageOptions, setLanguageOptions] = useState([]);
     const [shotEditIndex, setShotEditIndex] = useState(null);
     const [shotDragIndex, setShotDragIndex] = useState(null);
+    const [tileGhost, setTileGhost] = useState(null);
+    const shotDragRef = useRef(null);
+    const suppressShotClickRef = useRef(0);
     const [executableDialog, setExecutableDialog] = useState(false);
     const [coverDialog, setCoverDialog] = useState(false);
     const [saving, setSaving] = useState(false);
     const [actionBusy, setActionBusy] = useState(false);
-    const [codeMaxUses, setCodeMaxUses] = useState("100");
-    const [testerUserId, setTesterUserId] = useState("");
+    const [visibilityConfirm, setVisibilityConfirm] = useState(null);
     const [accountUser, setAccountUser] = useState("");
     const [accountPass, setAccountPass] = useState("");
+    const [accountMode, setAccountMode] = useState("login");
+    const [regName, setRegName] = useState("");
+    const [regEmail, setRegEmail] = useState("");
+    const [regToken, setRegToken] = useState("");
+    const [accountNotice, setAccountNotice] = useState("");
     const [accountBusy, setAccountBusy] = useState(false);
-    const [packageDialog, setPackageDialog] = useState(false);
-    const [fsBusy, setFsBusy] = useState(false);
-    const [fsStep, setFsStep] = useState("");
-    const [fsPercent, setFsPercent] = useState(0);
-    const [fsUser, setFsUser] = useState(null);
-    const [fsLoginUser, setFsLoginUser] = useState("");
-    const [fsLoginPass, setFsLoginPass] = useState("");
-    const [fsUsage, setFsUsage] = useState(null);
-    const [fsLastMod, setFsLastMod] = useState(null);
-    const [fsVerify, setFsVerify] = useState("");
-    const [adminAccounts, setAdminAccounts] = useState([]);
-    const [adminAudit, setAdminAudit] = useState([]);
-    const [adminOpen, setAdminOpen] = useState(false);
-    const [adminBusy, setAdminBusy] = useState(false);
-    const [adminForm, setAdminForm] = useState({
-        name: "",
-        provider: "tigris",
-        email: "",
-        bucket: "prisma-mods",
-        capacityBytes: "5000000000",
-        notes: "",
-        accessKeyId: "",
-        secretAccessKey: ""
-    });
-    const [adminConfirm, setAdminConfirm] = useState("");
-    const [adminDrafts, setAdminDrafts] = useState({});
-    const [credentialDrafts, setCredentialDrafts] = useState({});
+    const [archiveDialog, setArchiveDialog] = useState(false);
+    const [previewOpen, setPreviewOpen] = useState(false);
     const [groups, setGroups] = useState([]);
     const [requests, setRequests] = useState([]);
-    const [groupName, setGroupName] = useState("");
-    const [groupCode, setGroupCode] = useState("");
-    const [inviteDrafts, setInviteDrafts] = useState({});
+    const seenRequestIdsRef = useRef(new Set());
+    const requestsPrimedRef = useRef(false);
+    const [modOptions, setModOptions] = useState([]);
+    const [editingVersionId, setEditingVersionId] = useState(null);
     const [testState, setTestState] = useState({
         status: "idle",
         checks: [],
@@ -247,13 +281,16 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
     const [testLogs, setTestLogs] = useState([]);
     const testSessionRef = useRef("");
     const testLogRef = useRef(null);
-    const fsAbortRef = useRef(null);
-    const fsConnected = Boolean(fsUser);
-    const effectiveRole = resolveEffectiveRole(role, fsUser?.role);
-    const canManageStorage = canOpenDashboard(effectiveRole);
+    const visibilityConfirmRef = useRef(null);
+    const selectedGroup = form.publishAs !== "self"
+        ? groups.find((group) => String(group.id) === String(form.publishAs))
+        : null;
+    const entityName = selectedGroup?.name || session?.displayName || "Creador";
+    const entityAvatar = selectedGroup?.logo || selectedGroup?.avatar
+        || assets.logo || assets.icon || session?.avatar || defaultStudioLogo;
 
     useEffect(() => {
-        if (!isDeveloper) {
+        if (!canAccessCreator) {
             setStatus("ready");
             return;
         }
@@ -262,21 +299,43 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
 
         (async () => {
             try {
-                const [projectData, userData, languageData, groupData, requestData] = await Promise.all([
-                    fetchJson(`${API}/creator/projects?creator=${encodeURIComponent(session.username)}`),
+                const [ownData, testerData, userData, languageData, groupData, requestData] = await Promise.all([
+                    fetchJson(`${API}/creator/projects?creator=${encodeURIComponent(session.username)}&viewer=${encodeURIComponent(session.username)}`),
+                    fetchJson(`${API}/creator/projects?tester=${encodeURIComponent(session.username)}&viewer=${encodeURIComponent(session.username)}`).catch(() => []),
                     fetchJson(`${API}/users`),
                     fetchJson(`${API}/languages`).catch(() => []),
-                    fetchJson(`${API}/creator/groups?creator=${encodeURIComponent(session.username)}`).catch(() => []),
-                    fetchJson(`${API}/creator/requests?creator=${encodeURIComponent(session.username)}`).catch(() => [])
+                    isTester ? Promise.resolve([]) : fetchJson(`${API}/creator/groups?creator=${encodeURIComponent(session.username)}`).catch(() => []),
+                    isTester ? Promise.resolve([]) : fetchJson(`${API}/creator/requests?creator=${encodeURIComponent(session.username)}`).catch(() => [])
                 ]);
                 if (cancelled) {
                     return;
                 }
-                setProjects(Array.isArray(projectData) ? projectData : []);
+                setProjects(Array.isArray(isTester ? testerData : ownData) ? (isTester ? testerData : ownData) : []);
+                // Un proyecto propio nunca cuenta como «en testeo» aunque
+                // también esté en la lista de tester de ese proyecto.
+                const ownIds = new Set((Array.isArray(ownData) ? ownData : []).map((entry) => String(entry.id)));
+                setTestingProjects((Array.isArray(testerData) ? testerData : []).filter((entry) => !ownIds.has(String(entry.id))));
+                setOwnProjects(Array.isArray(ownData) ? ownData : []);
                 setUsers(Array.isArray(userData) ? userData : []);
                 setLanguageOptions(Array.isArray(languageData) ? languageData : []);
                 setGroups(Array.isArray(groupData) ? groupData : []);
-                setRequests(Array.isArray(requestData) ? requestData : []);
+                const nextRequests = Array.isArray(requestData) ? requestData : [];
+                setRequests(nextRequests);
+                // Invitaciones nuevas tras la primera carga: aviso único por id.
+                nextRequests.forEach((request) => {
+                    const key = String(request.id);
+                    if (requestsPrimedRef.current && !seenRequestIdsRef.current.has(key)) {
+                        notify({
+                            type: "info",
+                            category: "community",
+                            eventId: "invitation_received",
+                            title: "Nueva invitación",
+                            description: request.groupName || request.group_name || "Tenés una invitación pendiente en PCN."
+                        });
+                    }
+                    seenRequestIdsRef.current.add(key);
+                });
+                requestsPrimedRef.current = true;
                 setStatus("ready");
             } catch (loadError) {
                 if (!cancelled) {
@@ -287,11 +346,315 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         })();
 
         return () => { cancelled = true; };
-    }, [isDeveloper, session?.username, reloadKey]);
+    }, [canAccessCreator, isTester, session?.username, reloadKey]);
 
     function reload() {
         setReloadKey((key) => key + 1);
     }
+
+    useEffect(() => {
+        try {
+            localStorage.setItem("pcn-collapsed-sections", JSON.stringify(collapsedSections));
+        } catch {
+            // almacenamiento no disponible: el estado vive en memoria
+        }
+    }, [collapsedSections]);
+
+    function toggleSection(key) {
+        setCollapsedSections((previous) => ({ ...previous, [key]: !previous[key] }));
+    }
+
+    function sectionMatches(key, ...values) {
+        const query = String(sectionQueries[key] || "").trim().toLowerCase();
+        if (!query) {
+            return true;
+        }
+        return values.some((value) => String(value || "").toLowerCase().includes(query));
+    }
+
+    function renderSectionSearch(key, label) {
+        if (collapsedSections[key]) {
+            return null;
+        }
+        return (
+            <div className={styles["section-search"]}>
+                <input
+                    className={styles["section-search-input"]}
+                    type="search"
+                    placeholder={t("common.searchSection")}
+                    aria-label={t("common.searchIn", { label })}
+                    value={sectionQueries[key] || ""}
+                    onChange={(event) => setSectionQueries((previous) => ({ ...previous, [key]: event.target.value }))}
+                />
+            </div>
+        );
+    }
+
+    const filteredRequests = requests.filter((request) => sectionMatches(
+        "requests",
+        request.groupName,
+        request.invitedBy?.displayName,
+        request.invitedBy?.username
+    ));
+    const filteredOwnMods = projects.filter((project) => sectionMatches("ownMods", project.name, project.category));
+    const filteredTesting = (isTester ? projects : testingProjects).filter(
+        (project) => sectionMatches("testing", project.name, project.category)
+    );
+
+    function sectionToggle(key, label) {
+        const collapsed = Boolean(collapsedSections[key]);
+        return (
+            <button
+                type="button"
+                className={`${styles["section-heading"]} ${styles["section-toggle"]}`}
+                onClick={() => toggleSection(key)}
+                aria-expanded={!collapsed}
+            >
+                <span
+                    className={styles["section-chevron"]}
+                    style={{ transform: collapsed ? "rotate(-90deg)" : "none" }}
+                    aria-hidden="true"
+                >
+                    ▾
+                </span>
+                {label}
+            </button>
+        );
+    }
+
+    // Mods del catálogo: destino de las publicaciones multimedia. Se cargan
+    // aparte para no bloquear la lista de proyectos si el catálogo falla.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const data = await fetchJson(`${API}/mods`);
+                if (cancelled) {
+                    return;
+                }
+                setModOptions((Array.isArray(data) ? data : []).map((mod) => ({
+                    id: String(mod.ID ?? mod.m_id),
+                    name: mod.m_name || mod.name || `Mod ${mod.ID ?? mod.m_id}`
+                })));
+            } catch {
+                if (!cancelled) {
+                    setModOptions([]);
+                }
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [canAccessCreator]);
+
+    // Secuencia visible de la pestaña Media: sirve de referencia para elegir
+    // "antes de" / "después de" al publicar.
+    function mediaSequenceFor(project) {
+        const shots = (Array.isArray(project?.screenshots) ? project.screenshots : [])
+            .map((shot, index) => ({
+                id: `shot-${index}`,
+                kind: "image",
+                url: typeof shot === "string" ? shot : (shot?.src || ""),
+                title: typeof shot === "string" ? "" : (shot?.name || shot?.caption || "")
+            }))
+            .filter((shot) => shot.url);
+        const clips = (Array.isArray(project?.videos) ? project.videos : [])
+            .map((url, index) => ({
+                id: `video-${index}`,
+                kind: "video",
+                url: String(url || ""),
+                title: String(url || "")
+            }))
+            .filter((clip) => clip.url);
+        return [...shots, ...clips];
+    }
+
+    function replaceProject(nextProject) {
+        setProjects((previous) => previous.map((entry) => (
+            String(entry.id) === String(nextProject.id) ? { ...entry, ...nextProject } : entry
+        )));
+    }
+
+    async function handleCreateMedia(payload) {
+        if (!selectedId || saving) {
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            const data = await createProjectMedia(selectedId, payload);
+            const project = projects.find((entry) => String(entry.id) === String(selectedId));
+            if (project) {
+                replaceProject({
+                    ...project,
+                    mediaPublications: Array.isArray(data.mediaPublications) ? data.mediaPublications : []
+                });
+                notify({
+                    type: "success",
+                    category: "mods",
+                    eventId: "media_published",
+                    title: "Multimedia publicada",
+                    description: project.name
+                });
+            }
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteMedia(mediaId) {
+        if (!selectedId || saving) {
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            const data = await deleteProjectMedia(selectedId, mediaId);
+            const project = projects.find((entry) => String(entry.id) === String(selectedId));
+            if (project) {
+                replaceProject({
+                    ...project,
+                    mediaPublications: Array.isArray(data.mediaPublications) ? data.mediaPublications : []
+                });
+            }
+        } catch (mediaError) {
+            setError(mapError(mediaError));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteVersion(versionId) {
+        if (!selectedId || saving) {
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            const data = await deleteProjectVersion(selectedId, versionId);
+            const project = projects.find((entry) => String(entry.id) === String(selectedId));
+            if (project) {
+                replaceProject({
+                    ...project,
+                    versions: Array.isArray(data.versions) ? data.versions : []
+                });
+            }
+            if (String(editingVersionId) === String(versionId)) {
+                setEditingVersionId(null);
+            }
+        } catch (versionError) {
+            setError(mapError(versionError));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // DLCs de Actualizar Mod: independientes de la versión que se envía.
+    async function handleSaveDlc(payload) {
+        if (!selectedId || saving) {
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            const data = payload.id
+                ? await updateProjectDlc(selectedId, payload.id, payload)
+                : await createProjectDlc(selectedId, payload);
+            const project = projects.find((entry) => String(entry.id) === String(selectedId));
+            if (project) {
+                replaceProject({
+                    ...project,
+                    dlcs: Array.isArray(data.dlcs) ? data.dlcs : []
+                });
+            }
+            if (!payload.id) {
+                notify({
+                    type: "success",
+                    category: "mods",
+                    eventId: "dlc_created",
+                    title: "DLC creado",
+                    description: payload.title || ""
+                });
+            }
+        } catch (dlcError) {
+            setError(mapError(dlcError));
+            throw dlcError;
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteDlc(dlcId) {
+        if (!selectedId || saving) {
+            return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+            const data = await deleteProjectDlc(selectedId, dlcId);
+            const project = projects.find((entry) => String(entry.id) === String(selectedId));
+            if (project) {
+                replaceProject({
+                    ...project,
+                    dlcs: Array.isArray(data.dlcs) ? data.dlcs : []
+                });
+            }
+            notify({
+                type: "info",
+                category: "mods",
+                eventId: "dlc_deleted",
+                title: "DLC eliminado",
+                description: project?.name || ""
+            });
+        } catch (dlcError) {
+            setError(mapError(dlcError));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    // DLCs de Nuevo Mod: quedan en el formulario hasta crear el proyecto.
+    function handleSaveFormDlc(payload) {
+        setFormDlcs((previous) => {
+            const entry = { ...payload, id: payload.id || `dlc-local-${Date.now()}` };
+            if (payload.id && previous.some((dlc) => dlc.id === payload.id)) {
+                return previous.map((dlc) => (dlc.id === payload.id ? entry : dlc));
+            }
+            return [...previous, entry];
+        });
+    }
+
+    function handleDeleteFormDlc(dlcId) {
+        setFormDlcs((previous) => previous.filter((dlc) => dlc.id !== dlcId));
+    }
+
+    useEffect(() => {
+        if (!visibilityConfirm) {
+            return undefined;
+        }
+        visibilityConfirmRef.current?.focus();
+        function handleKeyDown(event) {
+            if (event.key === "Escape" && !actionBusy) {
+                setVisibilityConfirm(null);
+            }
+        }
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [visibilityConfirm, actionBusy]);
+
+    function openProfile(userId = session?.id) {
+        setError("");
+        setProfileId(userId ?? session?.id ?? null);
+        setProfileReloadKey((key) => key + 1);
+        setView("profile");
+    }
+
+    useEffect(() => {
+        const requestedUserId = profileRequest?.userId;
+        if (requestedUserId == null) {
+            return;
+        }
+        openProfile(requestedUserId);
+        onProfileRequestHandled?.();
+    }, [profileRequest?.token, profileRequest?.userId]);
 
     function appendTestLog(stream, line, timestamp) {
         const time = typeof timestamp === "number" ? new Date(timestamp) : new Date();
@@ -392,12 +755,21 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         validateTestProject(project);
     }
 
+    // Los testers no validan ni lanzan el ejecutable: entran directo a reportes.
+    function openTesting(project) {
+        if (!project) {
+            return;
+        }
+        setSelectedId(project.id);
+        setError("");
+        setView("test");
+    }
+
     async function validateTestProject(project) {
         setTestState((previous) => ({ ...previous, status: "validating", error: "" }));
         try {
             const result = await invoke("validate_test_project", {
-                executablePath: project?.executablePath || "",
-                iniPath: project?.statsIni || ""
+                executablePath: project?.executablePath || ""
             });
             const checks = Array.isArray(result?.checks) ? result.checks : [];
             const ok = Boolean(result?.ok);
@@ -432,7 +804,6 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         try {
             const pid = await invoke("run_test_session", {
                 executablePath: project.executablePath || "",
-                iniPath: project.statsIni || "",
                 sessionId
             });
             setTestState((previous) => ({ ...previous, pid: typeof pid === "number" ? pid : null }));
@@ -455,310 +826,10 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         }
     }
 
-    // File Server: la sesión vive en el Worker, nunca en el bundle.
-    // Se carga también en la vista de lista para que el gate del dashboard
-    // use el rol firmado por el Worker apenas entra a Creator.
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            if (!isStorageConfigured()) {
-                setFsStep("Falta configurar VITE_STORAGE_WORKER_URL.");
-                return;
-            }
-            if (!getStorageToken()) {
-                setFsUser(null);
-                setFsUsage(null);
-                return;
-            }
-            try {
-                const [user, usage] = await Promise.all([storageSession(), checkStorageUsage()]);
-                if (!cancelled) {
-                    setFsUser(user);
-                    setFsUsage(usage);
-                }
-            } catch {
-                clearStorageToken();
-                if (!cancelled) {
-                    setFsUser(null);
-                    setFsUsage(null);
-                    setFsStep("La sesión de almacenamiento venció. Ingresá de nuevo.");
-                }
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [view]);
-
-    useEffect(() => {
-        if (view !== "form" || !fsUser || fsUser.role !== "Founder" || !adminOpen) {
-            return;
-        }
-        let cancelled = false;
-        (async () => {
-            try {
-                const [accounts, audit] = await Promise.all([storageAccounts(), storageAudit()]);
-                if (!cancelled) {
-                    setAdminAccounts(accounts.accounts || []);
-                    setAdminAudit(audit.events || []);
-                }
-            } catch (adminError) {
-                if (!cancelled) fsFail(adminError.message, "administración");
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [view, fsUser, adminOpen]);
-
-    function fsFail(message, step) {
-        setFsStep("");
-        setFsPercent(0);
-        setError(message ? `File Server${step ? ` (${step})` : ""}: ${message}` : "");
-    }
-
-    async function handleStorageLogin(event) {
-        event.preventDefault();
-        if (fsBusy || !fsLoginUser.trim() || !fsLoginPass) {
-            return;
-        }
-        setFsBusy(true);
+    function handleSelectArchive(path) {
         setError("");
-        try {
-            const user = await loginStorage({
-                username: fsLoginUser.trim(),
-                password: fsLoginPass
-            });
-            const roleUser = effectiveRole !== user.role
-                ? await selectStorageRole(effectiveRole)
-                : user;
-            setFsUser(roleUser);
-            setFsLoginPass("");
-            setFsUsage(await checkStorageUsage());
-            setFsStep(`Sesión iniciada como ${roleUser.username}.`);
-        } catch (fsError) {
-            fsFail(fsError.message, "sesión");
-        } finally {
-            setFsBusy(false);
-        }
-    }
-
-    function handleStorageLogout() {
-        clearStorageToken();
-        setFsUser(null);
-        setFsUsage(null);
-        setFsLastMod(null);
-        setFsVerify("");
-        setAdminAccounts([]);
-        setAdminAudit([]);
-        setAdminOpen(false);
-        setFsStep("Sesión de almacenamiento cerrada.");
-    }
-
-    async function handleRefreshUsage() {
-        if (fsBusy) {
-            return;
-        }
-        setFsBusy(true);
-        setError("");
-        try {
-            setFsUsage(await checkStorageUsage());
-        } catch (fsError) {
-            fsFail(fsError.message, fsError.step);
-        } finally {
-            setFsBusy(false);
-        }
-    }
-
-    async function handleSelectPackage(path) {
-        setPackageDialog(false);
-        if (fsBusy || !fsConnected) {
-            return;
-        }
-        const controller = new AbortController();
-        fsAbortRef.current = controller;
-        setFsBusy(true);
-        setError("");
-        setFsPercent(0);
-        setFsVerify("");
-        setFsStep("Preparando la subida...");
-        try {
-            const result = await uploadPackage(path, {
-                onStep: setFsStep,
-                onProgress: (percent) => setFsPercent(percent),
-                signal: controller.signal
-            });
-            setForm((previous) => ({ ...previous, downloadMain: result.downloadUrl }));
-            setFsLastMod(result);
-            setFsStep(result.duplicate
-                ? "Archivo duplicado. Se reutilizó el enlace permanente."
-                : `Listo. SHA-256 ${String(result.sha256).slice(0, 12)}… · enlace copiado en «Descarga principal».`);
-        } catch (fsError) {
-            fsFail(fsError.message, fsError.step);
-        } finally {
-            fsAbortRef.current = null;
-            setFsBusy(false);
-        }
-    }
-
-    function handleCancelUpload() {
-        fsAbortRef.current?.abort();
-        setFsStep("Cancelando la subida y liberando la reserva...");
-    }
-
-    async function handleVerifyDownload() {
-        if (!fsLastMod || fsBusy) {
-            return;
-        }
-        setFsBusy(true);
-        setError("");
-        setFsStep("Verificando el enlace permanente...");
-        try {
-            const ok = await verifyDownloadUrl(fsLastMod.publicId);
-            setFsVerify(ok
-                ? "Enlace verify: el Worker redirigió y Tigris respondió un rango válido."
-                : "El enlace no devolvió un rango válido.");
-            setFsStep("");
-        } catch (fsError) {
-            fsFail(fsError.message, "verificación");
-        } finally {
-            setFsBusy(false);
-        }
-    }
-
-    async function reloadStorageAdmin() {
-        const [accounts, audit] = await Promise.all([storageAccounts(), storageAudit()]);
-        setAdminAccounts(accounts.accounts || []);
-        setAdminAudit(audit.events || []);
-    }
-
-    async function handleCreateAccount(event) {
-        event.preventDefault();
-        if (adminBusy) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await createStorageAccount({
-                name: adminForm.name,
-                provider: adminForm.provider,
-                email: adminForm.email,
-                bucket: adminForm.bucket,
-                capacityBytes: Number(adminForm.capacityBytes),
-                notes: adminForm.notes,
-                accessKeyId: adminForm.accessKeyId,
-                secretAccessKey: adminForm.secretAccessKey
-            });
-            setAdminForm((previous) => ({
-                ...previous,
-                name: "",
-                email: "",
-                notes: "",
-                accessKeyId: "",
-                secretAccessKey: ""
-            }));
-            await reloadStorageAdmin();
-            setFsStep("Cuenta de almacenamiento creada; secreto cifrado en el Worker.");
-        } catch (adminError) {
-            fsFail(adminError.message, "cuenta");
-        } finally {
-            setAdminBusy(false);
-        }
-    }
-
-    async function handlePatchAccount(account) {
-        if (adminBusy) {
-            return;
-        }
-        const draft = adminDrafts[account.id] || {};
-        const patch = {};
-        for (const field of ["name", "email", "bucket", "capacityBytes", "status", "notes"]) {
-            if (draft[field] !== undefined) patch[field] = field === "capacityBytes" ? Number(draft[field]) : draft[field];
-        }
-        if (Object.keys(patch).length === 0) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await updateStorageAccount(account.id, patch);
-            setAdminDrafts((previous) => ({ ...previous, [account.id]: {} }));
-            await reloadStorageAdmin();
-        } catch (adminError) {
-            fsFail(adminError.message, "cuenta");
-        } finally {
-            setAdminBusy(false);
-        }
-    }
-
-    async function handleDeleteAccount(account) {
-        if (adminBusy || !window.confirm(`¿Eliminar la cuenta «${account.name}»?`)) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await deleteStorageAccount(account.id);
-            await reloadStorageAdmin();
-        } catch (adminError) {
-            fsFail(adminError.message, "cuenta");
-        } finally {
-            setAdminBusy(false);
-        }
-    }
-
-    async function handleRotateCredentials(account) {
-        const draft = credentialDrafts[account.id] || {};
-        if (adminBusy || !draft.accessKeyId || !draft.secretAccessKey) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await rotateStorageCredentials(account.id, {
-                accessKeyId: draft.accessKeyId,
-                secretAccessKey: draft.secretAccessKey
-            });
-            setCredentialDrafts((previous) => ({ ...previous, [account.id]: {} }));
-            await reloadStorageAdmin();
-            setFsStep("Credenciales rotadas. El secreto anterior quedó revocado.");
-        } catch (adminError) {
-            fsFail(adminError.message, "credenciales");
-        } finally {
-            setAdminBusy(false);
-        }
-    }
-
-    async function handleRevokeCredentials(account) {
-        if (adminBusy || !adminConfirm) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await revokeStorageCredentials(account.id, adminConfirm);
-            setAdminConfirm("");
-            await reloadStorageAdmin();
-            setFsStep("Credenciales revocadas.");
-        } catch (adminError) {
-            fsFail(adminError.message, "credenciales");
-        } finally {
-            setAdminBusy(false);
-        }
-    }
-
-    async function handleRefreshInventory(account) {
-        if (adminBusy) {
-            return;
-        }
-        setAdminBusy(true);
-        setError("");
-        try {
-            await refreshStorageInventory(account.id);
-            await reloadStorageAdmin();
-            await handleRefreshUsage();
-        } catch (adminError) {
-            fsFail(adminError.message, "inventario");
-        } finally {
-            setAdminBusy(false);
-        }
+        setForm((previous) => ({ ...previous, packagePath: path }));
+        setArchiveDialog(false);
     }
 
     async function handleLogin(event) {
@@ -774,7 +845,7 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                 username: accountUser.trim(),
                 password: accountPass
             }));
-            saveSession(data.user);
+            saveSession(data.user, data.token);
             setSession(data.user);
             setAccountPass("");
             setView("list");
@@ -788,7 +859,94 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         }
     }
 
+    function switchAccountMode(mode) {
+        setAccountMode(mode);
+        setError("");
+        setAccountNotice("");
+    }
+
+    async function handleRegister(event) {
+        event.preventDefault();
+        if (accountBusy || !accountUser.trim() || !regEmail.trim() || !accountPass) {
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/register`, jsonOptions("POST", {
+                username: accountUser.trim(),
+                email: regEmail.trim(),
+                password: accountPass,
+                displayName: regName.trim() || undefined
+            }));
+            setAccountNotice(t("account.codeSent", { email: regEmail.trim() }));
+            setAccountMode("verify");
+        } catch (registerError) {
+            setError(mapError(registerError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
+    async function handleVerify(event) {
+        event.preventDefault();
+        if (accountBusy || !regToken.trim()) {
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/verify-email`, jsonOptions("POST", { token: regToken.trim() }));
+            if (!accountPass) {
+                setAccountNotice(t("account.verifiedSignIn"));
+                setAccountMode("login");
+                setRegToken("");
+                return;
+            }
+            const data = await fetchJson(`${API}/auth/login`, jsonOptions("POST", {
+                username: accountUser.trim(),
+                password: accountPass
+            }));
+            saveSession(data.user, data.token);
+            setSession(data.user);
+            setAccountPass("");
+            setRegToken("");
+            setView("list");
+        } catch (verifyError) {
+            setError(mapError(verifyError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
+    async function handleResend() {
+        if (accountBusy) {
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/resend-verification`, jsonOptions("POST", {
+                email: regEmail.trim(),
+                username: accountUser.trim()
+            }));
+            setAccountNotice(t("account.resendNotice"));
+        } catch (resendError) {
+            setError(mapError(resendError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
     function handleLogout() {
+        // Revoca la sesión en el servidor si la hay (best-effort, §221).
+        const token = getSessionToken();
+        if (token) {
+            fetch(`${API}/auth/logout`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` }
+            }).catch(() => {});
+        }
         clearSession();
         setSession(null);
         setAccountUser("");
@@ -811,8 +969,10 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         setCoverPath("");
         setAssets({ ...EMPTY_ASSETS });
         setScreenshots([]);
+        setFormDlcs([]);
         setShowDescPreview(false);
         setShotEditIndex(null);
+        setPreviewOpen(false);
         setError("");
         setView("form");
     }
@@ -852,44 +1012,84 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         });
     }
 
-    function handleShotDragStart(index) {
-        setShotDragIndex(index);
-    }
-
-    function handleShotDragOver(event, index) {
-        event.preventDefault();
-        if (shotDragIndex === null || shotDragIndex === index) {
+    // Arrastre por puntero estilo Escritorio/Actualizar Mod: listeners en
+    // window, umbral de 6px y fantasma. El DnD HTML5 no inicia en esta
+    // WebView2 con el drag-drop de Tauri desactivado (§9 checklist).
+    function handleShotPointerDown(event, index) {
+        if (event.button !== 0 || event.target.closest("button")) {
             return;
         }
+        event.preventDefault();
+        shotDragRef.current = {
+            index,
+            startX: event.clientX,
+            startY: event.clientY,
+            active: false,
+            src: screenshots[index]?.src || ""
+        };
+        window.addEventListener("pointermove", handleShotPointerMove);
+        window.addEventListener("pointerup", handleShotPointerUp);
+    }
+
+    function handleShotPointerMove(event) {
+        const drag = shotDragRef.current;
+        if (!drag) {
+            return;
+        }
+        if (!drag.active) {
+            if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
+                return;
+            }
+            drag.active = true;
+        }
+        setTileGhost({ index: drag.index, x: event.clientX, y: event.clientY, src: drag.src });
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-shot-index]");
+        if (!target) {
+            return;
+        }
+        const overIndex = Number(target.dataset.shotIndex);
+        if (!Number.isInteger(overIndex) || overIndex === drag.index) {
+            return;
+        }
+        const fromIndex = drag.index;
         setScreenshots((previous) => {
             const next = [...previous];
-            const [moved] = next.splice(shotDragIndex, 1);
-            next.splice(index, 0, moved);
+            const [moved] = next.splice(fromIndex, 1);
+            next.splice(overIndex, 0, moved);
             return next;
         });
         setShotEditIndex((previous) => {
             if (previous === null) {
                 return previous;
             }
-            if (previous === shotDragIndex) {
-                return index;
+            if (previous === fromIndex) {
+                return overIndex;
             }
-            if (shotDragIndex < previous && previous <= index) {
+            if (fromIndex < previous && previous <= overIndex) {
                 return previous - 1;
             }
-            if (index <= previous && previous < shotDragIndex) {
+            if (overIndex <= previous && previous < fromIndex) {
                 return previous + 1;
             }
             return previous;
         });
-        setShotDragIndex(index);
+        drag.index = overIndex;
+        setShotDragIndex(overIndex);
+        setTileGhost((previous) => (previous ? { ...previous, index: overIndex } : previous));
     }
 
-    function handleShotDragEnd() {
+    function handleShotPointerUp() {
+        window.removeEventListener("pointermove", handleShotPointerMove);
+        window.removeEventListener("pointerup", handleShotPointerUp);
+        if (shotDragRef.current?.active) {
+            suppressShotClickRef.current = Date.now();
+        }
+        shotDragRef.current = null;
         setShotDragIndex(null);
+        setTileGhost(null);
     }
 
-    function openEdit(project) {
+    function loadProjectForm(project) {
         setEditingId(project.id);
         setForm({
             name: project.name,
@@ -899,14 +1099,12 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
             executablePath: project.executablePath || "",
             tags: (project.tags || []).join(", "),
             version: project.version || "0.1.0",
-            statsIni: project.statsIni || "",
             releaseMode: project.releasedate ? "scheduled" : "today",
             releaseDate: isoToLocalInput(project.releasedate),
             countdownBadge: Boolean(project.countdownBadge),
             credits: project.credits || "",
             links: (project.links || []).join("\n"),
             requirements: project.requirements || "",
-            changelog: project.changelog || "",
             languages: Array.isArray(project.languages)
                 ? project.languages
                 : (typeof project.languages === "string" && project.languages
@@ -914,11 +1112,19 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                     : []),
             downloadMain: project.downloadMain || "",
             downloadUpdate: project.downloadUpdate || "",
+            packagePath: project.packagePath || "",
+            videos: Array.isArray(project.videos) ? project.videos : [],
             publishAs: project.publishAs || "self"
         });
         setCoverDataUrl(typeof project.cover === "string" && project.cover.startsWith("data:") ? project.cover : "");
+        setFormDlcs(Array.isArray(project.dlcs) ? project.dlcs : []);
         setCoverPath("");
-        setAssets({ ...EMPTY_ASSETS, ...(project.assets || {}) });
+        const loadedAssets = project.assets || {};
+        setAssets({
+            ...EMPTY_ASSETS,
+            ...loadedAssets,
+            shadowColor: normalizeShadowColor(loadedAssets.shadowColor)
+        });
         setScreenshots(
             Array.isArray(project.screenshots)
                 ? project.screenshots.map((shot) => (typeof shot === "string"
@@ -928,28 +1134,80 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         );
         setShowDescPreview(false);
         setShotEditIndex(null);
+        setPreviewOpen(false);
+        setAssetDialog(null);
+        setShotsDialog(false);
+        setExecutableDialog(false);
+        setCoverDialog(false);
+        setArchiveDialog(false);
+        setVisibilityConfirm(null);
         setError("");
-        setView("form");
+    }
+
+    function discardDetailChanges() {
+        const project = projects.find((entry) => entry.id === selectedId);
+        if (project) {
+            loadProjectForm(project);
+        } else {
+            setError("");
+        }
     }
 
     function openDetail(id) {
+        const project = projects.find((entry) => entry.id === id);
+        if (project) {
+            loadProjectForm(project);
+        }
         setSelectedId(id);
+        setVisibilityConfirm(null);
         setError("");
         setView("detail");
     }
 
+    function openStats(project) {
+        if (!project) {
+            return;
+        }
+        setSelectedId(project.id);
+        setError("");
+        setView("stats");
+    }
+
+    function openUpdate(project) {
+        if (!project) {
+            return;
+        }
+        setSelectedId(project.id);
+        setError("");
+        setView("update");
+    }
+
     function goBackFromForm() {
         setError("");
-        if (editingId) {
-            setView("detail");
-        } else {
-            setView("list");
+        setView("list");
+    }
+
+    function handleBack() {
+        if (view === "form") {
+            goBackFromForm();
+            return;
         }
+        if (view === "stats") {
+            setError("");
+            setView("detail");
+            return;
+        }
+        setError("");
+        if (view !== "list") {
+            setView("list");
+            return;
+        }
+        onNavigate && onNavigate("home");
     }
 
     async function handleSelectCover(path) {
         try {
-            const dataUrl = await invoke("read_file_as_data_url", { path });
+            const dataUrl = await boundedImageDataUrl(await invoke("read_file_as_data_url", { path }));
             setCoverDataUrl(dataUrl);
             setCoverPath(path);
         } catch (coverError) {
@@ -959,9 +1217,18 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         }
     }
 
-    async function handleSelectAsset(path) {
+    async function validateHoverMusicSelection(path) {
         try {
             const dataUrl = await invoke("read_file_as_data_url", { path });
+            return await validateHoverMusic(path, dataUrl);
+        } catch {
+            return HOVER_MUSIC_READ_ERROR;
+        }
+    }
+
+    async function handleSelectAsset(path) {
+        try {
+            const dataUrl = await boundedImageDataUrl(await invoke("read_file_as_data_url", { path }));
             setAssets((previous) => ({ ...previous, [assetDialog]: dataUrl }));
         } catch (assetError) {
             setError(String(assetError));
@@ -970,10 +1237,15 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         }
     }
 
-    async function handleAddScreenshot(path) {
+    async function handleAddScreenshot(paths) {
+        const selected = Array.isArray(paths) ? paths : [paths];
         try {
-            const dataUrl = await invoke("read_file_as_data_url", { path });
-            setScreenshots((previous) => [...previous, { src: dataUrl, name: "", description: "" }]);
+            const shots = await Promise.all(selected.filter(Boolean).map(async (path) => ({
+                src: await boundedImageDataUrl(await invoke("read_file_as_data_url", { path })),
+                name: "",
+                description: ""
+            })));
+            setScreenshots((previous) => [...previous, ...shots]);
             setShotEditIndex((previous) => previous); // mantiene el editor abierto si ya lo estaba
         } catch (shotError) {
             setError(String(shotError));
@@ -999,7 +1271,6 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
             tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
             version: form.version,
             executablePath: form.executablePath || null,
-            statsIni: form.statsIni.trim() || null,
             releasedate: scheduled
                 ? (form.releaseDate ? new Date(form.releaseDate).toISOString() : null)
                 : new Date().toISOString(),
@@ -1007,21 +1278,25 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
             credits: form.credits,
             links: form.links.split("\n").map((link) => link.trim()).filter(Boolean),
             requirements: form.requirements,
-            changelog: form.changelog,
             languages: form.languages,
             downloadMain: form.downloadMain.trim() || null,
             downloadUpdate: form.downloadUpdate.trim() || null,
+            packagePath: form.packagePath || null,
+            videos: form.videos,
             publishAs: form.publishAs || "self",
             assets: {
                 banner: assets.banner || null,
                 icon: assets.icon || null,
+                projectCardImage: assets.projectCardImage || null,
                 logo: assets.logo || null,
                 libraryImage: assets.libraryImage || null,
                 hoverImage: assets.hoverImage || null,
                 hoverMusic: assets.hoverMusic || null,
+                shadowColor: normalizeShadowColor(assets.shadowColor),
                 trailer: assets.trailer || null
             },
-            screenshots
+            screenshots,
+            dlcs: formDlcs
         };
 
         try {
@@ -1034,15 +1309,213 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                     creator: session.username,
                     generateCodeMaxUses: 100
                 }));
+                setEditingId(data.project.id);
                 setSelectedId(data.project.id);
+                setProjects((previous) => (
+                    previous.some((project) => project.id === data.project.id)
+                        ? previous
+                        : [data.project, ...previous]
+                ));
             }
             reload();
+            notify({
+                type: "success",
+                category: "mods",
+                eventId: editingId ? "mod_updated" : "mod_created",
+                title: editingId ? "Mod actualizado" : "Mod creado",
+                description: form.name
+            });
             setView("detail");
         } catch (submitError) {
             setError(mapError(submitError));
         } finally {
             setSaving(false);
         }
+    }
+
+    async function handleUpdateSubmit(formData) {
+        const project = projects.find((entry) => entry.id === selectedId);
+        if (!project || saving) {
+            return;
+        }
+
+        setSaving(true);
+        setError("");
+
+        const existingAssets = project.assets || {};
+        // Upload real (§224): el paquete local elegido se sube primero
+        // al fileserver y la versión guarda su enlace permanente +
+        // SHA-256/tamaño; sin fileserver configurado se aborta con el
+        // error a la vista en vez de guardar un nombre de archivo falso.
+        let uploadedMain = null;
+        let uploadedPatch = null;
+        try {
+            if (formData.download?.file?.path) {
+                uploadedMain = await uploadPackage(formData.download.file.path, { title: project.name });
+            }
+            if (formData.patch?.file?.path) {
+                uploadedPatch = await uploadPackage(formData.patch.file.path, { title: `${project.name} (parche)` });
+            }
+        } catch (uploadError) {
+            setError(`No se pudo subir el paquete al fileserver: ${String(uploadError?.message || uploadError)}`);
+            setSaving(false);
+            return;
+        }
+        const mainDownload = uploadedMain?.downloadUrl
+            || formData.download.url
+            || (formData.download.file ? formData.download.file.name : "")
+            || project.downloadMain
+            || null;
+        const patchDownload = uploadedPatch?.downloadUrl
+            || formData.patch.url
+            || (formData.patch.file ? formData.patch.file.name : "")
+            || project.downloadUpdate
+            || null;
+        const trailerUrls = Array.isArray(formData.trailerUrls) ? formData.trailerUrls.filter(Boolean) : [];
+        const currentVideos = Array.isArray(project.videos) ? project.videos : [];
+        const removedVideos = Array.isArray(formData.removedVideos) ? formData.removedVideos : [];
+        const keptVideos = currentVideos.filter((url) => !removedVideos.includes(url));
+        const videos = (() => {
+            const editedKept = keptVideos.map((url) => (formData.videoEdits?.[url] ? String(formData.videoEdits[url]) : url));
+            const keys = Array.isArray(formData.videoOrder) ? formData.videoOrder : [];
+            if (keys.length === 0) {
+                return [...editedKept, ...trailerUrls.filter((url) => !keptVideos.includes(url))];
+            }
+            const pubByKey = new Map(keptVideos.map((url, index) => [`pub:${url}`, editedKept[index]]));
+            const result = [];
+            const usedPub = new Set();
+            const usedNew = [];
+            keys.forEach((key) => {
+                if (typeof key !== "string") {
+                    return;
+                }
+                if (key.startsWith("pub:")) {
+                    if (pubByKey.has(key) && !usedPub.has(key)) {
+                        result.push(pubByKey.get(key));
+                        usedPub.add(key);
+                    }
+                } else if (key.startsWith("new:")) {
+                    const url = key.slice(4);
+                    result.push(url);
+                    usedNew.push(url);
+                }
+            });
+            keptVideos.forEach((url, index) => {
+                if (!usedPub.has(`pub:${url}`)) {
+                    result.push(editedKept[index]);
+                }
+            });
+            trailerUrls.filter((url) => !usedNew.includes(url)).forEach((url) => result.push(url));
+            return result;
+        })();
+        const updateTitle = String(formData.updateName || "").trim()
+            || String(formData.version || project.version || "0.1.0").trim();
+        const changelogBody = String(formData.changelogs || "");
+        const changelog = changelogBody.split(/\r?\n/)[0]?.trim() === updateTitle
+            ? changelogBody
+            : `${updateTitle}\n${changelogBody}`;
+        const removedScreenshots = Array.isArray(formData.removedScreenshots) ? formData.removedScreenshots : [];
+        const keptScreenshots = (Array.isArray(project.screenshots) ? project.screenshots : [])
+            .filter((shot) => !removedScreenshots.includes(typeof shot === "string" ? shot : shot?.src));
+
+        const payload = {
+            name: project.name,
+            description: project.description || "",
+            category: project.category || "Otro",
+            cover: formData.cover?.dataUrl || project.cover || null,
+            tags: Array.isArray(project.tags) ? project.tags : [],
+            version: formData.version || project.version || "0.1.0",
+            executablePath: project.executablePath || null,
+            releasedate: formData.releaseDate || project.releasedate || new Date().toISOString(),
+            countdownBadge: Boolean(formData.countdownBadge),
+            credits: project.credits || "",
+            links: Array.isArray(project.links) ? project.links : [],
+            requirements: project.requirements || "",
+            changelog,
+            languages: Array.isArray(formData.languages) ? formData.languages : (project.languages || []),
+            downloadMain: mainDownload,
+            downloadUpdate: patchDownload,
+            packagePath: project.packagePath || null,
+            videos,
+            publishAs: project.publishAs || "self",
+            assets: {
+                ...existingAssets,
+                banner: formData.banner?.dataUrl || existingAssets.banner || null,
+                projectCardImage: formData.projectCardImage?.dataUrl || existingAssets.projectCardImage || null,
+                hoverImage: formData.hoverImages[0]?.dataUrl || existingAssets.hoverImage || null,
+                hoverMusic: formData.hoverMusic || existingAssets.hoverMusic || null,
+                trailer: trailerUrls[0] || (removedVideos.includes(existingAssets.trailer) ? null : existingAssets.trailer || null)
+            },
+            screenshots: buildOrderedScreenshots(
+                keptScreenshots,
+                formData.screenshotEdits,
+                formData.mediaShotOrder,
+                formData.newImages
+            )
+        };
+
+        try {
+            await fetchJson(`${API}/creator/projects/${selectedId}`, jsonOptions("PATCH", payload));
+
+            // Además de actualizar el proyecto se registra la entrada del
+            // historial: crear una versión nueva o editar la más reciente.
+            const versionPayload = {
+                version: formData.version || project.version || "0.1.0",
+                name: String(formData.updateName || "").trim(),
+                changelog,
+                releaseAt: formData.releaseDate,
+                showCountdown: Boolean(formData.countdownBadge),
+                downloadUrl: uploadedMain?.downloadUrl || undefined,
+                checksum: uploadedMain?.sha256 || undefined,
+                fileSize: uploadedMain?.sizeBytes || undefined
+            };
+            const versionResponse = editingVersionId
+                ? await updateProjectVersion(selectedId, editingVersionId, versionPayload)
+                : await createProjectVersion(selectedId, versionPayload);
+
+            replaceProject({
+                ...project,
+                ...payload,
+                versions: Array.isArray(versionResponse.versions) ? versionResponse.versions : []
+            });
+
+            // Multimedia preparada en la misma sección: se publica junto a la
+            // versión sin volver a tocar el número de versión del proyecto.
+            if (Array.isArray(formData.mediaPublication?.items) && formData.mediaPublication.items.length > 0) {
+                try {
+                    await createProjectMedia(selectedId, formData.mediaPublication);
+                } catch (mediaError) {
+                    setError(`La versión se guardó, pero la multimedia no se publicó: ${mapError(mediaError)}`);
+                }
+            }
+
+            setEditingVersionId(null);
+            reload();
+            notify({
+                type: "success",
+                category: "mods",
+                eventId: "version_published",
+                title: "Versión publicada",
+                description: `${project.name} · v${versionPayload.version}`
+            });
+            // Se queda en Actualizar Mod: la pestaña Versiones ya muestra el
+            // historial actualizado, igual que la pestaña DLCs al guardar.
+        } catch (updateError) {
+            setError(mapError(updateError));
+            setView("update");
+            throw updateError;
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function confirmVisibilityChange() {
+        const target = visibilityConfirm;
+        if (!target) {
+            return;
+        }
+        await changeVisibility(target);
+        setVisibilityConfirm(null);
     }
 
     async function changeVisibility(visibility) {
@@ -1061,154 +1534,6 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         }
     }
 
-    async function handleGenerateCode() {
-        if (actionBusy || !selectedId) {
-            return;
-        }
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/projects/${selectedId}/codes`, jsonOptions("POST", { maxUses: Number(codeMaxUses) }));
-            reload();
-        } catch (codeError) {
-            setError(mapError(codeError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleAddTester() {
-        if (actionBusy || !selectedId || !testerUserId) {
-            return;
-        }
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/projects/${selectedId}/testers`, jsonOptions("POST", {
-                userId: Number(testerUserId),
-                action: "add"
-            }));
-            setTesterUserId("");
-            reload();
-        } catch (testerError) {
-            setError(mapError(testerError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleRemoveTester(userId) {
-        if (actionBusy || !selectedId) {
-            return;
-        }
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/projects/${selectedId}/testers`, jsonOptions("POST", {
-                userId,
-                action: "remove"
-            }));
-            reload();
-        } catch (testerError) {
-            setError(mapError(testerError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleCopyCode(code) {
-        try {
-            await navigator.clipboard.writeText(code);
-        } catch {
-            // portapapeles no disponible
-        }
-    }
-
-    async function handleCreateGroup(event) {
-        event.preventDefault();
-        if (actionBusy || !groupName.trim()) {
-            return;
-        }
-
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/groups`, jsonOptions("POST", {
-                creator: session.username,
-                name: groupName.trim()
-            }));
-            setGroupName("");
-            reload();
-        } catch (groupError) {
-            setError(mapError(groupError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleJoinGroup(event) {
-        event.preventDefault();
-        if (actionBusy || !groupCode.trim()) {
-            return;
-        }
-
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/groups/join`, jsonOptions("POST", {
-                creator: session.username,
-                code: groupCode.trim()
-            }));
-            setGroupCode("");
-            reload();
-        } catch (joinError) {
-            setError(mapError(joinError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleInviteMember(groupId) {
-        const userId = inviteDrafts[groupId];
-        if (actionBusy || !userId) {
-            return;
-        }
-
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/groups/${groupId}/invite`, jsonOptions("POST", {
-                creator: session.username,
-                userId: Number(userId)
-            }));
-            setInviteDrafts((previous) => ({ ...previous, [groupId]: "" }));
-            reload();
-        } catch (inviteError) {
-            setError(mapError(inviteError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
-    async function handleLeaveGroup(groupId) {
-        if (actionBusy) {
-            return;
-        }
-
-        setActionBusy(true);
-        setError("");
-        try {
-            await fetchJson(`${API}/creator/groups/${groupId}/leave`, jsonOptions("POST", {
-                creator: session.username
-            }));
-            reload();
-        } catch (leaveError) {
-            setError(mapError(leaveError));
-        } finally {
-            setActionBusy(false);
-        }
-    }
-
     async function handleRespondRequest(requestId, action) {
         if (actionBusy) {
             return;
@@ -1221,6 +1546,13 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                 creator: session.username,
                 action
             }));
+            notify({
+                type: action === "accept" ? "success" : "info",
+                category: "community",
+                eventId: action === "accept" ? "invitation_accepted" : "invitation_declined",
+                title: action === "accept" ? "Invitación aceptada" : "Invitación rechazada",
+                description: ""
+            });
             reload();
         } catch (requestError) {
             setError(mapError(requestError));
@@ -1232,56 +1564,37 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
     function renderWelcomeBar() {
         return (
             <header className={styles["welcome-bar"]}>
-                <h1 className={styles["welcome"]}>¡Bienvenido, {session.displayName}!</h1>
+                <button type="button" className={styles["back-btn"]} onClick={handleBack} aria-label={t("common.backTitle")} title={t("common.backTitle")}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M19 12H5" />
+                        <path d="M12 19l-7-7 7-7" />
+                    </svg>
+                    {t("common.back")}
+                </button>
+                <h1 className={styles["welcome"]}>{t("pcn.welcome", { name: session.displayName })}</h1>
                 <div className={styles["header-buttons"]}>
-                    {canManageStorage && (
+                    {!isTester && (
                         <button
                             type="button"
                             className={styles["icon-btn"]}
-                            title="Prisma Dashboard Manager"
-                            aria-label="Prisma Dashboard Manager"
-                            onClick={() => { setError(""); onOpenDashboard(); }}
+                            title="Grupos de desarrollo"
+                            aria-label="Grupos de desarrollo"
+                            onClick={() => { setError(""); setView("groups"); }}
                         >
                             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                <rect x="3" y="3" width="7" height="9" />
-                                <rect x="14" y="3" width="7" height="5" />
-                                <rect x="14" y="12" width="7" height="9" />
-                                <rect x="3" y="16" width="7" height="5" />
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                <circle cx="9" cy="7" r="4" />
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
                             </svg>
                         </button>
                     )}
                     <button
                         type="button"
                         className={styles["icon-btn"]}
-                        title="Grupos de desarrollo"
-                        aria-label="Grupos de desarrollo"
-                        onClick={() => { setError(""); setView("groups"); }}
-                    >
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                            <circle cx="9" cy="7" r="4" />
-                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        className={styles["icon-btn"]}
-                        title="Perfil"
-                        aria-label="Perfil"
-                        onClick={() => onNavigate && onNavigate("configuration")}
-                    >
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                            <circle cx="12" cy="7" r="4" />
-                        </svg>
-                    </button>
-                    <button
-                        type="button"
-                        className={styles["icon-btn"]}
-                        title="Configuración"
-                        aria-label="Configuración"
-                        onClick={() => onNavigate && onNavigate("configuration")}
+                        title="Configuración de la cuenta"
+                        aria-label="Configuración de la cuenta"
+                        onClick={() => { setError(""); setAccountReturnView(view); setView("accountSettings"); }}
                     >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <circle cx="12" cy="12" r="3" />
@@ -1311,31 +1624,34 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                 <div className={styles["login-panel"]}>
                     <h1 className={styles["title"]}>PRISMA CREATOR NETWORK</h1>
                     <p className={styles["subtitle"]}>
-                        Iniciá sesión con tu cuenta Prisma para gestionar tus proyectos.
+                        {t("account.subtitle")}
                     </p>
 
+                    {accountNotice && <p className={styles["hint"]}>{accountNotice}</p>}
+
+                    {accountMode === "login" && (
                     <form onSubmit={handleLogin} className={styles["login-form"]}>
                         <label className={styles["label"]}>
-                            Usuario
+                            {t("account.username")}
                             <input
                                 className={styles["input"]}
                                 type="text"
                                 value={accountUser}
                                 onChange={(event) => setAccountUser(event.target.value)}
                                 autoComplete="username"
-                                placeholder="Usuario"
+                                placeholder={t("account.username")}
                             />
                         </label>
 
                         <label className={styles["label"]}>
-                            Contraseña
+                            {t("account.password")}
                             <input
                                 className={styles["input"]}
                                 type="password"
                                 value={accountPass}
                                 onChange={(event) => setAccountPass(event.target.value)}
                                 autoComplete="current-password"
-                                placeholder="Contraseña"
+                                placeholder={t("account.password")}
                             />
                         </label>
 
@@ -1346,30 +1662,214 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                             className={styles["login-btn"]}
                             disabled={accountBusy || !accountUser.trim() || !accountPass}
                         >
-                            {accountBusy ? "Conectando…" : "Iniciar sesión"}
+                            {accountBusy ? t("account.connecting") : t("account.signIn")}
                         </button>
                     </form>
+                    )}
 
+                    {accountMode === "register" && (
+                    <form onSubmit={handleRegister} className={styles["login-form"]}>
+                        <label className={styles["label"]}>
+                            {t("account.displayNameOptional")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={regName}
+                                onChange={(event) => setRegName(event.target.value)}
+                                autoComplete="name"
+                                placeholder={t("account.displayNamePlaceholder")}
+                            />
+                        </label>
+
+                        <label className={styles["label"]}>
+                            {t("account.username")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={accountUser}
+                                onChange={(event) => setAccountUser(event.target.value)}
+                                autoComplete="username"
+                                placeholder={t("account.username")}
+                            />
+                        </label>
+
+                        <label className={styles["label"]}>
+                            {t("account.email")}
+                            <input
+                                className={styles["input"]}
+                                type="email"
+                                value={regEmail}
+                                onChange={(event) => setRegEmail(event.target.value)}
+                                autoComplete="email"
+                                placeholder={t("account.emailPlaceholder")}
+                            />
+                        </label>
+
+                        <label className={styles["label"]}>
+                            {t("account.password")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPass}
+                                onChange={(event) => setAccountPass(event.target.value)}
+                                autoComplete="new-password"
+                                placeholder={t("account.password")}
+                            />
+                        </label>
+
+                        {error && <p className={styles["error"]}>{error}</p>}
+
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !accountUser.trim() || !regEmail.trim() || !accountPass}
+                        >
+                            {accountBusy ? t("account.creatingAccount") : t("account.createAccount")}
+                        </button>
+                    </form>
+                    )}
+
+                    {accountMode === "verify" && (
+                    <form onSubmit={handleVerify} className={styles["login-form"]}>
+                        <p className={styles["hint"]}>
+                            {t("account.codeHint", { email: regEmail.trim() || t("account.email") })}
+                        </p>
+
+                        <label className={styles["label"]}>
+                            {t("account.codeLabel")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={regToken}
+                                onChange={(event) => setRegToken(event.target.value)}
+                                autoComplete="one-time-code"
+                                placeholder={t("account.codePlaceholder")}
+                            />
+                        </label>
+
+                        {error && <p className={styles["error"]}>{error}</p>}
+
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !regToken.trim()}
+                        >
+                            {accountBusy ? t("account.verifying") : t("account.verifyAndEnter")}
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles["account-toggle"]}
+                            onClick={handleResend}
+                            disabled={accountBusy}
+                        >
+                            {t("account.resendCode")}
+                        </button>
+                    </form>
+                    )}
+
+                    {accountMode === "login" && (
+                        <>
+                            <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("register")}>
+                                {t("account.createToggle")}
+                            </button>
+                            <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("verify")}>
+                                {t("account.verifyToggle")}
+                            </button>
+                        </>
+                    )}
+                    {accountMode === "register" && (
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.haveAccountToggle")}
+                        </button>
+                    )}
+                    {accountMode === "verify" && (
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.backToLogin")}
+                        </button>
+                    )}
+
+                    {import.meta.env.DEV && (
                     <p className={styles["hint"]}>
-                        Cuentas de prueba: dev/dev123 · tester/tester123 · user/user123
+                        {t("account.testAccounts")}
                     </p>
+                    )}
                 </div>
             </div>
         );
     }
 
-    if (!isDeveloper) {
+    if (view === "accountSettings") {
+        return (
+            <div className={`${styles["creator"]} ${styles["creatorProfile"]}`}>
+                <AccountSettings
+                    session={session}
+                    hasPublishedProject={ownProjects.some((entry) => entry.visibility === "published")}
+                    isTesting={testingProjects.length > 0}
+                    onBack={() => { reload(); setView(accountReturnView); }}
+                    onLogout={handleLogout}
+                    onEditProfile={() => { setProfileId(session?.id ?? null); setView("profileEdit"); }}
+                />
+            </div>
+        );
+    }
+
+    if (view === "profile") {
+        return (
+            <div className={`${styles["creator"]} ${styles["creatorProfile"]}`}>
+                <UserProfile
+                    session={session}
+                    users={users}
+                    profileId={profileId}
+                    reloadKey={profileReloadKey}
+                    onBack={handleBack}
+                    onOpenProfile={(userId) => openProfile(userId)}
+                    onEditProfile={() => { setError(""); setView("profileEdit"); }}
+                    onEditProject={openDetail}
+                />
+            </div>
+        );
+    }
+
+    if (view === "profileEdit") {
+        return (
+            <div className={`${styles["creator"]} ${styles["creatorProfile"]}`}>
+                <ProfileEditor
+                    session={session}
+                    profileId={profileId}
+                    onBack={() => openProfile(profileId ?? session?.id)}
+                    onSaved={() => openProfile(profileId ?? session?.id)}
+                />
+            </div>
+        );
+    }
+
+    if (!canAccessCreator) {
         return (
             <div className={styles["creator"]}>
                 <div className={styles["state-block"]}>
                     <p className={styles["state-text"]}>
-                        Esta sección es solo para desarrolladores.
+                        {t("account.sectionRestricted")}
                     </p>
                     <p className={styles["state-text"]}>
-                        Sesión actual: {session.displayName} ({ROLE_LABELS[session.role] || session.role}).
+                        {t("account.currentSession", { name: session.displayName, role: ROLE_LABELS[session.role] || session.role })}
                     </p>
+                    {session.activated === false && (
+                        <>
+                            <p className={styles["state-text"]}>
+                                {t("account.pendingNotice")}
+                            </p>
+                            <button
+                                type="button"
+                                className={styles["retry-btn"]}
+                                onClick={() => { const pendingUser = session.username; handleLogout(); setAccountUser(pendingUser); setAccountMode("verify"); }}
+                            >
+                                {t("account.verifyEmailButton")}
+                            </button>
+                        </>
+                    )}
                     <button type="button" className={styles["retry-btn"]} onClick={handleLogout}>
-                        Cerrar sesión
+                        {t("common.signOut")}
                     </button>
                 </div>
             </div>
@@ -1407,804 +1907,476 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         );
     }
 
-    if (view === "form") {
+    function renderModForm(embedded = false) {
         return (
-            <div className={styles["creator"]}>
-                {renderWelcomeBar()}
+            <>
+                <form
+                    onSubmit={handleSubmit}
+                    className={embedded
+                        ? `${styles["meta-panel"]} ${styles["meta-panel-embedded"]}`
+                        : styles["meta-panel"]}
+                >
+                    {embedded && <h2 className={styles["form-header"]}>Editar mod</h2>}
 
-                <section className={styles["pcn-section"]}>
-                    <div className={styles["form-head"]}>
-                        <h1 className={styles["form-title"]}>{editingId ? "Editar Mod" : "Nuevo Mod"}</h1>
-                        <p className={styles["form-subtitle"]}>
-                            {editingId
-                                ? "Actualizá los metadatos del proyecto."
-                                : "Crea un proyecto dentro de la Prisma Creator Network. Se generará un código de activación inicial."}
+                    <span className={styles["group-title"]}>Información</span>
+
+                    <label className={styles["label"]}>
+                        Nombre del proyecto
+                        <input className={styles["input"]} type="text" name="name" value={form.name} onChange={handleFormChange} required />
+                    </label>
+
+                    <div className={styles["label"]}>
+                        <div className={styles["label-head"]}>
+                            Descripción (Markdown + HTML)
+                            <button
+                                type="button"
+                                className={styles["preview-toggle"]}
+                                onClick={() => setShowDescPreview((previous) => !previous)}
+                            >
+                                {showDescPreview ? "Editar" : "Vista previa"}
+                            </button>
+                        </div>
+                        {showDescPreview ? (
+                            <div
+                                className={styles["md-preview"]}
+                                dangerouslySetInnerHTML={{ __html: renderMarkdown(form.description) }}
+                            />
+                        ) : (
+                            <textarea className={styles["textarea"]} name="description" value={form.description} onChange={handleFormChange} required />
+                        )}
+                    </div>
+
+                    <label className={styles["label"]}>
+                        Categoría
+                        <select className={styles["input"]} name="category" value={form.category} onChange={handleFormChange}>
+                            {CATEGORIES.map((category) => (
+                                <option key={category} value={category}>{category}</option>
+                            ))}
+                        </select>
+                    </label>
+
+                    <div className={styles["label"]}>
+                        Portada (URL o archivo local)
+                        <div className={styles["row-inline"]}>
+                            <input
+                                className={styles["input"]}
+                                type="url"
+                                name="cover"
+                                value={form.cover}
+                                onChange={handleFormChange}
+                                placeholder="https://..."
+                            />
+                            <button type="button" className={styles["browse-btn"]} onClick={() => setCoverDialog(true)}>
+                                Examinar
+                            </button>
+                            {coverPath && (
+                                <button
+                                    type="button"
+                                    className={styles["clear-btn"]}
+                                    title="Quitar portada local"
+                                    onClick={() => { setCoverDataUrl(""); setCoverPath(""); }}
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </div>
+                        {coverPath && <p className={styles["field-hint"]}>{coverPath}</p>}
+                        <p className={styles["field-hint"]}>Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)</p>
+                    </div>
+
+                    <div className={styles["label"]}>
+                        Ruta del ejecutable
+                        <div className={styles["row-inline"]}>
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={form.executablePath}
+                                onChange={(event) => setForm((previous) => ({ ...previous, executablePath: event.target.value }))}
+                                placeholder="Selecciona el archivo..."
+                                readOnly
+                            />
+                            <button type="button" className={styles["browse-btn"]} onClick={() => setExecutableDialog(true)}>
+                                Explorar
+                            </button>
+                        </div>
+                    </div>
+
+                    <label className={styles["label"]}>
+                        Versión
+                        <input className={styles["input"]} type="text" name="version" value={form.version} onChange={handleFormChange} placeholder="0.1.0" />
+                    </label>
+
+                    <label className={styles["label"]}>
+                        Tags (separados por coma)
+                        <input className={styles["input"]} type="text" name="tags" value={form.tags} onChange={handleFormChange} placeholder="GTA SA, Total Conversion" />
+                    </label>
+
+                    <span className={styles["group-title"]}>Lanzamiento</span>
+
+                    <div className={styles["radio-row"]}>
+                        <label className={styles["radio-label"]}>
+                            <input
+                                type="radio"
+                                name="releaseMode"
+                                checked={form.releaseMode === "today"}
+                                onChange={() => setForm((previous) => ({ ...previous, releaseMode: "today" }))}
+                            />
+                            Lanzar hoy
+                        </label>
+                        <label className={styles["radio-label"]}>
+                            <input
+                                type="radio"
+                                name="releaseMode"
+                                checked={form.releaseMode === "scheduled"}
+                                onChange={() => setForm((previous) => ({ ...previous, releaseMode: "scheduled" }))}
+                            />
+                            Fecha programada
+                        </label>
+                    </div>
+
+                    {form.releaseMode === "scheduled" && (
+                        <>
+                            <label className={styles["label"]}>
+                                Fecha y hora de lanzamiento
+                                <input
+                                    className={styles["input"]}
+                                    type="datetime-local"
+                                    name="releaseDate"
+                                    value={form.releaseDate}
+                                    onChange={handleFormChange}
+                                />
+                            </label>
+                            <div className={styles["radio-row"]}>
+                                <label className={styles["radio-label"]}>
+                                    <input
+                                        type="radio"
+                                        name="countdownBadge"
+                                        checked={form.countdownBadge}
+                                        onChange={() => setForm((previous) => ({ ...previous, countdownBadge: true }))}
+                                    />
+                                    Mostrar badge de cuenta regresiva
+                                </label>
+                                <label className={styles["radio-label"]}>
+                                    <input
+                                        type="radio"
+                                        name="countdownBadge"
+                                        checked={!form.countdownBadge}
+                                        onChange={() => setForm((previous) => ({ ...previous, countdownBadge: false }))}
+                                    />
+                                    Conteo silencioso
+                                </label>
+                            </div>
+                        </>
+                    )}
+
+                    <span className={styles["group-title"]}>Detalles</span>
+
+                    <label className={styles["label"]}>
+                        Publicar como
+                        <select className={styles["input"]} name="publishAs" value={form.publishAs} onChange={handleFormChange}>
+                            <option value="self">{session.displayName} (mi nombre)</option>
+                            {groups.map((group) => (
+                                <option key={group.id} value={group.id}>{group.name} (grupo)</option>
+                            ))}
+                        </select>
+                        <p className={styles["field-hint"]}>
+                            Si pertenecés a un grupo de desarrollo, podés publicar el proyecto con su nombre.
+                        </p>
+                    </label>
+
+                    <label className={styles["label"]}>
+                        Créditos (equipo / colaboradores)
+                        <textarea
+                            className={styles["textarea"]}
+                            name="credits"
+                            value={form.credits}
+                            onChange={handleFormChange}
+                            placeholder={"Equipo: ...\nColaboradores: ..."}
+                        />
+                    </label>
+
+                    <label className={styles["label"]}>
+                        Enlaces (uno por línea)
+                        <textarea
+                            className={styles["textarea"]}
+                            name="links"
+                            value={form.links}
+                            onChange={handleFormChange}
+                            placeholder={"https://...\nhttps://discord.gg/..."}
+                        />
+                    </label>
+
+                    <label className={styles["label"]}>
+                        Requisitos / dependencias
+                        <textarea
+                            className={styles["textarea"]}
+                            name="requirements"
+                            value={form.requirements}
+                            onChange={handleFormChange}
+                            placeholder={"Windows 10 64-bit\nGTA SA 1.0 US"}
+                        />
+                    </label>
+
+                    <div className={styles["label"]}>
+                        Idioma(s)
+                        {form.languages.length > 0 && (
+                            <div className={styles["lang-chips"]}>
+                                {form.languages.map((lang) => (
+                                    <span className={styles["lang-chip"]} key={lang}>
+                                        {lang}
+                                        <button
+                                            type="button"
+                                            className={styles["lang-chip-remove"]}
+                                            title={`Quitar ${lang}`}
+                                            onClick={() => removeLanguage(lang)}
+                                        >
+                                            ✕
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                        <select
+                            className={styles["input"]}
+                            value=""
+                            onChange={(event) => { if (event.target.value) addLanguage(event.target.value); }}
+                            disabled={
+                                languageOptions.length > 0
+                                && languageOptions.every((lang) => form.languages.includes(lang))
+                            }
+                        >
+                            <option value="" disabled>
+                                {languageOptions.length === 0
+                                    ? "Cargando idiomas..."
+                                    : (languageOptions.every((lang) => form.languages.includes(lang))
+                                        ? "Ya agregaste todos los idiomas"
+                                        : "Elegí un idioma para agregarlo...")}
+                            </option>
+                            {languageOptions
+                                .filter((lang) => !form.languages.includes(lang))
+                                .map((lang) => (
+                                    <option key={lang} value={lang}>{lang}</option>
+                                ))}
+                        </select>
+                        <p className={styles["field-hint"]}>Elegí el idioma de la lista; ✕ en el chip para quitarlo.</p>
+                    </div>
+
+                    <span className={styles["group-title"]}>Archivos</span>
+
+                    <div className={styles["label"]}>
+                        Archivo del mod
+                        <div className={styles["row-inline"]}>
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={form.packagePath}
+                                placeholder="Selecciona el paquete del mod..."
+                                readOnly
+                            />
+                            <button type="button" className={styles["browse-btn"]} onClick={() => setArchiveDialog(true)}>
+                                Examinar
+                            </button>
+                            {form.packagePath && (
+                                <button
+                                    type="button"
+                                    className={styles["clear-btn"]}
+                                    title="Quitar archivo del mod"
+                                    onClick={() => setForm((previous) => ({ ...previous, packagePath: "" }))}
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </div>
+                        <p className={styles["field-hint"]}>
+                            El launcher acepta solo archivos comprimidos (
+                            {ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).
                         </p>
                     </div>
 
-                    <div className={styles["preview-card"]}>
-                        <div className={styles["preview-frame"]}>
-                            <img
-                                src={coverDataUrl || form.cover.trim() || testCrop}
-                                alt="Vista previa"
-                                onError={(event) => { event.currentTarget.src = testCrop; }}
-                            />
-                        </div>
-                        <div className={styles["preview-info"]}>
-                            <p className={styles["preview-name"]}>{form.name || "Nombre del proyecto"}</p>
-                            <p className={styles["preview-creator"]}>{session.displayName}</p>
-                        </div>
-                    </div>
+                    <span className={styles["group-title"]}>Assets</span>
 
-                    <form onSubmit={handleSubmit} className={styles["meta-panel"]}>
-                        <span className={styles["group-title"]}>Información</span>
-
-                        <label className={styles["label"]}>
-                            Nombre del proyecto
-                            <input className={styles["input"]} type="text" name="name" value={form.name} onChange={handleFormChange} required />
-                        </label>
-
-                        <div className={styles["label"]}>
-                            <div className={styles["label-head"]}>
-                                Descripción (Markdown + HTML)
-                                <button
-                                    type="button"
-                                    className={styles["preview-toggle"]}
-                                    onClick={() => setShowDescPreview((previous) => !previous)}
-                                >
-                                    {showDescPreview ? "Editar" : "Vista previa"}
-                                </button>
-                            </div>
-                            {showDescPreview ? (
-                                <div
-                                    className={styles["md-preview"]}
-                                    dangerouslySetInnerHTML={{ __html: renderMarkdown(form.description) }}
-                                />
-                            ) : (
-                                <textarea className={styles["textarea"]} name="description" value={form.description} onChange={handleFormChange} required />
-                            )}
-                        </div>
-
-                        <label className={styles["label"]}>
-                            Categoría
-                            <select className={styles["input"]} name="category" value={form.category} onChange={handleFormChange}>
-                                {CATEGORIES.map((category) => (
-                                    <option key={category} value={category}>{category}</option>
-                                ))}
-                            </select>
-                        </label>
-
-                        <div className={styles["label"]}>
-                            Portada (URL o archivo local)
-                            <div className={styles["row-inline"]}>
-                                <input
-                                    className={styles["input"]}
-                                    type="url"
-                                    name="cover"
-                                    value={form.cover}
-                                    onChange={handleFormChange}
-                                    placeholder="https://..."
-                                />
-                                <button type="button" className={styles["browse-btn"]} onClick={() => setCoverDialog(true)}>
-                                    Examinar
-                                </button>
-                                {coverPath && (
-                                    <button
-                                        type="button"
-                                        className={styles["clear-btn"]}
-                                        title="Quitar portada local"
-                                        onClick={() => { setCoverDataUrl(""); setCoverPath(""); }}
-                                    >
-                                        ✕
+                    {ASSET_FIELDS.map((asset) => (
+                        <div className={styles["asset-block"]} key={asset.key}>
+                            <div className={styles["asset-row"]}>
+                                <span className={styles["asset-label"]}>{asset.label}</span>
+                                <div className={styles["asset-controls"]}>
+                                    {asset.key !== "hoverMusic" && assets[asset.key] && (
+                                        <div className={styles["asset-thumb"]}>
+                                            <img src={assets[asset.key]} alt="" />
+                                        </div>
+                                    )}
+                                    <input
+                                        className={styles["input"]}
+                                        type="text"
+                                        value={assets[asset.key] || ""}
+                                        onChange={(event) => setAssets((previous) => ({ ...previous, [asset.key]: event.target.value }))}
+                                        placeholder={asset.key === "hoverMusic" ? "Archivo de audio..." : "https://..."}
+                                    />
+                                    <button type="button" className={styles["browse-btn"]} onClick={() => setAssetDialog(asset.key)}>
+                                        Examinar
                                     </button>
-                                )}
+                                    {assets[asset.key] && (
+                                        <button
+                                            type="button"
+                                            className={styles["clear-btn"]}
+                                            title="Quitar asset"
+                                            onClick={() => setAssets((previous) => ({ ...previous, [asset.key]: "" }))}
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
+                                </div>
                             </div>
-                            {coverPath && <p className={styles["field-hint"]}>{coverPath}</p>}
-                            <p className={styles["field-hint"]}>Recomendado: 440 × 640 px (card 220 × 320 @2x, ratio 11:16)</p>
+                            <p className={styles["asset-hint"]}>{asset.hint}</p>
                         </div>
+                    ))}
 
-                        <div className={styles["label"]}>
-                            Ruta del ejecutable
-                            <div className={styles["row-inline"]}>
+                    <div className={styles["asset-block"]}>
+                        <div className={styles["asset-row"]}>
+                            <span className={styles["asset-label"]}>Color de sombra del escritorio</span>
+                            <div className={styles["asset-controls"]}>
+                                <input
+                                    type="color"
+                                    className={styles["color-input"]}
+                                    value={normalizeShadowColor(assets.shadowColor)}
+                                    onChange={(event) => setAssets((previous) => ({ ...previous, shadowColor: event.target.value }))}
+                                    title="Color del gradiente al pie de la imagen en la preview del escritorio"
+                                />
                                 <input
                                     className={styles["input"]}
                                     type="text"
-                                    value={form.executablePath}
-                                    onChange={(event) => setForm((previous) => ({ ...previous, executablePath: event.target.value }))}
-                                    placeholder="Selecciona el archivo..."
-                                    readOnly
+                                    value={assets.shadowColor || ""}
+                                    onChange={(event) => setAssets((previous) => ({ ...previous, shadowColor: event.target.value }))}
+                                    placeholder="#d9cd00"
                                 />
-                                <button type="button" className={styles["browse-btn"]} onClick={() => setExecutableDialog(true)}>
-                                    Explorar
-                                </button>
                             </div>
                         </div>
+                        <p className={styles["asset-hint"]}>
+                            Aplica el degradado al pie de la imagen y el gif del hover. El nombre y la descripción mantienen su sombra negra.
+                        </p>
+                    </div>
 
-                        <div className={styles["form-grid"]}>
-                            <label className={styles["label"]}>
-                                Versión
-                                <input className={styles["input"]} type="text" name="version" value={form.version} onChange={handleFormChange} placeholder="0.1.0" />
-                            </label>
+                    <button
+                        type="button"
+                        className={styles["browse-btn"]}
+                        onClick={() => setPreviewOpen(true)}
+                    >
+                        Previsualizar vistas del mod
+                    </button>
 
-                            <label className={styles["label"]}>
-                                Archivo .ini de estadísticas
-                                <input className={styles["input"]} type="text" name="statsIni" value={form.statsIni} onChange={handleFormChange} placeholder="stats.ini" />
-                            </label>
-                        </div>
+                    <span className={styles["group-title"]}>Videos e imágenes</span>
 
-                        <label className={styles["label"]}>
-                            Tags (separados por coma)
-                            <input className={styles["input"]} type="text" name="tags" value={form.tags} onChange={handleFormChange} placeholder="GTA SA, Total Conversion" />
-                        </label>
+                    <label className={styles["label"]}>
+                        Trailer (URL)
+                        <input
+                            className={styles["input"]}
+                            type="url"
+                            value={assets.trailer || ""}
+                            onChange={(event) => setAssets((previous) => ({ ...previous, trailer: event.target.value }))}
+                            placeholder="https://youtube.com/..."
+                        />
+                    </label>
 
-                        <span className={styles["group-title"]}>Lanzamiento</span>
-
-                        <div className={styles["radio-row"]}>
-                            <label className={styles["radio-label"]}>
-                                <input
-                                    type="radio"
-                                    name="releaseMode"
-                                    checked={form.releaseMode === "today"}
-                                    onChange={() => setForm((previous) => ({ ...previous, releaseMode: "today" }))}
-                                />
-                                Lanzar hoy
-                            </label>
-                            <label className={styles["radio-label"]}>
-                                <input
-                                    type="radio"
-                                    name="releaseMode"
-                                    checked={form.releaseMode === "scheduled"}
-                                    onChange={() => setForm((previous) => ({ ...previous, releaseMode: "scheduled" }))}
-                                />
-                                Fecha programada
-                            </label>
-                        </div>
-
-                        {form.releaseMode === "scheduled" && (
-                            <>
-                                <label className={styles["label"]}>
-                                    Fecha y hora de lanzamiento
-                                    <input
-                                        className={styles["input"]}
-                                        type="datetime-local"
-                                        name="releaseDate"
-                                        value={form.releaseDate}
-                                        onChange={handleFormChange}
-                                    />
-                                </label>
-                                <div className={styles["radio-row"]}>
-                                    <label className={styles["radio-label"]}>
-                                        <input
-                                            type="radio"
-                                            name="countdownBadge"
-                                            checked={form.countdownBadge}
-                                            onChange={() => setForm((previous) => ({ ...previous, countdownBadge: true }))}
-                                        />
-                                        Mostrar badge de cuenta regresiva
-                                    </label>
-                                    <label className={styles["radio-label"]}>
-                                        <input
-                                            type="radio"
-                                            name="countdownBadge"
-                                            checked={!form.countdownBadge}
-                                            onChange={() => setForm((previous) => ({ ...previous, countdownBadge: false }))}
-                                        />
-                                        Conteo silencioso
-                                    </label>
-                                </div>
-                            </>
-                        )}
-
-                        <span className={styles["group-title"]}>Detalles</span>
-
-                        <label className={styles["label"]}>
-                            Publicar como
-                            <select className={styles["input"]} name="publishAs" value={form.publishAs} onChange={handleFormChange}>
-                                <option value="self">{session.displayName} (mi nombre)</option>
-                                {groups.map((group) => (
-                                    <option key={group.id} value={group.id}>{group.name} (grupo)</option>
-                                ))}
-                            </select>
-                            <p className={styles["field-hint"]}>
-                                Si pertenecés a un grupo de desarrollo, podés publicar el proyecto con su nombre.
-                            </p>
-                        </label>
-
-                        <label className={styles["label"]}>
-                            Créditos (equipo / colaboradores)
-                            <textarea
-                                className={styles["textarea"]}
-                                name="credits"
-                                value={form.credits}
-                                onChange={handleFormChange}
-                                placeholder={"Equipo: ...\nColaboradores: ..."}
-                            />
-                        </label>
-
-                        <label className={styles["label"]}>
-                            Enlaces (uno por línea)
-                            <textarea
-                                className={styles["textarea"]}
-                                name="links"
-                                value={form.links}
-                                onChange={handleFormChange}
-                                placeholder={"https://...\nhttps://discord.gg/..."}
-                            />
-                        </label>
-
-                        <div className={styles["form-grid"]}>
-                            <label className={styles["label"]}>
-                                Requisitos / dependencias
-                                <textarea
-                                    className={styles["textarea"]}
-                                    name="requirements"
-                                    value={form.requirements}
-                                    onChange={handleFormChange}
-                                    placeholder={"Windows 10 64-bit\nGTA SA 1.0 US"}
-                                />
-                            </label>
-
-                            <label className={styles["label"]}>
-                                Changelog / notas de versión
-                                <textarea
-                                    className={styles["textarea"]}
-                                    name="changelog"
-                                    value={form.changelog}
-                                    onChange={handleFormChange}
-                                    placeholder={"v0.1.0\n- Primer release"}
-                                />
-                            </label>
-                        </div>
-
-                        <div className={styles["label"]}>
-                            Idioma(s)
-                            {form.languages.length > 0 && (
-                                <div className={styles["lang-chips"]}>
-                                    {form.languages.map((lang) => (
-                                        <span className={styles["lang-chip"]} key={lang}>
-                                            {lang}
-                                            <button
-                                                type="button"
-                                                className={styles["lang-chip-remove"]}
-                                                title={`Quitar ${lang}`}
-                                                onClick={() => removeLanguage(lang)}
-                                            >
-                                                ✕
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                            <select
-                                className={styles["input"]}
-                                value=""
-                                onChange={(event) => { if (event.target.value) addLanguage(event.target.value); }}
-                                disabled={
-                                    languageOptions.length > 0
-                                    && languageOptions.every((lang) => form.languages.includes(lang))
-                                }
-                            >
-                                <option value="" disabled>
-                                    {languageOptions.length === 0
-                                        ? "Cargando idiomas..."
-                                        : (languageOptions.every((lang) => form.languages.includes(lang))
-                                            ? "Ya agregaste todos los idiomas"
-                                            : "Elegí un idioma para agregarlo...")}
-                                </option>
-                                {languageOptions
-                                    .filter((lang) => !form.languages.includes(lang))
-                                    .map((lang) => (
-                                        <option key={lang} value={lang}>{lang}</option>
-                                    ))}
-                            </select>
-                            <p className={styles["field-hint"]}>Elegí el idioma de la lista; ✕ en el chip para quitarlo.</p>
-                        </div>
-
-                        <span className={styles["group-title"]}>Descargas</span>
-
-                        <div className={styles["label"]}>
-                            Descarga principal (paquete completo)
-                            <input
-                                className={styles["input"]}
-                                type="url"
-                                name="downloadMain"
-                                value={form.downloadMain}
-                                onChange={handleFormChange}
-                                placeholder="https://.../v1.0.0-full.zip"
-                            />
-                            <p className={styles["field-hint"]}>
-                                Proyecto entero siempre actualizado a su última versión (retail).
-                            </p>
-                        </div>
-
-                        <div className={styles["label"]}>
-                            Descarga update (solo archivos de la update)
-                            <input
-                                className={styles["input"]}
-                                type="url"
-                                name="downloadUpdate"
-                                value={form.downloadUpdate}
-                                onChange={handleFormChange}
-                                placeholder="https://.../v1.1.0-patch.zip"
-                            />
-                            <p className={styles["field-hint"]}>
-                                Solo los archivos necesarios para actualizar a esta versión.
-                            </p>
-                        </div>
-
-                        <span className={styles["group-title"]}>File Server</span>
-
-                        <div className={styles["fileserver-box"]}>
-                            <div className={styles["fileserver-head"]}>
-                                <span className={styles["fileserver-status"]}>
-                                    {fsConnected
-                                        ? `● Worker privado · ${fsUser.username} (${fsUser.role})`
-                                        : "● Sin sesión de almacenamiento"}
-                                </span>
-                                {fsConnected && (
-                                    <button
-                                        type="button"
-                                        className={styles["clear-btn"]}
-                                        title="Cerrar sesión de almacenamiento"
-                                        onClick={handleStorageLogout}
-                                        disabled={fsBusy}
-                                    >
-                                        ↪
-                                    </button>
-                                )}
-                            </div>
-
-                            <p className={styles["field-hint"]}>
-                                El bucket es privado. El Worker firma cada parte por una hora, Tigris valida SHA-256 y
-                                el enlace permanente redirige con una firma nueva. Capacidad vigente:{" "}
-                                <b>5 GB totales por bucket/cuenta, sin margen artificial</b>. El archivo solo entra
-                                si cabe entero en la capacidad disponible de la cuenta asignada.
-                            </p>
-
-                            {!isStorageConfigured() && (
-                                <p className={styles["field-hint"]}>
-                                    Falta <code>VITE_STORAGE_WORKER_URL</code> en la configuración del launcher.
-                                </p>
-                            )}
-
-                            {!fsConnected && isStorageConfigured() && (
-                                <form className={styles["fileserver-manual"]} onSubmit={handleStorageLogin}>
-                                    <label className={styles["label"]}>
-                                        Usuario del storage
-                                        <input
-                                            className={styles["input"]}
-                                            value={fsLoginUser}
-                                            onChange={(event) => setFsLoginUser(event.target.value)}
-                                            placeholder="Founder o usuario autorizado"
-                                            autoComplete="username"
-                                        />
-                                    </label>
-                                    <label className={styles["label"]}>
-                                        Contraseña del storage
-                                        <input
-                                            className={styles["input"]}
-                                            type="password"
-                                            value={fsLoginPass}
-                                            onChange={(event) => setFsLoginPass(event.target.value)}
-                                            autoComplete="current-password"
-                                        />
-                                    </label>
-                                    <button
-                                        type="submit"
-                                        className={styles["browse-btn"]}
-                                        disabled={fsBusy || !fsLoginUser.trim() || !fsLoginPass}
-                                    >
-                                        Ingresar al storage
-                                    </button>
-                                </form>
-                            )}
-
-                            {fsUsage && (
-                                <p className={styles["field-hint"]}>
-                                    Capacidad: {(fsUsage.bytes / 1_000_000_000).toFixed(2)} GB usados
-                                    {" · "}{(fsUsage.reservedBytes / 1_000_000_000).toFixed(2)} GB reservados
-                                    {" · "}{fsUsage.objects} objetos · tope 5 GB
-                                </p>
-                            )}
-
-                            <div className={styles["fileserver-actions"]}>
-                                <button
-                                    type="button"
-                                    className={styles["browse-btn"]}
-                                    disabled={fsBusy || !fsConnected}
-                                    onClick={() => setPackageDialog(true)}
-                                >
-                                    {fsBusy ? "Trabajando…" : "Subir paquete"}
-                                </button>
-                                {fsBusy && (
-                                    <button type="button" className={styles["clear-btn"]} onClick={handleCancelUpload}>
-                                        ✕
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    className={styles["browse-btn"]}
-                                    disabled={fsBusy || !fsConnected}
-                                    onClick={handleRefreshUsage}
-                                >
-                                    Actualizar uso
-                                </button>
-                            </div>
-
-                            {fsStep && <p className={styles["field-hint"]}>{fsStep}</p>}
-                            {fsBusy && fsPercent > 0 && (
-                                <div className={styles["fileserver-progress"]}>
-                                    <div
-                                        className={styles["fileserver-progress-bar"]}
-                                        style={{ width: `${fsPercent}%` }}
-                                    />
-                                    <span>{fsPercent}%</span>
-                                </div>
-                            )}
-
-                            {fsLastMod && (
-                                <div className={styles["fileserver-manual"]}>
-                                    <label className={styles["label"]}>
-                                        Link permanente
-                                        <input
-                                            className={styles["input"]}
-                                            readOnly
-                                            value={fsLastMod.downloadUrl || permanentDownloadUrl(fsLastMod.publicId)}
-                                        />
-                                    </label>
-                                    <p className={styles["field-hint"]}>
-                                        publicId: <code>{fsLastMod.publicId}</code> · SHA-256:{" "}
-                                        <code>{fsLastMod.sha256}</code>
-                                    </p>
-                                    <button
-                                        type="button"
-                                        className={styles["browse-btn"]}
-                                        disabled={fsBusy}
-                                        onClick={handleVerifyDownload}
-                                    >
-                                        Verificar descarga
-                                    </button>
-                                </div>
-                            )}
-                            {fsVerify && <p className={styles["field-hint"]}>{fsVerify}</p>}
-
-                            {fsUser?.role === "Founder" && (
-                                <div className={styles["admin-box"]}>
-                                    <button
-                                        type="button"
-                                        className={styles["browse-btn"]}
-                                        onClick={() => setAdminOpen((open) => !open)}
-                                    >
-                                        {adminOpen ? "Ocultar panel Founder" : "Gestionar cuentas de almacenamiento"}
-                                    </button>
-
-                                    {adminOpen && (
-                                        <>
-                                            <form className={styles["fileserver-manual"]} onSubmit={handleCreateAccount}>
-                                                <label className={styles["label"]}>
-                                                    Nombre
-                                                    <input
-                                                        className={styles["input"]}
-                                                        value={adminForm.name}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, name: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Email
-                                                    <input
-                                                        className={styles["input"]}
-                                                        value={adminForm.email}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, email: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Bucket
-                                                    <input
-                                                        className={styles["input"]}
-                                                        value={adminForm.bucket}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, bucket: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Capacidad (bytes)
-                                                    <input
-                                                        className={styles["input"]}
-                                                        inputMode="numeric"
-                                                        value={adminForm.capacityBytes}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, capacityBytes: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Access Key ID
-                                                    <input
-                                                        className={styles["input"]}
-                                                        value={adminForm.accessKeyId}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, accessKeyId: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Secret Access Key
-                                                    <input
-                                                        className={styles["input"]}
-                                                        type="password"
-                                                        value={adminForm.secretAccessKey}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, secretAccessKey: event.target.value }))}
-                                                        autoComplete="new-password"
-                                                    />
-                                                </label>
-                                                <label className={styles["label"]}>
-                                                    Notas
-                                                    <input
-                                                        className={styles["input"]}
-                                                        value={adminForm.notes}
-                                                        onChange={(event) => setAdminForm((previous) => ({ ...previous, notes: event.target.value }))}
-                                                    />
-                                                </label>
-                                                <button
-                                                    type="submit"
-                                                    className={styles["browse-btn"]}
-                                                    disabled={adminBusy || !adminForm.name.trim() || !adminForm.email.trim() || !adminForm.accessKeyId.trim() || !adminForm.secretAccessKey.trim()}
-                                                >
-                                                    Crear cuenta
-                                                </button>
-                                            </form>
-
-                                            <label className={styles["label"]}>
-                                                Confirmar contraseña para revocar
-                                                <input
-                                                    className={styles["input"]}
-                                                    type="password"
-                                                    value={adminConfirm}
-                                                    onChange={(event) => setAdminConfirm(event.target.value)}
-                                                    autoComplete="current-password"
-                                                />
-                                            </label>
-
-                                            {adminAccounts.map((account) => {
-                                                const draft = adminDrafts[account.id] || {};
-                                                const credentialDraft = credentialDrafts[account.id] || {};
-                                                return (
-                                                    <div className={styles["admin-account"]} key={account.id}>
-                                                        <div className={styles["fileserver-head"]}>
-                                                            <strong>{account.name}</strong>
-                                                            <span className={styles["fileserver-status"]}>
-                                                                {account.status} · {account.bucket}
-                                                            </span>
-                                                        </div>
-                                                        <p className={styles["field-hint"]}>
-                                                            {(account.usedBytes / 1_000_000_000).toFixed(2)} GB usados
-                                                            {" · "}{(account.reservedBytes / 1_000_000_000).toFixed(2)} GB reservados
-                                                            {" · "}{account.inventory?.objects || 0} objetos
-                                                            {" · "}{account.credentials?.status || "sin credenciales"}
-                                                        </p>
-                                                        <div className={styles["admin-grid"]}>
-                                                            <label className={styles["label"]}>
-                                                                Nombre
-                                                                <input
-                                                                    className={styles["input"]}
-                                                                    value={draft.name ?? account.name}
-                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, name: event.target.value } }))}
-                                                                />
-                                                            </label>
-                                                            <label className={styles["label"]}>
-                                                                Estado
-                                                                <select
-                                                                    className={styles["input"]}
-                                                                    value={draft.status ?? account.status}
-                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, status: event.target.value } }))}
-                                                                >
-                                                                    <option value="active">active</option>
-                                                                    <option value="disabled">disabled</option>
-                                                                </select>
-                                                            </label>
-                                                            <label className={styles["label"]}>
-                                                                Capacidad (bytes)
-                                                                <input
-                                                                    className={styles["input"]}
-                                                                    inputMode="numeric"
-                                                                    value={draft.capacityBytes ?? account.capacityBytes}
-                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, capacityBytes: event.target.value } }))}
-                                                                />
-                                                            </label>
-                                                            <label className={styles["label"]}>
-                                                                Notas
-                                                                <input
-                                                                    className={styles["input"]}
-                                                                    value={draft.notes ?? account.notes}
-                                                                    onChange={(event) => setAdminDrafts((previous) => ({ ...previous, [account.id]: { ...draft, notes: event.target.value } }))}
-                                                                />
-                                                            </label>
-                                                        </div>
-                                                        <div className={styles["fileserver-actions"]}>
-                                                            <button type="button" className={styles["browse-btn"]} disabled={adminBusy} onClick={() => handlePatchAccount(account)}>
-                                                                Guardar cambios
-                                                            </button>
-                                                            <button type="button" className={styles["browse-btn"]} disabled={adminBusy} onClick={() => handleRefreshInventory(account)}>
-                                                                Refrescar inventario
-                                                            </button>
-                                                            <button type="button" className={styles["clear-btn"]} disabled={adminBusy} onClick={() => handleDeleteAccount(account)}>
-                                                                Eliminar
-                                                            </button>
-                                                        </div>
-                                                        <div className={styles["admin-grid"]}>
-                                                            <label className={styles["label"]}>
-                                                                Rotar Access Key ID
-                                                                <input
-                                                                    className={styles["input"]}
-                                                                    value={credentialDraft.accessKeyId || ""}
-                                                                    onChange={(event) => setCredentialDrafts((previous) => ({ ...previous, [account.id]: { ...credentialDraft, accessKeyId: event.target.value } }))}
-                                                                />
-                                                            </label>
-                                                            <label className={styles["label"]}>
-                                                                Rotar Secret Access Key
-                                                                <input
-                                                                    className={styles["input"]}
-                                                                    type="password"
-                                                                    value={credentialDraft.secretAccessKey || ""}
-                                                                    onChange={(event) => setCredentialDrafts((previous) => ({ ...previous, [account.id]: { ...credentialDraft, secretAccessKey: event.target.value } }))}
-                                                                    autoComplete="new-password"
-                                                                />
-                                                            </label>
-                                                        </div>
-                                                        <div className={styles["fileserver-actions"]}>
-                                                            <button
-                                                                type="button"
-                                                                className={styles["browse-btn"]}
-                                                                disabled={adminBusy || !credentialDraft.accessKeyId || !credentialDraft.secretAccessKey}
-                                                                onClick={() => handleRotateCredentials(account)}
-                                                            >
-                                                                Rotar credenciales
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                className={styles["clear-btn"]}
-                                                                disabled={adminBusy || !adminConfirm}
-                                                                onClick={() => handleRevokeCredentials(account)}
-                                                            >
-                                                                Revocar
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                );
-                                            })}
-
-                                            <div className={styles["admin-audit"]}>
-                                                <span className={styles["group-title"]}>Auditoría</span>
-                                                {adminAudit.slice(0, 20).map((event) => (
-                                                    <p className={styles["field-hint"]} key={event.id}>
-                                                        {new Date(event.createdAt).toLocaleString()} · {event.action}
-                                                        {event.targetId ? ` · ${event.targetId}` : ""}
-                                                    </p>
-                                                ))}
-                                            </div>
-                                        </>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        <span className={styles["group-title"]}>Assets</span>
-
-                        {ASSET_FIELDS.map((asset) => (
-                            <div className={styles["asset-block"]} key={asset.key}>
-                                <div className={styles["asset-row"]}>
-                                    <span className={styles["asset-label"]}>{asset.label}</span>
-                                    <div className={styles["asset-controls"]}>
-                                        {asset.key !== "hoverMusic" && assets[asset.key] && (
-                                            <div className={styles["asset-thumb"]}>
-                                                <img src={assets[asset.key]} alt="" />
-                                            </div>
-                                        )}
-                                        <input
-                                            className={styles["input"]}
-                                            type="text"
-                                            value={assets[asset.key] || ""}
-                                            onChange={(event) => setAssets((previous) => ({ ...previous, [asset.key]: event.target.value }))}
-                                            placeholder={asset.key === "hoverMusic" ? "Archivo de audio..." : "https://..."}
-                                        />
-                                        <button type="button" className={styles["browse-btn"]} onClick={() => setAssetDialog(asset.key)}>
-                                            Examinar
-                                        </button>
-                                        {assets[asset.key] && (
-                                            <button
-                                                type="button"
-                                                className={styles["clear-btn"]}
-                                                title="Quitar asset"
-                                                onClick={() => setAssets((previous) => ({ ...previous, [asset.key]: "" }))}
-                                            >
-                                                ✕
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                                <p className={styles["asset-hint"]}>{asset.hint}</p>
-                            </div>
-                        ))}
-
-                        <label className={styles["label"]}>
-                            Trailer (URL)
-                            <input
-                                className={styles["input"]}
-                                type="url"
-                                value={assets.trailer || ""}
-                                onChange={(event) => setAssets((previous) => ({ ...previous, trailer: event.target.value }))}
-                                placeholder="https://youtube.com/..."
-                            />
-                        </label>
-
-                        <div className={styles["label"]}>
-                            <div className={styles["label-head"]}>
-                                Galería de screenshots
-                                <button type="button" className={styles["preview-toggle"]} onClick={() => setShotsDialog(true)}>
-                                    + Agregar imagen
-                                </button>
-                            </div>
-                            <p className={styles["field-hint"]}>
-                                Arrastrá las imágenes para reordenarlas. Recomendado: 1920 × 1080 px (16:9). Clic en una imagen para ponerle nombre y descripción.
-                            </p>
-                            {screenshots.length > 0 && (
-                                <div className={styles["shots-grid"]}>
-                                    {screenshots.map((shot, index) => (
-                                        <div
-                                            className={`${styles["shot-item"]} ${shotEditIndex === index ? styles["shot-active"] : ""} ${shotDragIndex === index ? styles["shot-dragging"] : ""}`}
-                                            key={`${shot.src.slice(-24)}-${index}`}
-                                            draggable
-                                            onDragStart={() => handleShotDragStart(index)}
-                                            onDragOver={(event) => handleShotDragOver(event, index)}
-                                            onDragEnd={handleShotDragEnd}
-                                            onClick={() => setShotEditIndex((previous) => (previous === index ? null : index))}
-                                            title="Clic para editar · arrastrar para reordenar"
-                                        >
-                                            <img src={shot.src} alt={shot.name || `Screenshot ${index + 1}`} />
-                                            <span className={styles["shot-index"]}>{index + 1}</span>
-                                            <button
-                                                type="button"
-                                                className={styles["shot-remove"]}
-                                                title="Quitar screenshot"
-                                                onClick={(event) => { event.stopPropagation(); removeShot(index); }}
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                            {shotEditIndex !== null && screenshots[shotEditIndex] && (
-                                <div className={styles["shot-editor"]}>
-                                    <p className={styles["shot-editor-title"]}>Screenshot {shotEditIndex + 1}</p>
-                                    <label className={styles["label"]}>
-                                        Nombre (opcional)
-                                        <input
-                                            className={styles["input"]}
-                                            type="text"
-                                            value={screenshots[shotEditIndex].name}
-                                            onChange={(event) => updateShotField(shotEditIndex, "name", event.target.value)}
-                                            placeholder="Ej: Gameplay en el centro"
-                                        />
-                                    </label>
-                                    <label className={styles["label"]}>
-                                        Descripción (opcional)
-                                        <textarea
-                                            className={styles["textarea"]}
-                                            value={screenshots[shotEditIndex].description}
-                                            onChange={(event) => updateShotField(shotEditIndex, "description", event.target.value)}
-                                            placeholder="Ej: Vista del mapa durante la misión 3"
-                                        />
-                                    </label>
-                                </div>
-                            )}
-                        </div>
-
-                        {error && <p className={styles["error"]}>{error}</p>}
-
-                        <div className={styles["actions"]}>
-                            <button type="button" className={styles["cancel-btn"]} onClick={goBackFromForm}>Cancelar</button>
-                            <button type="submit" className={styles["submit-btn"]} disabled={saving || !form.name.trim()}>
-                                {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Enviar"}
+                    <div className={styles["label"]}>
+                        <div className={styles["label-head"]}>
+                            Galería de screenshots
+                            <button type="button" className={styles["preview-toggle"]} onClick={() => setShotsDialog(true)}>
+                                + Agregar imagen
                             </button>
                         </div>
-                    </form>
-                </section>
+                        <p className={styles["field-hint"]}>
+                            Arrastrá las imágenes para reordenarlas. Recomendado: 1920 × 1080 px (16:9). Clic en una imagen para ponerle nombre y descripción.
+                        </p>
+                        {screenshots.length > 0 && (
+                            <div className={styles["shots-grid"]}>
+                                {screenshots.map((shot, index) => (
+                                    <div
+                                        className={`${styles["shot-item"]} ${shotEditIndex === index ? styles["shot-active"] : ""} ${shotDragIndex === index ? styles["shot-dragging"] : ""}`}
+                                        key={`${shot.src.slice(-24)}-${index}`}
+                                        data-shot-index={index}
+                                        onPointerDown={(event) => handleShotPointerDown(event, index)}
+                                        onClick={() => {
+                                            if (Date.now() - suppressShotClickRef.current < 300) {
+                                                return;
+                                            }
+                                            setShotEditIndex((previous) => (previous === index ? null : index));
+                                        }}
+                                        title="Clic para editar · arrastrar para reordenar"
+                                    >
+                                        <img src={shot.src} alt={shot.name || `Screenshot ${index + 1}`} draggable={false} />
+                                        <span className={styles["shot-index"]}>{index + 1}</span>
+                                        <button
+                                            type="button"
+                                            className={styles["shot-remove"]}
+                                            title="Quitar screenshot"
+                                            onClick={(event) => { event.stopPropagation(); removeShot(index); }}
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {tileGhost && (
+                            <img
+                                className={styles["shot-drag-ghost"]}
+                                src={tileGhost.src}
+                                alt=""
+                                style={{ left: tileGhost.x + 14, top: tileGhost.y + 14 }}
+                                draggable={false}
+                            />
+                        )}
+                        {shotEditIndex !== null && screenshots[shotEditIndex] && (
+                            <div className={styles["shot-editor"]}>
+                                <p className={styles["shot-editor-title"]}>Screenshot {shotEditIndex + 1}</p>
+                                <label className={styles["label"]}>
+                                    Nombre (opcional)
+                                    <input
+                                        className={styles["input"]}
+                                        type="text"
+                                        value={screenshots[shotEditIndex].name}
+                                        onChange={(event) => updateShotField(shotEditIndex, "name", event.target.value)}
+                                        placeholder="Ej: Gameplay en el centro"
+                                    />
+                                </label>
+                                <label className={styles["label"]}>
+                                    Descripción (opcional)
+                                    <textarea
+                                        className={styles["textarea"]}
+                                        value={screenshots[shotEditIndex].description}
+                                        onChange={(event) => updateShotField(shotEditIndex, "description", event.target.value)}
+                                        placeholder="Ej: Vista del mapa durante la misión 3"
+                                    />
+                                </label>
+                            </div>
+                        )}
+                    </div>
+
+                    <span className={styles["group-title"]}>DLCs / Contenido adicional</span>
+                    <p className={styles["field-hint"]}>
+                        Contenido descargable independiente de la versión principal. Se guarda
+                        junto con el proyecto al enviar el formulario.
+                    </p>
+                    <DlcPublishing
+                        modId={String(modOptions[0]?.id || "")}
+                        modName={form.name}
+                        dlcs={formDlcs}
+                        busy={saving}
+                        onSave={handleSaveFormDlc}
+                        onDelete={handleDeleteFormDlc}
+                    />
+
+                    {!embedded && error && <p className={styles["error"]}>{error}</p>}
+
+                    <div className={styles["actions"]}>
+                        <button type="button" className={styles["cancel-btn"]} onClick={embedded ? discardDetailChanges : goBackFromForm}>
+                            Cancelar
+                        </button>
+                        <button type="submit" className={styles["submit-btn"]} disabled={saving || !form.name.trim()}>
+                            {saving ? "Guardando…" : editingId ? "Guardar cambios" : "Enviar"}
+                        </button>
+                    </div>
+                </form>
 
                 {executableDialog && (
                     <CustomFileDialog
@@ -2228,34 +2400,97 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
 
                 {assetDialog && (
                     <CustomFileDialog
-                        title="Selecciona el asset"
-                        filters={assetDialog === "hoverMusic" ? AUDIO_FILTERS : IMAGE_FILTERS}
+                        title={assetDialog === "hoverMusic" ? "Selecciona hover music (.ogg, máx. 60 s)" : "Selecciona el asset"}
+                        filters={assetDialog === "hoverMusic" ? HOVER_MUSIC_FILTERS : IMAGE_FILTERS}
+                        validateSelection={assetDialog === "hoverMusic" ? validateHoverMusicSelection : undefined}
                         onSelect={handleSelectAsset}
                         onCancel={() => setAssetDialog(null)}
                     />
                 )}
 
-                {packageDialog && (
+                {archiveDialog && (
                     <CustomFileDialog
-                        title="Selecciona el paquete del mod (.zip / .rar)"
+                        title="Selecciona el archivo del mod (comprimido)"
                         filters={PACKAGE_FILTERS}
-                        onSelect={handleSelectPackage}
-                        onCancel={() => setPackageDialog(false)}
+                        validateSelection={(path) => isArchivePath(path)
+                            ? ""
+                            : `Formato no admitido. Usa un archivo comprimido (${ARCHIVE_EXTENSIONS.map((extension) => `.${extension}`).join(", ")}).`}
+                        onSelect={handleSelectArchive}
+                        onCancel={() => setArchiveDialog(false)}
                     />
                 )}
 
                 {shotsDialog && (
                     <CustomFileDialog
-                        title="Agregar screenshot"
+                        title="Agregar screenshots"
                         filters={IMAGE_FILTERS}
+                        multiple
                         onSelect={handleAddScreenshot}
                         onCancel={() => setShotsDialog(false)}
                     />
                 )}
 
+                {previewOpen && (
+                    <CreatorPreview
+                        form={form}
+                        assets={assets}
+                        screenshots={screenshots}
+                        videos={form.videos}
+                        coverDataUrl={coverDataUrl}
+                        entityName={entityName}
+                        entityAvatar={entityAvatar}
+                        onExit={() => setPreviewOpen(false)}
+                        onAssetClick={(key) => setAssetDialog(key)}
+                        onShadowColorChange={(shadowColor) => setAssets((previous) => ({ ...previous, shadowColor }))}
+                        onDescriptionChange={(description) => setForm((previous) => ({ ...previous, description }))}
+                        onTrailerChange={(trailer) => setAssets((previous) => ({ ...previous, trailer }))}
+                        onAddScreenshot={() => setShotsDialog(true)}
+                        onRemoveScreenshot={removeShot}
+                        onAddVideo={(url) => setForm((previous) => ({ ...previous, videos: [...previous.videos, url] }))}
+                        onRemoveVideo={(index) => setForm((previous) => ({
+                            ...previous,
+                            videos: previous.videos.filter((_, videoIndex) => videoIndex !== index)
+                        }))}
+                    />
+                )}
+
+            </>
+        );
+    }
+
+    if (view === "form") {
+        return (
+            <div className={styles["creator"]}>
+                {renderWelcomeBar()}
+
+                <section className={styles["pcn-section"]}>
+                    <div className={styles["form-head"]}>
+                        <h1 className={styles["form-title"]}>Nuevo Mod</h1>
+                        <p className={styles["form-subtitle"]}>
+                            Crea un proyecto dentro de la Prisma Creator Network. Se generará un código de activación inicial.
+                        </p>
+                    </div>
+
+                    <div className={styles["preview-card"]}>
+                        <div className={styles["preview-frame"]}>
+                            <img
+                                src={coverDataUrl || form.cover.trim() || testCrop}
+                                alt="Vista previa"
+                                onError={(event) => { event.currentTarget.src = testCrop; }}
+                            />
+                        </div>
+                        <div className={styles["preview-info"]}>
+                            <p className={styles["preview-name"]}>{form.name || "Nombre del proyecto"}</p>
+                            <p className={styles["preview-creator"]}>{session.displayName}</p>
+                        </div>
+                    </div>
+
+                    {renderModForm()}
+                </section>
             </div>
         );
     }
+
 
     if (view === "detail") {
         const project = projects.find((entry) => entry.id === selectedId);
@@ -2277,9 +2512,7 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
             );
         }
 
-        const testerCandidates = users.filter(
-            (user) => user.activated && !project.testers.some((tester) => tester.id === user.id)
-        );
+        const visibilityLabel = visibilityConfirm === "published" ? "publicar" : "ocultar";
 
         return (
             <div className={styles["creator"]}>
@@ -2294,57 +2527,27 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                         </button>
                     </div>
 
-                    <div className={styles["detail-header"]}>
-                        <div className={styles["detail-cover"]}>
-                            <img src={project.cover || testCrop} alt={project.name} onError={(event) => { event.currentTarget.src = testCrop; }} />
-                        </div>
-                        <div className={styles["detail-info"]}>
-                            <div className={styles["detail-title-row"]}>
-                                <h1 className={styles["detail-name"]}>{project.name}</h1>
-                                <span className={`${styles["badge"]} ${styles[`badge-${project.visibility}`]}`}>
-                                    {VISIBILITY_OPTIONS.find((option) => option.value === project.visibility)?.label || project.visibility}
-                                </span>
-                            </div>
-                            <p className={styles["detail-creator"]}>{project.publisherName || project.creatorName || session.displayName}</p>
-                            <p className={styles["detail-meta"]}>
-                                {project.category} · v{project.version || "—"} · actualizado {new Date(project.updatedAt).toLocaleDateString()}
-                            </p>
-                        </div>
-                        <div className={styles["detail-actions"]}>
-                            <button type="button" className={styles["edit-btn"]} onClick={() => openEdit(project)}>Editar</button>
-                            <button
-                                type="button"
-                                className={styles["test-btn"]}
-                                onClick={() => openTest(project)}
-                            >
-                                Testear
-                            </button>
-                        </div>
-                    </div>
-
-                    {project.description && (
-                        <div
-                            className={`${styles["detail-desc"]} ${styles["md-preview"]}`}
-                            dangerouslySetInnerHTML={{ __html: renderMarkdown(project.description) }}
-                        />
-                    )}
-
                     {error && <p className={styles["error"]}>{error}</p>}
 
                     <section className={styles["section"]}>
                         <h2 className={styles["section-title"]}>Visibilidad</h2>
                         <div className={styles["visibility-row"]}>
-                            {VISIBILITY_OPTIONS.map((option) => (
-                                <button
-                                    key={option.value}
-                                    type="button"
-                                    className={`${styles["visibility-btn"]} ${project.visibility === option.value ? styles["visibility-active"] : ""}`}
-                                    disabled={actionBusy}
-                                    onClick={() => changeVisibility(option.value)}
-                                >
-                                    {option.label}
-                                </button>
-                            ))}
+                            <button
+                                type="button"
+                                className={`${styles["visibility-btn"]} ${project.visibility === "hidden" ? styles["visibility-active"] : ""}`}
+                                disabled={actionBusy || project.visibility === "hidden"}
+                                onClick={() => setVisibilityConfirm("hidden")}
+                            >
+                                Oculto
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles["visibility-btn"]} ${project.visibility === "published" ? styles["visibility-active"] : ""}`}
+                                disabled={actionBusy || project.visibility === "published"}
+                                onClick={() => setVisibilityConfirm("published")}
+                            >
+                                Publicado
+                            </button>
                         </div>
                         <p className={styles["hint"]}>
                             Oculto: solo accesible por código. Publicado: aparecerá en la Store (integración pendiente F5).
@@ -2352,94 +2555,81 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                     </section>
 
                     <section className={styles["section"]}>
-                        <h2 className={styles["section-title"]}>Códigos de activación</h2>
-                        {project.codes.length > 0 ? (
-                            <div className={styles["code-list"]}>
-                                {project.codes.map((entryCode) => (
-                                    <div key={entryCode.code} className={styles["code-row"]}>
-                                        <span className={styles["code-value"]}>{entryCode.code}</span>
-                                        <span className={styles["code-meta"]}>
-                                            {entryCode.used}/{entryCode.maxUses} usos
-                                            {entryCode.expiresAt ? ` · expira ${new Date(entryCode.expiresAt).toLocaleDateString()}` : " · sin expiración"}
-                                        </span>
-                                        <button type="button" className={styles["copy-btn"]} onClick={() => handleCopyCode(entryCode.code)}>
-                                            Copiar
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className={styles["hint"]}>Este proyecto aún no tiene códigos.</p>
-                        )}
-                        <div className={styles["generate-row"]}>
-                            <input
-                                className={styles["input"]}
-                                type="number"
-                                min="1"
-                                max="100000"
-                                value={codeMaxUses}
-                                onChange={(event) => setCodeMaxUses(event.target.value)}
-                                aria-label="Usos máximos del nuevo código"
-                            />
-                            <button type="button" className={styles["browse-btn"]} disabled={actionBusy} onClick={handleGenerateCode}>
-                                Generar código
-                            </button>
-                        </div>
-                    </section>
-
-                    <section className={styles["section"]}>
-                        <h2 className={styles["section-title"]}>Testers</h2>
-                        {project.testers.length > 0 ? (
-                            <div className={styles["tester-chips"]}>
-                                {project.testers.map((tester) => (
-                                    <span key={tester.id} className={styles["tester-chip"]}>
-                                        {tester.displayName} ({tester.username})
-                                        <button
-                                            type="button"
-                                            className={styles["chip-remove"]}
-                                            disabled={actionBusy}
-                                            onClick={() => handleRemoveTester(tester.id)}
-                                            aria-label={`Quitar a ${tester.displayName}`}
-                                        >
-                                            ✕
-                                        </button>
-                                    </span>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className={styles["hint"]}>Sin testers asignados.</p>
-                        )}
-                        <div className={styles["generate-row"]}>
-                            <select
-                                className={styles["input"]}
-                                value={testerUserId}
-                                onChange={(event) => setTesterUserId(event.target.value)}
-                                aria-label="Elegir miembro activado"
-                            >
-                                <option value="">Elegir miembro activado…</option>
-                                {testerCandidates.map((user) => (
-                                    <option key={user.id} value={user.id}>
-                                        {user.displayName} ({user.username}) · {user.role}
-                                    </option>
-                                ))}
-                            </select>
-                            <button
-                                type="button"
-                                className={styles["browse-btn"]}
-                                disabled={actionBusy || !testerUserId}
-                                onClick={handleAddTester}
-                            >
-                                Asignar
-                            </button>
-                        </div>
-                        <p className={styles["hint"]}>Solo miembros activados pueden ser testers.</p>
+                        {renderModForm(true)}
                     </section>
                 </div>
+
+                {visibilityConfirm && (
+                    <div
+                        className={styles["confirm-overlay"]}
+                        onClick={() => { if (!actionBusy) setVisibilityConfirm(null); }}
+                    >
+                        <div
+                            className={styles["confirm-panel"]}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="visibility-confirm-title"
+                            onClick={(event) => event.stopPropagation()}
+                        >
+                            <h2 id="visibility-confirm-title" className={styles["confirm-title"]}>Cambiar visibilidad</h2>
+                            <p className={styles["confirm-text"]}>
+                                ¿Seguro que querés {visibilityLabel} «{project.name}»?
+                            </p>
+                            <div className={styles["confirm-actions"]}>
+                                <button
+                                    type="button"
+                                    className={styles["cancel-btn"]}
+                                    disabled={actionBusy}
+                                    onClick={() => setVisibilityConfirm(null)}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles["submit-btn"]}
+                                    ref={visibilityConfirmRef}
+                                    disabled={actionBusy}
+                                    onClick={confirmVisibilityChange}
+                                >
+                                    {actionBusy ? "Guardando…" : "Sí, cambiar"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         );
     }
 
-    if (view === "test") {
+    if (view === "stats") {
+        const project = projects.find((entry) => entry.id === selectedId);
+
+        if (!project) {
+            return (
+                <div className={styles["creator"]}>
+                    <div className={styles["state-block"]}>
+                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label="Volver">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M19 12H5" />
+                                <path d="M12 19l-7-7 7-7" />
+                            </svg>
+                            Volver
+                        </button>
+                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
+                    </div>
+                </div>
+            );
+        }
+
+        return (
+            <div className={styles["creator"]}>
+                {renderWelcomeBar()}
+                <ProjectStats project={project} />
+            </div>
+        );
+    }
+
+    if (view === "update") {
         const project = projects.find((entry) => entry.id === selectedId);
 
         if (!project) {
@@ -2459,270 +2649,118 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
             );
         }
 
-        const ready = testState.status === "ready";
-        const validating = testState.status === "validating";
-
         return (
             <div className={styles["creator"]}>
-                <div className={styles["form-panel"]}>
-                    <div className={styles["panel-head"]}>
-                        <button
-                            className={styles["back-btn"]}
-                            onClick={() => { setView("detail"); setError(""); }}
-                            aria-label="Volver al detalle"
-                        >
+                <UpdateMod
+                    key={project.id}
+                    projectName={project.name}
+                    developer={project.publisherName || project.creatorName || session.displayName}
+                    currentVersion={project.version || "1.0.0"}
+                    thumbnail={project.assets?.projectCardImage || project.cover || testCrop}
+                    description={project.description || ""}
+                    assets={project.assets || {}}
+                    screenshots={project.screenshots || []}
+                    videos={project.videos || []}
+                    coverDataUrl={project.cover || ""}
+                    entityName={project.publisherName || project.creatorName || session.displayName}
+                    entityAvatar={project.assets?.logo || project.assets?.icon || session.avatar || defaultStudioLogo}
+                    executablePath={project.executablePath || ""}
+                    languages={project.languages}
+                    languageOptions={languageOptions}
+                    versions={Array.isArray(project.versions) ? project.versions : []}
+                    mediaPublications={Array.isArray(project.mediaPublications) ? project.mediaPublications : []}
+                    dlcs={Array.isArray(project.dlcs) ? project.dlcs : []}
+                    dlcModId={String(
+                        modOptions.find((mod) => String(mod.id) === String(project.catalogModLegacyId))?.id
+                        || modOptions.find((mod) => mod.name === project.name)?.id
+                        || modOptions[0]?.id
+                        || ""
+                    )}
+                    modOptions={modOptions}
+                    mediaSequence={mediaSequenceFor(project)}
+                    busy={saving}
+                    onCancel={() => { setView("list"); setError(""); }}
+                    onSubmit={handleUpdateSubmit}
+                    onSubmitMedia={handleCreateMedia}
+                    onDeleteMedia={handleDeleteMedia}
+                    onSaveDlc={handleSaveDlc}
+                    onDeleteDlc={handleDeleteDlc}
+                    onDeleteVersion={handleDeleteVersion}
+                    editingVersionId={editingVersionId}
+                    onEditLatestVersion={(version) => setEditingVersionId(version?.id || null)}
+                />
+            </div>
+        );
+    }
+
+    if (view === "test") {
+        // Los proyectos en testeo viven en su propia lista: sin este fallback,
+        // un developer que entra como tester a un proyecto ajeno veía
+        // «Proyecto no encontrado».
+        const project = projects.find((entry) => entry.id === selectedId)
+            || testingProjects.find((entry) => entry.id === selectedId);
+        const canManageTesting = Boolean(project)
+            && (String(project.creatorId) === String(session?.id) || hasFounderPrivileges(session));
+
+        if (!project) {
+            return (
+                <div className={styles["creator"]}>
+                    <div className={styles["state-block"]}>
+                        <button className={styles["back-btn"]} onClick={() => setView("list")} aria-label="Volver">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 12H5" />
                                 <path d="M12 19l-7-7 7-7" />
                             </svg>
                             Volver
                         </button>
-                        <h1 className={styles["title"]}>MÓDULO DE TESTEO</h1>
+                        <p className={styles["state-text"]}>Proyecto no encontrado.</p>
                     </div>
-                    <p className={styles["subtitle"]}>
-                        {project.name} · v{project.version || "—"} · {project.category}
-                    </p>
-
-                    {testState.error && <p className={styles["error"]}>{testState.error}</p>}
-
-                    <section className={styles["section"]}>
-                        <h2 className={styles["section-title"]}>Validación</h2>
-                        {validating ? (
-                            <p className={styles["hint"]}>Comprobando ejecutable y archivo .ini…</p>
-                        ) : (
-                            <ul className={styles["check-list"]}>
-                                {testState.checks.map((check) => (
-                                    <li
-                                        key={check.id}
-                                        className={`${styles["check-item"]} ${check.ok ? styles["check-ok"] : styles["check-fail"]}`}
-                                    >
-                                        <span className={styles["check-icon"]} aria-hidden="true">{check.ok ? "✓" : "✕"}</span>
-                                        <span className={styles["check-body"]}>
-                                            <span className={styles["check-label"]}>{check.label}</span>
-                                            <span className={styles["check-detail"]}>{check.detail}</span>
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-
-                        <div className={styles["test-actions"]}>
-                            <button
-                                type="button"
-                                className={styles["browse-btn"]}
-                                onClick={() => validateTestProject(project)}
-                                disabled={testState.running || validating}
-                            >
-                                Re-validar
-                            </button>
-                            <button
-                                type="button"
-                                className={styles["test-run-btn"]}
-                                onClick={() => handleStartTest(project)}
-                                disabled={!ready || testState.running}
-                            >
-                                {testState.running ? "En ejecución…" : "Lanzar prueba"}
-                            </button>
-                            {testState.running && (
-                                <button
-                                    type="button"
-                                    className={styles["test-stop-btn"]}
-                                    onClick={handleStopTest}
-                                    disabled={!testState.pid}
-                                >
-                                    Detener
-                                </button>
-                            )}
-                        </div>
-
-                        {testState.status === "invalid" && (
-                            <p className={styles["hint"]}>Corregí los puntos marcados en ✕ para habilitar el lanzamiento.</p>
-                        )}
-                    </section>
-
-                    <section className={styles["section"]}>
-                        <div className={styles["log-head"]}>
-                            <h2 className={styles["section-title"]}>Registro de prueba</h2>
-                            <button
-                                type="button"
-                                className={styles["log-clear-btn"]}
-                                onClick={() => setTestLogs([])}
-                                disabled={testState.running || testLogs.length === 0}
-                            >
-                                Limpiar
-                            </button>
-                        </div>
-                        <div className={styles["log-console"]} ref={testLogRef} role="log" aria-live="polite">
-                            {testLogs.length === 0 ? (
-                                <span className={styles["log-empty"]}>
-                                    Sin actividad. Validá y lanzá la prueba para ver el registro.
-                                </span>
-                            ) : (
-                                testLogs.map((entry) => (
-                                    <div key={entry.id} className={`${styles["log-line"]} ${styles[`log-${entry.stream}`] || ""}`}>
-                                        <span className={styles["log-time"]}>{entry.time.toLocaleTimeString()}</span>
-                                        <span className={styles["log-text"]}>{entry.line}</span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                        {testState.exitCode !== null && (
-                            <p className={styles["hint"]}>
-                                Último cierre: {testState.exitCode === 0 ? "correcto (código 0)" : `código ${testState.exitCode}`}.
-                            </p>
-                        )}
-                    </section>
                 </div>
+            );
+        }
+
+        return (
+            <div className={styles["testingHost"]}>
+                <button
+                    type="button"
+                    className={styles["testingBack"]}
+                    onClick={() => { setView("list"); setError(""); }}
+                    aria-label="Volver a la lista"
+                >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M19 12H5" />
+                        <path d="M12 19l-7-7 7-7" />
+                    </svg>
+                    Volver
+                </button>
+                <Testing
+                    projectId={project.id}
+                    viewer={session}
+                    creatorId={project.creatorId ?? null}
+                    projectTesters={Array.isArray(project.testers) ? project.testers : []}
+                    projectCodes={Array.isArray(project.codes) ? project.codes : []}
+                    onCodesChanged={() => reload()}
+                    canManage={canManageTesting}
+                    project={{
+                        projectName: project.name,
+                        developer: project.publisherName || project.creatorName || session.displayName,
+                        currentVersion: project.version || "—",
+                        thumbnail: project.assets?.projectCardImage || project.cover || testCrop,
+                        description: project.description || ""
+                    }}
+                />
             </div>
         );
     }
 
     if (view === "groups") {
         return (
-            <div className={styles["creator"]}>
-                <div className={styles["form-panel"]}>
-                    <div className={styles["panel-head"]}>
-                        <button className={styles["back-btn"]} onClick={() => { setView("list"); setError(""); }} aria-label="Volver">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M19 12H5" />
-                                <path d="M12 19l-7-7 7-7" />
-                            </svg>
-                            Volver
-                        </button>
-                        <h1 className={styles["title"]}>GRUPOS DE DESARROLLO</h1>
-                    </div>
-                    <p className={styles["subtitle"]}>
-                        Organizá tus estudios y productores. Invitá miembros y publicá proyectos con el nombre del grupo.
-                    </p>
-
-                    {error && <p className={styles["error"]}>{error}</p>}
-
-                    <div className={styles["form-grid"]}>
-                        <form onSubmit={handleCreateGroup}>
-                            <label className={styles["label"]}>
-                                Crear grupo
-                                <input
-                                    className={styles["input"]}
-                                    type="text"
-                                    value={groupName}
-                                    onChange={(event) => setGroupName(event.target.value)}
-                                    placeholder="Nombre del estudio"
-                                    maxLength={80}
-                                />
-                            </label>
-                            <button type="submit" className={styles["submit-btn"]} disabled={actionBusy || !groupName.trim()}>
-                                Crear grupo
-                            </button>
-                        </form>
-
-                        <form onSubmit={handleJoinGroup}>
-                            <label className={styles["label"]}>
-                                Unirse con código de invitación
-                                <input
-                                    className={styles["input"]}
-                                    type="text"
-                                    value={groupCode}
-                                    onChange={(event) => setGroupCode(event.target.value)}
-                                    placeholder="GRP-XXXXXXXX"
-                                />
-                            </label>
-                            <button type="submit" className={styles["browse-btn"]} disabled={actionBusy || !groupCode.trim()}>
-                                Unirme
-                            </button>
-                        </form>
-                    </div>
-
-                    <section className={styles["section"]}>
-                        <h2 className={styles["section-title"]}>Mis grupos</h2>
-                        {groups.length > 0 ? (
-                            <div className={styles["devgroup-list"]}>
-                                {groups.map((group) => {
-                                    const isOwner = group.ownerId === session.id;
-                                    const candidates = users.filter(
-                                        (user) => !group.members.some((member) => member.id === user.id)
-                                    );
-                                    return (
-                                        <article key={group.id} className={styles["devgroup-card"]}>
-                                            <div className={styles["devgroup-head"]}>
-                                                <div>
-                                                    <h3 className={styles["devgroup-name"]}>{group.name}</h3>
-                                                    <p className={styles["devgroup-meta"]}>
-                                                        @{group.handle} · {group.memberCount} miembro(s) · dueño: {group.owner?.displayName || "—"}
-                                                    </p>
-                                                </div>
-                                                <span className={styles["devgroup-role"]}>{isOwner ? "Dueño" : "Miembro"}</span>
-                                            </div>
-
-                                            <div className={styles["tester-chips"]}>
-                                                {group.members.map((member) => (
-                                                    <span key={member.id} className={styles["tester-chip"]}>
-                                                        {member.displayName} ({member.username})
-                                                    </span>
-                                                ))}
-                                            </div>
-
-                                            <div className={styles["generate-row"]}>
-                                                <input
-                                                    className={styles["input"]}
-                                                    type="text"
-                                                    value={group.inviteCode}
-                                                    readOnly
-                                                    aria-label={`Código de invitación de ${group.name}`}
-                                                />
-                                                <button type="button" className={styles["copy-btn"]} onClick={() => handleCopyCode(group.inviteCode)}>
-                                                    Copiar código
-                                                </button>
-                                            </div>
-
-                                            {isOwner ? (
-                                                <div className={styles["generate-row"]}>
-                                                    <select
-                                                        className={styles["input"]}
-                                                        value={inviteDrafts[group.id] || ""}
-                                                        onChange={(event) => setInviteDrafts((previous) => ({
-                                                            ...previous,
-                                                            [group.id]: event.target.value
-                                                        }))}
-                                                        aria-label={`Invitar miembro a ${group.name}`}
-                                                    >
-                                                        <option value="">Invitar miembro…</option>
-                                                        {candidates.map((user) => (
-                                                            <option key={user.id} value={user.id}>
-                                                                {user.displayName} ({user.username})
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                    <button
-                                                        type="button"
-                                                        className={styles["browse-btn"]}
-                                                        disabled={actionBusy || !inviteDrafts[group.id]}
-                                                        onClick={() => handleInviteMember(group.id)}
-                                                    >
-                                                        Invitar
-                                                    </button>
-                                                </div>
-                                            ) : (
-                                                <div className={styles["generate-row"]}>
-                                                    <button
-                                                        type="button"
-                                                        className={styles["cancel-btn"]}
-                                                        disabled={actionBusy}
-                                                        onClick={() => handleLeaveGroup(group.id)}
-                                                    >
-                                                        Salir del grupo
-                                                    </button>
-                                                </div>
-                                            )}
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                        ) : (
-                            <p className={styles["hint"]}>Todavía no pertenecés a ningún grupo. Creá uno o unite con un código.</p>
-                        )}
-                    </section>
-                </div>
-            </div>
+            <CreateGroup
+                users={users}
+                session={session}
+                onBack={() => { setError(""); setView("list"); }}
+                onCreated={reload}
+            />
         );
     }
 
@@ -2730,10 +2768,90 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
         <div className={styles["creator"]}>
             {renderWelcomeBar()}
 
-            <section className={styles["pcn-section"]}>
-                <h2 className={styles["section-heading"]}>Tus requests</h2>
-                {requests.length > 0 ? (
-                    requests.map((request) => (
+            {isTester ? (
+                <div className={styles["pcnSections"]}>
+                    <section className={styles["pcn-section"]}>
+                        <div className={styles["section-bar"]}>
+                            {sectionToggle("testing", t("pcn.testing"))}
+                            <div className={styles["section-bar-end"]}>
+                                {renderSectionSearch("testing", t("pcn.testing"))}
+                            </div>
+                        </div>
+
+                        {!collapsedSections.testing && (<>
+                        {error && <p className={styles["error"]}>{error}</p>}
+
+                        {filteredTesting.length > 0 ? (
+                            <div className={styles["project-list"]}>
+                                {filteredTesting.map((project) => (
+                                    <div
+                                        key={project.id}
+                                        className={styles["project-row"]}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => openTesting(project)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === "Enter" || event.key === " ") {
+                                                event.preventDefault();
+                                                openTesting(project);
+                                            }
+                                        }}
+                                    >
+                                        <div className={styles["row-cover"]}>
+                                            <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                        </div>
+                                        <div className={styles["row-info"]}>
+                                            <p className={styles["row-name"]}>{project.name}</p>
+                                            <p className={styles["row-meta"]}>
+                                                {project.category} · v{project.version || "—"} · {project.testers.length} tester(s)
+                                            </p>
+                                        </div>
+                                        <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>En testeo</span>
+                                        <div className={styles["row-actions"]}>
+                                            <button
+                                                type="button"
+                                                className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
+                                                aria-label={`Reportes de ${project.name}`}
+                                                title="Reportes"
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    openTesting(project);
+                                                }}
+                                                onKeyDown={(event) => event.stopPropagation()}
+                                            >
+                                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                                    <path d="M14 2v6h6" />
+                                                    <path d="M8 13h8" />
+                                                    <path d="M8 17h8" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className={styles["empty-text"]}>
+                                {String(sectionQueries.testing || "").trim()
+                                    ? `Sin resultados para «${sectionQueries.testing.trim()}» en esta sección.`
+                                    : "Todavía no te agregaron a ninguna sesión de testeo."}
+                            </p>
+                        )}
+                        </>)}
+                    </section>
+                </div>
+            ) : (
+            <div className={styles["pcnSections"]}>
+                <section className={styles["pcn-section"]}>
+                    <div className={styles["section-bar"]}>
+                        {sectionToggle("requests", t("pcn.requests"))}
+                        <div className={styles["section-bar-end"]}>
+                            {renderSectionSearch("requests", t("pcn.requests"))}
+                        </div>
+                    </div>
+                {!collapsedSections.requests && (<>
+                    {filteredRequests.length > 0 ? (
+                    filteredRequests.map((request) => (
                         <div key={request.id} className={styles["request-card"]}>
                             <div className={styles["request-icon"]}>
                                 <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
@@ -2768,26 +2886,49 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                         </div>
                     ))
                 ) : (
-                    <p className={styles["hint"]}>No tenés invitaciones pendientes.</p>
+                    <p className={styles["hint"]}>
+                        {String(sectionQueries.requests || "").trim()
+                            ? `Sin resultados para «${sectionQueries.requests.trim()}» en esta sección.`
+                            : "No tenés invitaciones pendientes."}
+                    </p>
                 )}
+                </>)}
             </section>
 
             <section className={styles["pcn-section"]}>
                 <div className={styles["section-bar"]}>
-                    <h2 className={styles["section-heading"]}>Tus mods</h2>
-                    <button type="button" className={styles["new-btn"]} onClick={openCreate}>
-                        + Nuevo proyecto
-                    </button>
+                    {sectionToggle("ownMods", t("pcn.ownMods"))}
+                    <div className={styles["section-bar-end"]}>
+                        {renderSectionSearch("ownMods", t("pcn.ownMods"))}
+                        {!collapsedSections.ownMods && (
+                            <button type="button" className={styles["new-btn"]} onClick={openCreate}>
+                                + Nuevo proyecto
+                            </button>
+                        )}
+                    </div>
                 </div>
 
+                {!collapsedSections.ownMods && (<>
                 {error && <p className={styles["error"]}>{error}</p>}
 
-                {projects.length > 0 ? (
+                {filteredOwnMods.length > 0 ? (
                     <div className={styles["project-list"]}>
-                        {projects.map((project) => (
-                            <button key={project.id} type="button" className={styles["project-row"]} onClick={() => openDetail(project.id)}>
+                        {filteredOwnMods.map((project) => (
+                            <div
+                                key={project.id}
+                                className={styles["project-row"]}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => openDetail(project.id)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter" || event.key === " ") {
+                                        event.preventDefault();
+                                        openDetail(project.id);
+                                    }
+                                }}
+                            >
                                 <div className={styles["row-cover"]}>
-                                    <img src={project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                    <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
                                 </div>
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{project.name}</p>
@@ -2798,13 +2939,131 @@ function Creator({ onNavigate, role = "", onOpenDashboard = () => {} })
                                 <span className={`${styles["badge"]} ${styles[`badge-${project.visibility}`]}`}>
                                     {VISIBILITY_OPTIONS.find((option) => option.value === project.visibility)?.label || project.visibility}
                                 </span>
-                            </button>
+                                <div className={styles["row-actions"]}>
+                                    <button
+                                        type="button"
+                                        className={`${styles["row-action-btn"]} ${styles["update-action"]} ${hasPendingUpdate(project.versions) ? styles["update-action-pending"] : ""}`}
+                                        aria-label={`Actualizar ${project.name}`}
+                                        title={hasPendingUpdate(project.versions) ? "Actualizar · versión programada pendiente" : "Actualizar"}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openUpdate(project);
+                                        }}
+                                        onKeyDown={(event) => event.stopPropagation()}
+                                    >
+                                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <ellipse cx="12" cy="6" rx="8" ry="3" />
+                                            <path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6" />
+                                            <path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+                                            <path d="M12 12v7" />
+                                            <path d="M9.5 16.5 12 19l2.5-2.5" />
+                                        </svg>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
+                                        aria-label={`Testing de ${project.name}`}
+                                        title="Testing"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openTest(project);
+                                        }}
+                                        onKeyDown={(event) => event.stopPropagation()}
+                                    >
+                                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <rect x="3" y="4" width="18" height="16" />
+                                            <path d="M3 9h18" />
+                                            <circle cx="7" cy="6.5" r="0.9" fill="currentColor" stroke="none" />
+                                            <circle cx="10" cy="6.5" r="0.9" fill="currentColor" stroke="none" />
+                                            <path d="M7.5 13 5.5 15l2 2" />
+                                            <path d="M11 17h5" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
                         ))}
                     </div>
                 ) : (
-                    <p className={styles["empty-text"]}>Todavía no tenés proyectos. Creá uno con “+ Nuevo proyecto”.</p>
+                    <p className={styles["empty-text"]}>
+                        {String(sectionQueries.ownMods || "").trim()
+                            ? `Sin resultados para «${sectionQueries.ownMods.trim()}» en esta sección.`
+                            : "Todavía no tenés proyectos. Creá uno con “+ Nuevo proyecto”."}
+                    </p>
                 )}
+                </>)}
             </section>
+
+            <section className={styles["pcn-section"]}>
+                <div className={styles["section-bar"]}>
+                    {sectionToggle("testing", t("pcn.testing"))}
+                    <div className={styles["section-bar-end"]}>
+                        {renderSectionSearch("testing", t("pcn.testing"))}
+                    </div>
+                </div>
+
+                {!collapsedSections.testing && (<>
+
+                {filteredTesting.length > 0 ? (
+                    <div className={styles["project-list"]}>
+                        {filteredTesting.map((project) => (
+                            <div
+                                key={project.id}
+                                className={styles["project-row"]}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => openTesting(project)}
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter" || event.key === " ") {
+                                        event.preventDefault();
+                                        openTesting(project);
+                                    }
+                                }}
+                            >
+                                <div className={styles["row-cover"]}>
+                                    <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                </div>
+                                <div className={styles["row-info"]}>
+                                    <p className={styles["row-name"]}>{project.name}</p>
+                                    <p className={styles["row-meta"]}>
+                                        {project.category} · v{project.version || "—"} · {project.testers.length} tester(s)
+                                    </p>
+                                </div>
+                                <span className={`${styles["badge"]} ${styles["badge-hidden"]}`}>En testeo</span>
+                                <div className={styles["row-actions"]}>
+                                    <button
+                                        type="button"
+                                        className={`${styles["row-action-btn"]} ${styles["test-action"]}`}
+                                        aria-label={`Reportes de ${project.name}`}
+                                        title="Reportes"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openTesting(project);
+                                        }}
+                                        onKeyDown={(event) => event.stopPropagation()}
+                                    >
+                                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                            <path d="M14 2v6h6" />
+                                            <path d="M8 13h8" />
+                                            <path d="M8 17h8" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className={styles["empty-text"]}>
+                        {String(sectionQueries.testing || "").trim()
+                            ? `Sin resultados para «${sectionQueries.testing.trim()}» en esta sección.`
+                            : "Todavía no te agregaron a ningún proyecto como tester."}
+                    </p>
+                )}
+                </>)}
+            </section>
+
+            </div>
+            )}
         </div>
     );
 }

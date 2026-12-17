@@ -1,0 +1,122 @@
+.projectCard {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px;
+    background-color: var(--c-gris-3, #121211);
+    font-family: "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
+}
+
+.cardInner {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 135px;
+    min-width: 0;
+    padding: 0 20px;
+    border: 1px solid var(--c-gris-6, #2a2a2a);
+}
+
+.thumbnail {
+    width: 160px;
+    height: 96px;
+    flex-shrink: 0;
+    object-fit: cover;
+    background-color: var(--c-gris-2, #0f0f0e);
+}
+
+.info {
+    flex: 1;
+    min-width: 0;
+}
+
+.name {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--c-gris-17, #ffffff);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.meta {
+    display: flex;
+    gap: 8px;
+    margin: 8px 0 0;
+    min-width: 0;
+    font-size: 16px;
+    white-space: nowrap;
+}
+
+.developer {
+    color: var(--c-gris-12, #9a9a9a);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.version {
+    flex-shrink: 0;
+    font-weight: 700;
+    color: var(--accent, #d9cd00);
+}
+
+.cardActions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+}
+
+.iconButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: var(--c-gris-17, #ffffff);
+    background-color: var(--c-gris-3, #121211);
+    border: 1px solid var(--c-gris-6, #2a2a2a);
+    cursor: pointer;
+}
+
+.iconButton:first-child svg {
+    color: var(--accent, #d9cd00);
+}
+
+.iconButton:last-child svg {
+    color: var(--c-green-4, #a8d08a);
+}
+
+.iconButton:hover {
+    background-color: var(--c-gris-6, #2a2a2a);
+    border-color: var(--c-gris-17, #ffffff);
+}
+
+.iconButton:focus-visible {
+    outline: 2px solid var(--accent, #d9cd00);
+    outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+    .cardInner {
+        height: auto;
+        min-height: 135px;
+        flex-wrap: wrap;
+        padding: 16px;
+    }
+
+    .thumbnail {
+        width: 100%;
+        max-width: 160px;
+    }
+
+    .info {
+        flex-basis: calc(100% - 180px);
+    }
+
+    .cardActions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}

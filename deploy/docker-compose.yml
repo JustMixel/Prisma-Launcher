@@ -1,0 +1,44 @@
+# Despliegue del backend Prisma (§12): MySQL 8.4 + server con restart
+# automático. Uso (desde la raíz del repo):
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Requiere MYSQL_PASSWORD en el shell o en server/.env (ver server/.env.example).
+# TLS/dominio se terminan delante (reverse proxy o túnel): ver deploy/README.md.
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en el entorno o en server/.env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-prisma_launcher}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    env_file:
+      - ../server/.env
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL: "0"
+    ports:
+      - "${PRISMA_PORT:-3000}:3000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  mysql-data:

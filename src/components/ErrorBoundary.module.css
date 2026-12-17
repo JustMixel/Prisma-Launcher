@@ -1,0 +1,37 @@
+.fallback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 320px;
+    padding: 40px 24px;
+    text-align: center;
+    color: var(--c-gris-17, #f0f0f0);
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+}
+
+.title {
+    margin: 0;
+    font-size: 24px;
+}
+
+.text {
+    margin: 0;
+    max-width: 460px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.button {
+    height: 38px;
+    padding: 0 18px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #0a0a0a;
+    background-color: var(--accent, #d9cd00);
+    border: 1px solid var(--accent, #d9cd00);
+    cursor: pointer;
+}

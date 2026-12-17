@@ -1,19 +1,30 @@
-import testCrop from "../assets/modRender.png";
+import testCrop from "../assets/placeholders/generic-landscape.svg";
 import { getUpdateLabel } from "../utils/update.js";
+import { formatPlaytime } from "../utils/playtime.js";
+import { useModAssets } from "../hooks/useModAssets.js";
 import styles from "./LibraryCard.module.css";
 
-function LibraryCard({ item, update, tokens = [], onClick })
+function LibraryCard({ item, update, updateState, originName, tokens = [], showPlaytime = true, onClick })
 {
-    const coverSource = item.cover || testCrop;
+    const overrides = useModAssets(item.id);
+    const coverSource = overrides.cover || item.cover || testCrop;
     const creator = item.publisher || item.producer || "Desconocido";
-    const updateLabel = getUpdateLabel(update);
+    const baseLabel = getUpdateLabel(update);
+    const updateLabel = baseLabel && updateState === "update-other-server" && originName
+        ? `${baseLabel} · ${originName}`
+        : baseLabel;
 
     return (
         <div className={styles["our-card"]} onClick={onClick}>
             <div className={styles["f-layer"]}>
                 <img src={coverSource} alt={`${item.name} cover`} />
             </div>
-            <div className={styles["s-layer"]}></div>
+            <div
+                className={styles["s-layer"]}
+                style={overrides.libraryCardBackground
+                    ? { backgroundImage: `url(${overrides.libraryCardBackground})`, backgroundSize: "cover", backgroundPosition: "center" }
+                    : undefined}
+            ></div>
             {updateLabel && <div className={styles["update-badge"]}>{updateLabel}</div>}
             <div className={styles["t-layer"]}>
                 <h2 className={styles["mname"]}>{item.name}</h2>
@@ -21,6 +32,9 @@ function LibraryCard({ item, update, tokens = [], onClick })
                 <div className={styles["stats"]}>
                     <span className={styles["stat"]}>★ {item.rating ?? 0}</span>
                     <span className={styles["stat"]}>v{item.version || "1.0.0"}</span>
+                    {showPlaytime && Number(item.playSeconds) > 0 && (
+                        <span className={styles["stat"]}>{formatPlaytime(item.playSeconds)}</span>
+                    )}
                 </div>
             </div>
         </div>

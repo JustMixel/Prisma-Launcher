@@ -7,7 +7,7 @@
     align-items: center;
     justify-content: center;
     background-color: #12142a;
-    background-image: url("../../Mock/Main Screens/SC1.png");
+    background-image: url("../assets/sc1.png");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -62,29 +62,39 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--c-gris-7, #2b2b3a);
-    border: 3px solid var(--c-gris-12, #9a9a9a);
+    background-color: var(--c-boton-5, #2b2b3a);
+    border: 3px solid var(--c-boton-2, #777777);
     border-radius: 0;
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
     cursor: pointer;
 }
 
 .gear-btn:hover {
-    border-color: var(--c-gris-14, #d0d0d0);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
 
 .gear-btn-active {
-    border-color: var(--accent, #d9cd00);
-    color: var(--accent, #d9cd00);
+    border-color: var(--c-boton-8, #a8d08a);
+    color: var(--c-boton-8, #a8d08a);
 }
+.gear-btn svg {
+    color: var(--c-icono-boton-1, #ffffff);
+}
+
+.gear-btn-active svg {
+    color: var(--c-icono-boton-1, #ffffff);
+}
+
 
 .play-btn {
     min-width: 210px;
     height: 50px;
     padding: 0 28px;
     background-color: var(--c-green-1, #16a316);
-    border: 3px solid var(--c-negro-2, #111111);
+    background-clip: padding-box;
+    border: 3px solid #050505;
     border-radius: 0;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.85);
     color: var(--c-negro-2, #111111);
     font-family: inherit;
     font-size: 21px;
@@ -108,8 +118,10 @@
     height: 50px;
     padding: 0 20px;
     background-color: var(--accent, #d9cd00);
-    border: 3px solid var(--c-negro-2, #111111);
+    background-clip: padding-box;
+    border: 3px solid #050505;
     border-radius: 0;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.85);
     color: var(--c-negro-2, #111111);
     font-family: inherit;
     font-size: 15px;
@@ -172,22 +184,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--c-gris-7, #2b2b3a);
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    background-color: var(--c-boton-5, #2b2b3a);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 0;
-    color: var(--c-gris-14, #d0d0d0);
+    color: var(--c-boton-3, #f0f0f0);
     cursor: pointer;
 }
 
 .rail-btn:hover {
-    color: var(--c-gris-17, #ffffff);
-    outline: 1px solid var(--c-gris-12, #9a9a9a);
+    color: var(--c-boton-3, #f0f0f0);
+    outline: 1px solid var(--c-boton-2, #777777);
 }
 
 .rail-btn-active {
-    color: var(--c-gris-17, #ffffff);
-    outline: 1px solid var(--c-gris-16, #f0f0f0);
+    color: var(--c-boton-8, #a8d08a);
+    outline: 1px solid var(--c-boton-8, #a8d08a);
 }
+.rail-btn svg {
+    color: var(--c-icono-boton-1, #ffffff);
+}
+
 
 .panel {
     position: absolute;
@@ -257,10 +273,10 @@
 .config-folder {
     width: 100%;
     padding: 9px 12px;
-    background-color: var(--c-gris-7, #2b2b3a);
-    border: 1px solid var(--c-gris-10, #555555);
+    background-color: var(--c-boton-5, #2b2b3a);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 0;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
     font-family: inherit;
     font-size: 13px;
     text-align: left;
@@ -269,8 +285,8 @@
 }
 
 .config-folder:hover {
-    border-color: var(--c-gris-12, #9a9a9a);
-    background-color: var(--c-gris-8, #33333f);
+    border-color: var(--c-boton-3, #f0f0f0);
+    background-color: var(--c-boton-6, #33333f);
 }
 
 .config-status {
@@ -298,4 +314,43 @@
     color: var(--accent, #d9cd00);
     font-weight: 700;
     text-align: right;
+}
+
+.origin-notice {
+    margin: 0 auto 4px;
+    max-width: 520px;
+    padding: 10px 14px;
+    background-color: var(--c-recuadro-2, #101010);
+    border: 1px solid var(--c-boton-2, #777777);
+    text-align: center;
+}
+
+.origin-notice p {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c-gris-16, #f0f0f0);
+}
+
+.origin-notice .origin-notice-title {
+    color: var(--accent, #d9cd00);
+    margin-bottom: 6px;
+}
+
+.origin-switch-btn {
+    margin-top: 8px;
+    min-width: 170px;
+    height: 36px;
+    padding: 0 18px;
+    background-color: var(--accent, #d9cd00);
+    border: 3px solid #050505;
+    border-radius: 0;
+    color: #050505;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.origin-switch-btn:hover {
+    filter: brightness(1.1);
 }

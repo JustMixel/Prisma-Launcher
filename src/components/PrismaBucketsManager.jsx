@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLanguage } from "../hooks/useLanguage.js";
 import {
     provisionStatus,
     revealProvisionSecrets,
     revealStorageCredentials,
     storageAccounts
 } from "../utils/fileserver/storageManager.js";
-import { gb, mergeEntries, PAGE_SIZE } from "../utils/fileserver/storageEntries.js";
+import { useStorageWatch } from "../utils/fileserver/useStorageWatch.js";
+import {
+    BUCKET_FILTER_OPTIONS,
+    BUCKET_SORT_OPTIONS,
+    filterBucketEntries,
+    gb,
+    mergeEntries,
+    PAGE_SIZE,
+    sortBucketEntries
+} from "../utils/fileserver/storageEntries.js";
 import styles from "./PrismaDashboard.module.css";
 
 function SecretField({ label, value, visible, onToggle }) {
@@ -33,16 +43,21 @@ function SecretField({ label, value, visible, onToggle }) {
     );
 }
 
-export default function PrismaBucketsManager() {
-    const [busy, setBusy] = useState(false);
+export default function PrismaBucketsManager({ onDataChanged = () => {} }) {
+
+    const { t, language } = useLanguage();    const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [entries, setEntries] = useState([]);
     const [page, setPage] = useState(1);
     const [confirm, setConfirm] = useState({});
     const [revealed, setRevealed] = useState({});
     const [visible, setVisible] = useState({});
+    const [query, setQuery] = useState("");
+    const [filter, setFilter] = useState("all");
+    const [sort, setSort] = useState("bucket");
+    const [reverse, setReverse] = useState(false);
 
-    const load = useCallback(async () => {
+    const load = useCallback(async ({ notify = true } = {}) => {
         const [status, accountData] = await Promise.all([
             provisionStatus(),
             storageAccounts()
@@ -50,7 +65,8 @@ export default function PrismaBucketsManager() {
         const nextEntries = mergeEntries(accountData.accounts || [], status.items || []);
         setEntries(nextEntries);
         setPage((previous) => Math.min(previous, Math.max(1, Math.ceil(nextEntries.length / PAGE_SIZE))));
-    }, []);
+        if (notify) onDataChanged();
+    }, [onDataChanged]);
 
     useEffect(() => {
         let cancelled = false;
@@ -64,6 +80,12 @@ export default function PrismaBucketsManager() {
             });
         return () => { cancelled = true; };
     }, [load]);
+
+    const pollBuckets = useCallback(
+        () => load({ notify: false }),
+        [load]
+    );
+    useStorageWatch(pollBuckets, { intervalMs: 2000, immediate: false });
 
     async function refresh() {
         setBusy(true);
@@ -109,23 +131,80 @@ export default function PrismaBucketsManager() {
         }));
     }
 
-    const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
+    const visibleEntries = sortBucketEntries(
+        filterBucketEntries(entries, { query, filter }),
+        sort,
+        reverse
+    );
+    const pageCount = Math.max(1, Math.ceil(visibleEntries.length / PAGE_SIZE));
     const currentPage = Math.min(page, pageCount);
-    const pageEntries = entries.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    const pageEntries = visibleEntries.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
     return (
         <div className={styles["section"]}>
-            <h3 className={styles["sectionTitle"]}>Buckets · cuentas del pool</h3>
+            <h3 className={styles["sectionTitle"]}>{t("dashboard.bucketsTitle")}</h3>
             <p className={styles["hint"]}>
-                Cada bucket es privado y tiene 5 GB exactos. El inventario real manda sobre el contador interno.
-                Las credenciales se descifran en el Worker y viven sólo en esta vista mientras esté abierta.
+                {t("dashboard.bucketsPrivateNote")}
+                {t("dashboard.bucketsCredentialsNote")}
             </p>
 
             {error && <p className={styles["error"]}>{error}</p>}
 
+            <div className={styles["filterBar"]}>
+                <label className={styles["field"]}>
+                    {t("dashboard.search")}
+                    <input
+                        className={styles["input"]}
+                        type="search"
+                        value={query}
+                        onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+                        placeholder={t("dashboard.bucketSearchPlaceholder")}
+                    />
+                </label>
+                <label className={styles["field"]}>
+                    {t("dashboard.sortBy")}
+                    <select
+                        className={styles["input"]}
+                        value={sort}
+                        onChange={(event) => { setSort(event.target.value); setPage(1); }}
+                    >
+                        {BUCKET_SORT_OPTIONS.map((option) => (
+                            <option key={option.id} value={option.id}>{t(option.labelKey)}</option>
+                        ))}
+                    </select>
+                </label>
+                <label className={styles["field"]}>
+                    {t("dashboard.filterBy")}
+                    <select
+                        className={styles["input"]}
+                        value={filter}
+                        onChange={(event) => { setFilter(event.target.value); setPage(1); }}
+                    >
+                        {BUCKET_FILTER_OPTIONS.map((option) => (
+                            <option key={option.id} value={option.id}>{t(option.labelKey)}</option>
+                        ))}
+                    </select>
+                </label>
+                <button
+                    type="button"
+                    className={`${styles["btn"]} ${styles["ghost"]}`}
+                    onClick={() => setReverse((previous) => !previous)}
+                >
+                    {reverse ? t("dashboard.reverseOrder") : t("dashboard.normalOrder")}
+                </button>
+            </div>
+            <p className={styles["hint"]}>
+                {t("dashboard.accountsSummary", { visible: visibleEntries.length, total: entries.length, sort: t(BUCKET_SORT_OPTIONS.find((option) => option.id === sort)?.labelKey) })}
+                {reverse ? t("dashboard.invertedSuffix") : ""}
+            </p>
+
             <div className={styles["accountScroller"]}>
-                {entries.length === 0 && (
-                    <div className={styles["empty"]}>Todavía no hay cuentas en el pool.</div>
+                {visibleEntries.length === 0 && (
+                    <div className={styles["empty"]}>
+                        {entries.length === 0
+                            ? t("dashboard.noPoolAccounts")
+                            : t("dashboard.noAccountsMatch")}
+                    </div>
                 )}
                 {pageEntries.map((entry) => {
                     const secret = revealed[entry.key] || {};
@@ -138,9 +217,7 @@ export default function PrismaBucketsManager() {
                             </div>
                             <div className={styles["itemBody"]}>
                                 <p className={styles["hint"]}>
-                                    {gb(entry.usedBytes)} GB usados · {gb(entry.reservedBytes)} GB reservados ·
-                                    {" "}{gb(entry.capacityBytes)} GB de capacidad · {entry.objects} objetos ·
-                                    {" "}credenciales {entry.credentialStatus}
+                                    {t("dashboard.bucketUsageLine", { used: gb(entry.usedBytes), reserved: gb(entry.reservedBytes), capacity: gb(entry.capacityBytes), objects: entry.objects, status: entry.credentialStatus })}
                                 </p>
                                 {entry.linked?.error && (
                                     <p className={styles["error"]}>{entry.linked.error}</p>
@@ -148,7 +225,7 @@ export default function PrismaBucketsManager() {
                                 {!secret.accessKeyId && (
                                     <div className={styles["revealBox"]}>
                                         <label className={styles["field"]}>
-                                            Confirmar contraseña del storage
+                                            {t("dashboard.confirmStoragePassword")}
                                             <input
                                                 className={styles["input"]}
                                                 type="password"
@@ -220,7 +297,7 @@ export default function PrismaBucketsManager() {
                 >
                     Anterior
                 </button>
-                <span className={styles["pageLabel"]}>Página {currentPage} de {pageCount}</span>
+                <span className={styles["pageLabel"]}>{t("dashboard.pageOf", { current: currentPage, total: pageCount })}</span>
                 <button
                     type="button"
                     className={styles["pageButton"]}

@@ -70,14 +70,14 @@
     font-size: 18px;
     font-weight: 700;
     letter-spacing: 1px;
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
     background-color: transparent;
-    border: 3px solid var(--c-gris-17, #ffffff);
+    border: 3px solid var(--c-boton-2, #777777);
     cursor: pointer;
 }
 
 .secondaryItem:focus-visible {
-    outline: 1px solid var(--accent, #d9cd00);
+    outline: 1px solid var(--c-boton-3, #f0f0f0);
     outline-offset: 2px;
 }
 
@@ -109,23 +109,23 @@
     font-size: 22px;
     font-weight: 700;
     letter-spacing: 0.5px;
-    color: var(--c-gris-13, #b8b8b8);
+    color: var(--c-boton-3, #f0f0f0);
     background: transparent;
     border: none;
     cursor: pointer;
 }
 
 .tab:hover {
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
 }
 
 .tab:focus-visible {
-    outline: 1px solid var(--accent, #d9cd00);
+    outline: 1px solid var(--c-boton-2, #777777);
     outline-offset: 2px;
 }
 
 .tabActive {
-    color: var(--c-gris-17, #ffffff);
+    color: var(--c-boton-3, #f0f0f0);
 }
 
 .tabActive::after {
@@ -136,7 +136,7 @@
     width: 74px;
     height: 4px;
     transform: translateX(-50%);
-    background-color: var(--accent, #d9cd00);
+    background-color: var(--c-boton-2, #777777);
 }
 
 .tabContent {

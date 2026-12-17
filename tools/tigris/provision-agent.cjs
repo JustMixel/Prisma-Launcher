@@ -128,6 +128,15 @@ const MAILBOX_READY_POLL_MS = 2000;
 // normal. El override permite alargar la pausa sin tocar el código.
 const SIGNUP_RATE_LIMIT_WAIT_MS = Math.min(600000, Math.max(20000,
     Number(process.env.PROVISION_SIGNUP_RATE_LIMIT_WAIT_MS || 120000) || 120000));
+// Con una sola salida, tras un rate limit todas quedan en cooldown. Esperar
+// dentro del mismo intento evita reclamar y fallar el item en cada backoff.
+const MAX_RATE_LIMIT_HOLD_MS = Math.max(30000, Math.min(600000,
+    Number(process.env.PROVISION_RATE_LIMIT_HOLD_MS || 300000) || 300000));
+// Pausa proactiva entre altas exitosas. Auth0 limita los signups por IP y el
+// relay WARP es una sola salida: sin pausa, las altas 12+ queman intentos.
+// Default 0 conserva el comportamiento previo.
+const SIGNUP_INTERVAL_MS = Math.max(0, Math.min(3600000,
+    Number(process.env.PROVISION_SIGNUP_INTERVAL_MS) || 0));
 // La consola puede tardar en renderizar la tabla después del login. Esperar
 // estado antes de recargar evita confundir loading lento con bucket ocupado.
 const BUCKET_LIST_TIMEOUT_MS = Math.min(180000, Math.max(20000,
@@ -136,6 +145,12 @@ const BUCKET_LIST_FIRST_WINDOW_MS = 20000;
 // Sin salidas explícitas el agente no toca el Worker ni Tigris: la IP del host
 // no debe aparecer en ninguna petición de aprovisionamiento.
 const REQUIRE_PROXY = String(process.env.PROVISION_REQUIRE_PROXY || "1") !== "0";
+// Buscador de salidas: al arrancar comprueba las locales y, si quedan menos de
+// HARVEST_MIN vivas, trae nuevas de las listas públicas. Nunca reemplaza una
+// lista puesta a mano por `PROVISION_PROXIES`.
+const HARVEST_ON_START = String(process.env.PROVISION_HARVEST_ON_START || "1") !== "0";
+const HARVEST_MIN = Math.max(1, Math.min(40, Number(process.env.PROVISION_HARVEST_MIN) || 6));
+const HARVEST_LIMIT = Math.max(HARVEST_MIN, Math.min(40, Number(process.env.PROVISION_HARVEST_LIMIT) || 12));
 // La verificación tiene techo duro: pasado ese tiempo se cuenta como intento
 // fallido y se reinicia el proceso. Rango 15-120 s; default 90 s para absorber
 // rate-limit/latencia transitoria de buzones.
@@ -279,6 +294,9 @@ const proxyDispatchers = new Map();
 let activeProxyEntry = PROXY_LIST[0] || null;
 let lastAuthRejection = "";
 let lastSignupResponse = null;
+// Última ventana de rate limit de Auth0 observada. El deadline viaja dentro
+// del error que se reporta al Worker para que la UI muestre cuándo se libera.
+let lastSignupRateLimit = null;
 let nodeProxyMode = "proxy"; // "proxy" | "direct"
 const mailboxCooldowns = new Map();
 for (const [provider, until] of loadMailboxCooldowns()) {
@@ -407,7 +425,8 @@ function watchAuthErrors(page) {
             if (parsed.host !== "auth.storage.tigrisdata.io" && !challengeHost) return;
             if (parsed.pathname === "/u/signup" && response.request().method() === "POST") {
                 const status = response.status();
-                const location = String(response.headers()?.location || "");
+                const headers = response.headers() || {};
+                const location = String(headers.location || "");
                 let destino = "[sin-destino]";
                 try {
                     destino = navigationShape(new URL(location, parsed.href).href);
@@ -418,9 +437,17 @@ function watchAuthErrors(page) {
                     status,
                     destino,
                     accepted: status >= 200 && status < 400 && !/\/u\/(signup|login)/.test(destino),
-                    at: Date.now()
+                    at: Date.now(),
+                    retryAfter: headers["retry-after"] || null,
+                    rateLimitReset: headers["x-ratelimit-reset"] || headers["ratelimit-reset"] || null
                 };
-                log("auth", `POST /u/signup HTTP ${status} destino=${destino}`);
+                if (status === 429) {
+                    noteSignupRateLimit("Too many signups from the same IP", lastSignupResponse);
+                }
+                const limit = [headers["retry-after"] ? `retry-after=${headers["retry-after"]}` : "",
+                    headers["x-ratelimit-reset"] ? `reset=${headers["x-ratelimit-reset"]}` : ""]
+                    .filter(Boolean).join(" ");
+                log("auth", `POST /u/signup HTTP ${status} destino=${destino}${limit ? ` ${limit}` : ""}`);
             }
             if (response.status() < 400) return;
             const text = await response.text().catch(() => "");
@@ -436,6 +463,9 @@ function watchAuthErrors(page) {
             if (parsed.host === "auth.storage.tigrisdata.io" &&
                 /invalid\s+request|access[_-]?denied|something\s+went\s+wrong|too\s+many|captcha|turnstile|challenge|already\s+exists/i.test(safe)) {
                 lastAuthRejection = safe;
+                if (/too\s+many|rate.?limit/i.test(safe)) {
+                    noteSignupRateLimit(safe, lastSignupResponse);
+                }
             }
             const key = `${response.status()} ${parsed.pathname} ${safe}`;
             if (seen.has(key)) return;
@@ -510,6 +540,24 @@ function proxyIndexForRotation(itemId, rotation, state = {}) {
     return (proxySeed(itemId, state) + offset) % PROXY_LIST.length;
 }
 
+// El buscador reescribe la lista y el pool se recarga en caliente: reiniciar
+// el proceso perdería el claim en curso. Cada recarga incrementa la generación
+// para que las marcas de salidas muertas por índice no sobrevivan al cambio.
+// La base es única por proceso: un estado escrito por una corrida anterior no
+// debe bloquear las salidas de la corrida nueva.
+let poolGeneration = Date.now();
+
+function reloadProxyPool(entries) {
+    const next = [...new Set((entries || []).filter(Boolean))];
+    if (next.length === 0) return false;
+    PROXY_LIST.length = 0;
+    PROXY_LIST.push(...next);
+    activeProxyEntry = PROXY_LIST[0] || null;
+    proxyDispatchers.clear();
+    poolGeneration += 1;
+    return true;
+}
+
 function proxyForItem(itemId, state = {}, now = Date.now()) {
     if (PROXY_LIST.length === 0) return null;
     let rotation = Math.max(0, Number(state.proxyRotation) || 0);
@@ -535,6 +583,10 @@ function rateLimitedExitDeadline(state, index, now = Date.now()) {
 }
 
 function exitUnavailable(state, index, now = Date.now()) {
+    // Los índices sólo valen para la generación de pool que los marcó: tras un
+    // reabastecimiento el orden cambió y una marca vieja bloquearía una salida
+    // sana.
+    if (Number(state?.poolGeneration || 0) !== poolGeneration) return false;
     return state?.deadExits?.[String(index)] === true ||
         rateLimitedExitDeadline(state, index, now) > now;
 }
@@ -550,16 +602,96 @@ function nextProxyRotation(itemId, state, now = Date.now()) {
     return null;
 }
 
+// Auth0 publica "Too many signups from the same IP" sin fecha en el DOM. Si
+// el POST /u/signup trae Retry-After o X-RateLimit-Reset se usa ese dato; si
+// no, la ventana local (SIGNUP_RATE_LIMIT_WAIT_MS) es la mejor cota disponible.
+function rateLimitDeadlineFromHeaders(source = null) {
+    if (!source) return 0;
+    const retryAfter = source.retryAfter;
+    if (retryAfter) {
+        const seconds = Number(retryAfter);
+        if (Number.isFinite(seconds) && seconds >= 0) return Date.now() + seconds * 1000;
+        const date = Date.parse(retryAfter);
+        if (Number.isFinite(date)) return date;
+    }
+    const reset = Number(source.rateLimitReset);
+    if (Number.isFinite(reset) && reset > 0) {
+        // Auth0 publica segundos restantes; también se acepta epoch.
+        if (reset > 1e12) return reset;
+        if (reset > 1e9) return reset * 1000;
+        return Date.now() + reset * 1000;
+    }
+    return 0;
+}
+
+function noteSignupRateLimit(message, source = null) {
+    const text = safeText(message || "rate limit de Auth0").slice(0, 140);
+    const now = Date.now();
+    const headerDeadline = rateLimitDeadlineFromHeaders(source || lastSignupResponse);
+    const until = headerDeadline > now ? headerDeadline : now + SIGNUP_RATE_LIMIT_WAIT_MS;
+    lastSignupRateLimit = {
+        message: text,
+        until,
+        header: headerDeadline > now,
+        at: now
+    };
+    log("signup", `rate limit de Auth0; ventana hasta ${new Date(until).toISOString()} (${headerDeadline > now ? "header" : "cooldown del agente"})`);
+    return lastSignupRateLimit;
+}
+
+function rateLimitedUntilIso(fallbackMs = 0) {
+    const until = Math.max(
+        Number(lastSignupRateLimit?.until) || 0,
+        Number(fallbackMs) || 0
+    );
+    return new Date(until > 0 ? until : Date.now() + SIGNUP_RATE_LIMIT_WAIT_MS).toISOString();
+}
+
+function rateLimitSource() {
+    return lastSignupRateLimit?.header ? "header" : "cooldown";
+}
+
+function isSignupRateLimitMessage(message) {
+    const text = safeText(message);
+    return /too many signups from the same ip/i.test(text) ||
+        /^verify:\s*rate limit/i.test(text);
+}
+
+// El Worker recibe errores de hasta 200 caracteres y la UI lee el deadline de
+// este marcador. Se reserva su espacio antes de recortar el resto del mensaje.
+function messageWithRateLimitDeadline(error) {
+    const raw = safeText(error?.message || "error interno");
+    if (!isSignupRateLimitMessage(raw) || raw.includes("rate-limited-until=")) return raw;
+    const marker = `; rate-limited-until=${rateLimitedUntilIso()}; rate-limit-source=${rateLimitSource()}`;
+    const info = lastSignupRateLimit;
+    const detail = info?.message && !raw.includes(info.message)
+        ? ` (${safeText(info.message)})`
+        : "";
+    const budget = Math.max(0, 200 - marker.length - detail.length);
+    return `${raw.slice(0, budget)}${detail}${marker}`;
+}
+
 function markRateLimitedExit(itemId, state) {
     if (PROXY_LIST.length === 0) return 0;
     const index = proxyIndexForRotation(itemId, state.proxyRotation, state);
-    const until = Date.now() + SIGNUP_RATE_LIMIT_WAIT_MS;
+    const until = Math.max(
+        Date.now() + SIGNUP_RATE_LIMIT_WAIT_MS,
+        Number(lastSignupRateLimit?.until) || 0
+    );
     state.rateLimitedExitUntil = {
         ...(state.rateLimitedExitUntil || {}),
         [String(index)]: until
     };
+    state.poolGeneration = poolGeneration;
     saveState(itemId, state);
     return until;
+}
+
+function earliestRateLimitDeadline(state, now = Date.now()) {
+    const deadlines = Object.values(state?.rateLimitedExitUntil || {})
+        .map((value) => Number(value) || 0)
+        .filter((until) => until > now);
+    return deadlines.length ? Math.min(...deadlines) : 0;
 }
 
 // geoip consulta la IP a través del proxy durante el launch. Una salida que
@@ -575,8 +707,12 @@ function proxyUnusableError(error) {
         // host desconocido en la primera navegación es la salida muerta. Sin
         // esto el fallo se reportaba como error del item y quemaba un intento
         // del claim con el buzón intacto (corrida fix-domain-74).
-        /NS_ERROR_CONNECTION_REFUSED|NS_ERROR_NET_RESET|NS_ERROR_UNKNOWN_HOST|NS_ERROR_NET_TIMEOUT/i.test(message) ||
+        /NS_ERROR_(?:PROXY_)?CONNECTION_REFUSED|NS_ERROR_NET_RESET|NS_ERROR_UNKNOWN_HOST|NS_ERROR_NET_TIMEOUT/i.test(message) ||
         /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_NAME_NOT_RESOLVED/i.test(message) ||
+        // El túnel se abre pero el documento nunca compromete: Playwright agota
+        // el timeout de "commit" con la salida ya muda. Sin esta rama el item
+        // gastaba el intento que pertenecía a la salida (corrida bucket-90).
+        /Timeout \d+ms exceeded[\s\S]*waiting until "commit"/i.test(message) ||
         /proxy.*(?:403|407|tunnel|refused|timeout)/i.test(message) ||
         // El shell "Loading <url>" es una salida que abre el túnel pero no
         // entrega el documento de Auth0. Igual que un CONNECT rechazado: es
@@ -587,6 +723,16 @@ function proxyUnusableError(error) {
         /enlace de signup no visible/i.test(message);
 }
 
+// El pool no se recupera dentro de la corrida: no queda ninguna salida sana.
+// Reintentar el siguiente item repite el mismo aborto, así que el agente cierra
+// la corrida completa en vez de esperar un revive. La variante con deadline de
+// rate limit ("sin salidas sanas; Auth0 rate limit: ...") no entra aquí: esa
+// ventana sí se espera y el Worker la usa para programar el reintento.
+function proxyPoolExhausted(error) {
+    return /^proxy: sin salidas (?:sanas para el registro|utilizables para el navegador)\b/i
+        .test(safeText(error?.message || error || ""));
+}
+
 function markDeadExit(itemId, state) {
     if (PROXY_LIST.length === 0 || !state) return;
     const index = proxyIndexForRotation(itemId, state.proxyRotation, state);
@@ -594,6 +740,7 @@ function markDeadExit(itemId, state) {
         ...(state.deadExits || {}),
         [String(index)]: true
     };
+    state.poolGeneration = poolGeneration;
     saveState(itemId, state);
     log("proxy", `salida ${index + 1}/${PROXY_LIST.length} descartada; no se reutilizará en esta corrida`);
 }
@@ -3808,6 +3955,7 @@ async function chooseEmailSignup(page) {
 async function submitSignup(page, itemId, state, base = null, token = null) {
     assertClaimActive(state);
     lastAuthRejection = "";
+    lastSignupRateLimit = null;
     const known = base && token ? await knownEmails(base, token, itemId) : null;
     if (base && token) {
         await ensureFreshMailbox(itemId, state, base, token, page, "alta nueva", known);
@@ -4080,6 +4228,9 @@ async function submitSignup(page, itemId, state, base = null, token = null) {
                 if (lastAuthRejection || pageRejection) {
                     const reason = safeText(lastAuthRejection || pageRejection).slice(0, 120);
                     const rejectionKind = signupRejectionKind(reason);
+                    if (rejectionKind === "rate-limit") {
+                        noteSignupRateLimit(reason, lastSignupResponse);
+                    }
                     log("signup", `alta rechazada por Auth0: ${reason}`);
                     const metadata = rejectionKind === "existing"
                         ? { existingAccount: true }
@@ -4179,6 +4330,7 @@ async function submitSignup(page, itemId, state, base = null, token = null) {
                         log("signup", `password post-feedback len=${postFeedbackDiag.len} valid=${postFeedbackDiag.valid} validation=${safeText(postFeedbackDiag.validation || "none")}`);
                     }
                     if (signupRateLimited(feedback)) {
+                        noteSignupRateLimit(feedback, lastSignupResponse);
                         throw new StageError("verify", `rate limit: ${feedback}`);
                     }
                     break;
@@ -4226,6 +4378,7 @@ async function submitSignupApi(itemId, state) {
         throw new StageError("verify", "auth0 api: user_exists", { existingAccount: true });
     }
     if (kind === "rate_limited") {
+        noteSignupRateLimit("auth0 api");
         throw new StageError("verify", "rate limit: auth0 api");
     }
     // Los fallos de configuración no se arreglan rotando buzón: se reportan con
@@ -4418,6 +4571,7 @@ async function loginAuth0Session(page, email, password, item = null) {
         }
         const feedback = await signupFeedback(page).catch(() => "");
         if (feedback && signupRateLimited(feedback)) {
+            noteSignupRateLimit(feedback, lastSignupResponse);
             throw new StageError("verify", `rate limit login: ${feedback}`);
         }
         const looksSignup = await loginLooksLikeSignup(page);
@@ -4481,6 +4635,7 @@ async function loginConsole(page, email, password, item = null) {
         if (/\/u\/(login|signup)/.test(url)) {
             const feedback = await signupFeedback(page).catch(() => "");
             if (feedback && signupRateLimited(feedback)) {
+                noteSignupRateLimit(feedback, lastSignupResponse);
                 throw new StageError("verify", `rate limit login: ${feedback}`);
             }
             if (/\/u\/signup/.test(url)) {
@@ -4547,6 +4702,16 @@ async function loginConsole(page, email, password, item = null) {
             const bodyText = await page.evaluate(() => document.body?.innerText || "").catch(() => "");
             const bodyError = /something went wrong|invalid request/i.test(bodyText);
             const urlError = /[?&](error=access_denied|error_description=[^&]*invalid)/i.test(currentUrl);
+            // La descripción distingue el veto de dominio del rate limit de
+            // Auth0 ("Too many signups from the same IP" también vuelve como
+            // access_denied). Sin ella los dos casos se trataban igual.
+            const denyDescription = (() => {
+                try {
+                    return new URL(currentUrl).searchParams.get("error_description") || "";
+                } catch {
+                    return "";
+                }
+            })();
             // Auth0 acepta el login (302) y deniega la reanudación de la
             // organización cuando el dominio del correo está bloqueado por una
             // política post-login. "Sign out and try again" y la renovación de
@@ -4555,9 +4720,12 @@ async function loginConsole(page, email, password, item = null) {
             // salida que no quema los intentos del claim.
             if (urlError || (bodyError && loginAttempts > 0)) {
                 const deniedDomain = emailDomain(email);
+                const deniedDetail = denyDescription
+                    ? ` (${safeText(denyDescription).slice(0, 90)})`
+                    : "/Invalid Request";
                 throw new StageError("verify",
-                    `login denegado por dominio${deniedDomain ? ` ${deniedDomain}` : ""}: access_denied/Invalid Request`,
-                    { loginDenied: true, emailDomain: deniedDomain });
+                    `login denegado por dominio${deniedDomain ? ` ${deniedDomain}` : ""}: access_denied${deniedDetail}`,
+                    { loginDenied: true, emailDomain: deniedDomain, errorDescription: denyDescription });
             }
             const consoleError = bodyError || urlError;
             if (consoleError) {
@@ -4854,6 +5022,27 @@ async function verifyPrivateBucket(bucket) {
     }
 }
 
+// Sonda previa al alta para el namespace global de Tigris: el host privado
+// responde 403 si el nombre existe (aunque sea de otra cuenta) y 404 si está
+// libre. Devuelve un tri-estado para no bloquear por un fallo de red.
+// Safe-check del namespace global. La sonda la firma el Worker con una
+// credencial activa del pool: el host privado sin firma devuelve 403 para
+// cualquier nombre, así que sondearlo desde el agente sería un falso positivo.
+// Un endpoint ausente (Worker viejo) se trata como desconocido y no bloquea.
+async function bucketNameStatus(base, token, bucket) {
+    try {
+        const data = await workerRequest(
+            base,
+            `/api/admin/bucket-name-status?bucket=${encodeURIComponent(bucket)}`,
+            { token }
+        );
+        const status = String(data?.status || "unknown");
+        return ["free", "exists"].includes(status) ? status : "unknown";
+    } catch {
+        return "unknown";
+    }
+}
+
 function captureKeys(blob) {
     const accessKeyId = blob.match(/tid_[A-Za-z0-9_-]{20,}/)?.[0] || null;
     const secretAccessKey = blob.match(/tsec_[A-Za-z0-9_+\/=:-]{20,}/)?.[0] || null;
@@ -4957,6 +5146,16 @@ async function grantReadWrite(page, org, keyName, bucket) {
         candidates.find((entry) => entry.mentionsBucket) ||
         candidates[candidates.length - 1];
     const permission = page.locator("select").nth(chosen.index);
+    // Idempotencia: un reintento tras un `/complete` fallido vuelve a entrar a
+    // esta pantalla con ReadWrite ya aplicado. El selector no cambia y el botón
+    // Update nace deshabilitado, así que reasignar el permiso es un falso
+    // negativo. Solo se acepta el atajo cuando el selector pertenece a la fila
+    // del bucket destino; si la fila no se identificó, se sigue el flujo normal.
+    const currentRole = await permission.inputValue().catch(() => "");
+    if (chosen.index === rowIndex && currentRole === "ReadWrite") {
+        log("role", `ReadWrite ya aplicado en ${bucket}; sin Update`);
+        return;
+    }
     await permission.selectOption("ReadWrite");
     const update = page.getByRole("button", { name: "Update", exact: true }).first();
     if (!await waitForEnabled(update, 15000)) {
@@ -4965,6 +5164,11 @@ async function grantReadWrite(page, org, keyName, bucket) {
         await permission.selectOption("ReadWrite");
         await permission.dispatchEvent("change");
         if (!await waitForEnabled(update, 5000)) {
+            if (chosen.index === rowIndex &&
+                await permission.inputValue().catch(() => "") === "ReadWrite") {
+                log("role", `ReadWrite ya seleccionado en ${bucket}; Update deshabilitado sin cambio`);
+                return;
+            }
             throw new StageError("role", "Update sigue deshabilitado");
         }
     }
@@ -5013,16 +5217,24 @@ async function captureNewAccessKey(page, org, keyName, itemId, state) {
 }
 
 async function ensureAccessKey(page, org, bucket, poolIndex, itemId, state) {
-    const keyName = state.keyName ||
-        `prisma-launcher-${Number(poolIndex)}-${Date.now().toString(36)}`;
+    let keyName = state.keyName;
     if (!state.accessKeyId || !state.secretAccessKey) {
+        // Si el par se perdió, la key anterior puede seguir existiendo con un
+        // secreto irrecuperable. Se emite una key nueva con nombre distinto.
+        keyName = `prisma-launcher-${Number(poolIndex)}-${Date.now().toString(36)}`;
         await captureNewAccessKey(page, org, keyName, itemId, state);
     } else {
         log("keys", "reutilizando la access key guardada");
     }
-    await grantReadWrite(page, org, keyName, bucket);
-    state.roleGranted = true;
-    saveState(itemId, state);
+    if (state.roleGranted === true) {
+        // El permiso ya se confirmó en un intento anterior; el fallo posterior
+        // (por ejemplo un HTTP 502 en /complete) no debe repetir la asignación.
+        log("keys", "permiso ReadWrite ya confirmado; no se reasigna");
+    } else {
+        await grantReadWrite(page, org, keyName, bucket);
+        state.roleGranted = true;
+        saveState(itemId, state);
+    }
     return {
         keyName,
         accessKeyId: state.accessKeyId,
@@ -5047,25 +5259,44 @@ async function provisionItemCompleted(base, token, itemId) {
 }
 
 async function reportFailure(base, token, itemId, error, opts = {}) {
-    const message = safeText(error?.message || "error interno");
+    const message = messageWithRateLimitDeadline(error);
     try {
         const body = { error: message };
         if (opts.leaseToken) body.leaseToken = opts.leaseToken;
-        await workerRequest(base, `/api/admin/provision/items/${itemId}/fail`, {
+        const response = await workerRequest(base, `/api/admin/provision/items/${itemId}/fail`, {
             method: "POST",
             token,
             body
         });
         log("fail", message);
-        return true;
+        // La respuesta viaja al loop: el Worker puede cerrar la corrida en el
+        // mismo /fail (`stopped: true`) cuando el error es terminal.
+        return response && typeof response === "object" ? response : { ok: true };
     } catch (reportError) {
         // Un /fail tardío tras /complete llega como 409. No se reporta como
         // fallo ni se reencola: el estado remoto manda.
         if (reportError?.status === 409 && await provisionItemCompleted(base, token, itemId)) {
             log("fail", "item ya completado; fail tardío omitido");
-            return true;
+            return { ok: true, itemCompleted: true };
         }
         log("fail", `no se pudo reportar: ${safeText(reportError.message)}`);
+        return false;
+    }
+}
+
+// Cierre explícito de la corrida desde el agente. Es idempotente: si el Worker
+// ya la detuvo en /fail, la segunda llamada sólo confirma los contadores.
+async function stopProvisionRun(base, token) {
+    try {
+        const result = await workerRequest(base, "/api/admin/provision/stop", {
+            method: "POST",
+            token,
+            body: {}
+        });
+        log("stop", `corrida detenida · trabajos ${Number(result?.jobs || 0)} · tareas ${Number(result?.items || 0)}`);
+        return true;
+    } catch (error) {
+        log("stop", `no se pudo detener la corrida: ${safeText(error?.message || error)}`);
         return false;
     }
 }
@@ -5308,6 +5539,141 @@ async function cliProvisionBucket(itemId, bucket, poolIndex, state) {
     log("keys", "par guardado por CLI con rol Editor sobre el bucket");
 }
 
+// El relay local puede caerse durante la pausa larga entre altas. Antes de
+// abrir el navegador se comprueba que siga escuchando; si volvió, el item no
+// gasta el intento por un reinicio de dos segundos.
+const LOCAL_EXIT_WAIT_MS = Math.max(0, Math.min(180000,
+    Number(process.env.PROVISION_LOCAL_EXIT_WAIT_MS || 60000) || 60000));
+
+function localExitTarget(entry) {
+    try {
+        const url = new URL(String(entry || ""));
+        const host = url.hostname.toLowerCase();
+        if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1") return null;
+        return { host, port: Number(url.port) || 80 };
+    } catch {
+        return null;
+    }
+}
+
+function probeLocalExit(entry) {
+    const target = localExitTarget(entry);
+    if (!target) return Promise.resolve(null);
+    const net = require("node:net");
+    return new Promise((resolve) => {
+        const socket = net.connect({ host: target.host, port: target.port });
+        const done = (value) => {
+            try { socket.destroy(); } catch {}
+            resolve(value);
+        };
+        socket.setTimeout(1500);
+        socket.once("connect", () => done(true));
+        socket.once("timeout", () => done(false));
+        socket.once("error", () => done(false));
+    });
+}
+
+function startLocalRelay() {
+    const script = String(process.env.PROVISION_LOCAL_RELAY || "").trim();
+    if (!script || !fs.existsSync(script)) return false;
+    try {
+        const { spawn } = require("node:child_process");
+        const dir = path.dirname(script);
+        const out = fs.openSync(path.join(dir, "relay.out.log"), "a");
+        const err = fs.openSync(path.join(dir, "relay.err.log"), "a");
+        const child = spawn(process.execPath, [script], {
+            cwd: dir,
+            detached: true,
+            stdio: ["ignore", out, err],
+            windowsHide: true
+        });
+        child.unref();
+        log("proxy", `relay local relanzado pid=${child.pid}`);
+        return true;
+    } catch (error) {
+        log("proxy", `no se pudo relanzar el relay local: ${safeText(error?.message || error)}`);
+        return false;
+    }
+}
+
+async function waitForLocalExits() {
+    const locals = PROXY_LIST.filter((entry) => localExitTarget(entry));
+    if (locals.length === 0 || locals.length !== PROXY_LIST.length) return true;
+    const deadline = Date.now() + LOCAL_EXIT_WAIT_MS;
+    let announced = false;
+    let spawned = false;
+    for (;;) {
+        const results = await Promise.all(locals.map((entry) => probeLocalExit(entry)));
+        if (results.some((up) => up === true)) return true;
+        if (!spawned) {
+            spawned = startLocalRelay();
+            if (spawned) {
+                await sleep(1500);
+                continue;
+            }
+        }
+        if (Date.now() >= deadline) {
+            log("proxy", `salidas locales sin respuesta tras ${Math.ceil(LOCAL_EXIT_WAIT_MS / 1000)}s; se continúa`);
+            return false;
+        }
+        if (!announced) {
+            log("proxy", "salida local sin respuesta; esperando a que el relay vuelva");
+            announced = true;
+        }
+        await sleep(3000);
+    }
+}
+
+// El relay puede morir en cualquier punto (la PTY, un reinicio de WARP, un
+// proceso externo). Si la salida es local y el puerto no acepta, se relanza y
+// se espera antes de descartarla: una salida local caída no es un proxy muerto.
+async function recoverLocalExit(entry) {
+    if (!localExitTarget(entry)) return false;
+    if (await probeLocalExit(entry)) return true;
+    if (!startLocalRelay()) return false;
+    await sleep(1500);
+    return await waitForLocalExits();
+}
+
+// Pausa proactiva entre altas. Se mide desde el inicio de cada alta, no desde
+// el submit, para no dejar un token de Turnstile esperando. El heartbeat del
+// claim sigue activo durante la espera. La marca se guarda en disco: un
+// reinicio del agente no debe acortar la pausa y disparar el rate limit de
+// Auth0 por IP.
+const PACE_STATE_FILE = path.join(STATE_DIR, "pace.json");
+function loadLastSignupStartedAt() {
+    try {
+        const value = Number(readJson(PACE_STATE_FILE).lastSignupStartedAt) || 0;
+        return value > 0 ? value : 0;
+    } catch {
+        return 0;
+    }
+}
+let lastSignupStartedAt = loadLastSignupStartedAt();
+async function paceSignup() {
+    if (SIGNUP_INTERVAL_MS > 0) {
+        const wait = lastSignupStartedAt + SIGNUP_INTERVAL_MS - Date.now();
+        if (wait > 0) {
+            log("pace", `pausa de ${Math.ceil(wait / 1000)}s antes de la siguiente alta`);
+            await sleep(wait);
+        }
+    }
+    await waitForLocalExits();
+    lastSignupStartedAt = Date.now();
+    try {
+        writeJson(PACE_STATE_FILE, { lastSignupStartedAt });
+    } catch {}
+}
+
+// Un bucket creado en un intento anterior pertenece a la cuenta que lo creó.
+// El namespace de Tigris es global: si esa cuenta no se puede reanudar, un
+// alta nueva con otro correo choca contra el mismo nombre y quema el bucket.
+const BUCKET_ORPHANED_ERROR = "bucket creado sin credenciales";
+
+// Etapas en las que la cuenta de Tigris ya existe. Un reintento debe entrar
+// con el mismo correo; sólo las etapas previas rotan buzón.
+const ACCOUNT_EXISTS_STAGES = ["console", "keys", "completed"];
+
 async function processItem(base, token, item, warmed = null, opts = {}) {
     let context = null;
     let page = null;
@@ -5323,17 +5689,34 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         if (state.bucket !== item.bucket) {
             throw new StageError("worker", "el bucket de la tarea cambió");
         }
+        const claimLease = String(opts.leaseToken || "");
+        if (claimLease && state.claimLease !== claimLease) {
+            // Claim nuevo (reintento, reutilización en otro job o proceso
+            // reiniciado): las salidas descartadas por el ciclo anterior se
+            // vuelven a probar. Sin esto, un item reutilizado arranca con el
+            // pool vacío y aborta la corrida completa.
+            delete state.deadExits;
+            delete state.rateLimitedExitUntil;
+        }
+        if (claimLease) state.claimLease = claimLease;
         const workerAttempt = Number(item.attempts) || 1;
         if (state.email && Number(state.workerAttempt || 0) !== workerAttempt) {
-            // Cada intento del Worker empieza con correo nuevo, incluso cuando
-            // reinicia el contador tras descartar una cuenta. La salida y el
-            // historial de buzones se conservan para no repetir direcciones.
-            delete state.email;
-            delete state.password;
-            delete state.mailboxToken;
-            delete state.mailboxProvider;
-            state.stage = "new";
-            log("mailbox", `intento ${workerAttempt}; correo del intento anterior descartado`);
+            // Un intento que llegó a la consola ya creó la cuenta, y el bucket
+            // pudo quedar creado en ella. Reintentar con otro correo crea una
+            // cuenta nueva y el nombre del bucket choca en el namespace global.
+            if (ACCOUNT_EXISTS_STAGES.includes(String(state.stage || ""))) {
+                log("mailbox", `intento ${workerAttempt}; cuenta existente reutilizada`);
+            } else {
+                // Antes de la consola no hay bucket: se rota correo para no
+                // repetir una cuenta rechazada. La salida y el historial de
+                // buzones se conservan para no repetir direcciones.
+                delete state.email;
+                delete state.password;
+                delete state.mailboxToken;
+                delete state.mailboxProvider;
+                state.stage = "new";
+                log("mailbox", `intento ${workerAttempt}; correo del intento anterior descartado`);
+            }
         }
         if (Number(state.workerAttempt || 0) !== workerAttempt) {
             // Las salidas descartadas pertenecen a la observación del intento
@@ -5345,6 +5728,17 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         bindClaimState(state, opts.claim || null);
         saveState(item.id, state);
         proxy = proxyForItem(item.id, state);
+        if (!proxy && PROXY_LIST.length > 0 &&
+            PROXY_LIST.every((entry) => localExitTarget(entry)) &&
+            await recoverLocalExit(PROXY_LIST[0])) {
+            // Todas las salidas son locales y el relay ya responde: las marcas
+            // del ciclo anterior no aplican a esta instancia del relay.
+            delete state.deadExits;
+            delete state.rateLimitedExitUntil;
+            proxy = proxyForItem(item.id, state);
+            saveState(item.id, state);
+            log("proxy", "relay local recuperado; salidas descartadas se vuelven a probar");
+        }
         if (proxy) {
             activeProxyEntry = proxy.entry;
             state.proxyRotation = proxy.rotation;
@@ -5353,7 +5747,32 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         } else {
             log("proxy", "sin salidas; el bucket no se reclamará");
         }
+        // Safe-check antes de gastar un alta: si el nombre ya existe en el
+        // namespace global y no hay una cuenta guardada que lo respalde, el
+        // índice se bloquea y el Worker salta al siguiente. Si hay cuenta
+        // guardada, se intenta reanudarla: el bucket puede ser nuestro.
+        const bucketStatus = await bucketNameStatus(base, token, item.bucket);
+        if (bucketStatus === "exists") {
+            if (state.email) {
+                log("bucket", `safe-check: ${item.bucket} existe; se intenta reanudar la cuenta guardada`);
+                state.stage = "console";
+                saveState(item.id, state);
+            } else {
+                log("bucket", `safe-check: ${item.bucket} ya existe en el namespace global; se salta el índice`);
+                throw new StageError("bucket", `nombre de bucket globalmente ocupado: ${item.bucket}`);
+            }
+        } else if (bucketStatus === "unknown") {
+            log("bucket", `safe-check sin respuesta para ${item.bucket}; el alta continúa`);
+        }
         const openWithUsableProxy = async (reuseWarm = false) => {
+            if (!proxyForItem(item.id, state)) {
+                const wait = earliestRateLimitDeadline(state) - Date.now();
+                if (wait > 0 && wait <= MAX_RATE_LIMIT_HOLD_MS) {
+                    log("proxy", `salidas en cooldown por rate limit; esperando ${Math.ceil(wait / 1000)}s`);
+                    await sleep(wait + 1000);
+                }
+            }
+            let localRecoveredExit = null;
             for (let attempt = 0; attempt <= PROXY_LIST.length; attempt += 1) {
                 proxy = proxyForItem(item.id, state);
                 if (!proxy) break;
@@ -5366,6 +5785,13 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
                     return await minimizedContext(profileDir(item.id), proxy);
                 } catch (error) {
                     if (!proxyUnusableError(error) || attempt === PROXY_LIST.length) throw error;
+                    if (localRecoveredExit !== proxy.entry && await recoverLocalExit(proxy.entry)) {
+                        // La salida local seguía viva o volvió: no se marca muerta
+                        // ni se gasta la única salida del pool.
+                        localRecoveredExit = proxy.entry;
+                        log("proxy", `salida local ${proxy.index + 1}/${PROXY_LIST.length} recuperada; reintentando`);
+                        continue;
+                    }
                     markDeadExit(item.id, state);
                     const nextRotation = nextProxyRotation(item.id, state);
                     if (nextRotation === null) {
@@ -5385,10 +5811,28 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         const rotateExit = async (reason = "salida inválida") => {
             if (!PROXY_LIST.length) return page;
             const rateLimitedReason = /rate limit/i.test(String(reason || ""));
-            if (rateLimitedReason) markRateLimitedExit(item.id, state);
+            const rateLimitUntil = rateLimitedReason ? markRateLimitedExit(item.id, state) : 0;
             await closeContext(context);
-            const nextRotation = nextProxyRotation(item.id, state);
+            let nextRotation = nextProxyRotation(item.id, state);
             if (nextRotation === null) {
+                const wait = earliestRateLimitDeadline(state) - Date.now();
+                if (rateLimitUntil && wait > 0 && wait <= MAX_RATE_LIMIT_HOLD_MS) {
+                    // La salida única sigue en su ventana: esperar aquí mantiene
+                    // el claim vivo en vez de reportar un fallo que gasta intento.
+                    log("proxy", `sin salidas sanas; esperando ${Math.ceil(wait / 1000)}s al rate limit de Auth0`);
+                    await sleep(wait + 1000);
+                    nextRotation = nextProxyRotation(item.id, state);
+                }
+            }
+            if (nextRotation === null) {
+                if (rateLimitUntil) {
+                    // Se conserva la causa real y la hora de liberación: la UI
+                    // del Worker muestra el aviso rojo con esa fecha.
+                    const detail = safeText(lastSignupRateLimit?.message || "Too many signups from the same IP").slice(0, 90);
+                    const marker = `; rate-limited-until=${rateLimitedUntilIso(rateLimitUntil)}; rate-limit-source=${rateLimitSource()}`;
+                    const base = `sin salidas sanas; Auth0 rate limit: ${detail}`;
+                    throw new StageError("proxy", `${base.slice(0, 200 - "proxy: ".length - marker.length)}${marker}`);
+                }
                 throw new StageError("proxy", "sin salidas sanas para el registro; se aborta el intento");
             }
             state.proxyRotation = nextRotation;
@@ -5409,11 +5853,12 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
             // comprueba usedEmails y descarta repeticiones antes de guardar el buzón.
             await rotateMailbox(item.id, state, "inicial", page, "primary", knownMailboxes);
         }
-        if (knownMailboxes) {
+        if (knownMailboxes && (state.stage === "new" || state.stage === "signup")) {
             await ensureFreshMailbox(item.id, state, base, token, page, "inicial", knownMailboxes);
         }
 
         if (state.stage === "new" || state.stage === "signup") {
+            await paceSignup();
             page = await submitWithRateLimitRecovery(page, item.id, state, rotateExit, base, token);
             // En la vía API el navegador no se movió: la cuenta existe aunque la
             // página siga en blanco o en la raíz de la consola.
@@ -5430,7 +5875,17 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
                 state.stage = "console";
                 saveState(item.id, state);
                 log("signup", "cuenta reanudada desde el estado guardado");
+            } else if (ACCOUNT_EXISTS_STAGES.includes(String(state.stage || ""))) {
+                // La cuenta ya existía y no se pudo reanudar. No se envía un
+                // alta nueva: el bucket puede estar creado y su nombre es
+                // global. El Worker trata este marker como bloqueante y avanza
+                // el índice sin reutilizar el bucket.
+                throw new StageError(
+                    "bucket",
+                    `${BUCKET_ORPHANED_ERROR}: ${item.bucket}; la cuenta original no se pudo reanudar`
+                );
             } else {
+                await paceSignup();
                 page = await restartSignup(page, item.id, state, rotateExit, base, token);
             }
         }
@@ -5538,6 +5993,10 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
                 }
                 log("login", `dominio bloqueado en login; buzón y alta nuevos (${loginDenials}/${LOGIN_DOMAIN_ROTATIONS})`);
                 await rotateMailbox(item.id, state, "login denegado por dominio", page, state.mailboxProvider, knownMailboxes);
+                // La denegación llega con la IP de la salida ya marcada por
+                // Auth0: emitir el alta nueva sobre la misma salida repite el
+                // rechazo y quema el buzón (corrida bucket-90). Rotar primero.
+                page = await rotateExit("login denegado por dominio; salida marcada por Auth0");
                 page = await submitWithRateLimitRecovery(page, item.id, state, rotateExit, base, token);
                 state.stage = "verify";
                 saveState(item.id, state);
@@ -5621,12 +6080,19 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         }
         if (cancelRequested(error)) return { ok: false, cancelled: true };
         const restart = verificationTimeout(error);
+        const stopRun = proxyPoolExhausted(error) && !guard?.terminal;
+        let reported = null;
         if (guard) {
-            await guardedReportFailure(guard, base, token, item.id, error, { leaseToken: opts.leaseToken });
+            reported = await guardedReportFailure(guard, base, token, item.id, error, { leaseToken: opts.leaseToken });
         } else {
-            await reportFailure(base, token, item.id, error, { leaseToken: opts.leaseToken });
+            reported = await reportFailure(base, token, item.id, error, { leaseToken: opts.leaseToken });
         }
-        return { ok: false, cancelled: false, restart };
+        return {
+            ok: false,
+            cancelled: false,
+            restart,
+            stopRun: stopRun || reported?.stopped === true
+        };
     } finally {
         await closeContext(context);
     }
@@ -5680,8 +6146,36 @@ async function withItemTimeout(promise, ms, label, claim = null) {
     }
 }
 
+// Antes de reclamar el primer item: comprueba las salidas locales y completa
+// con nuevas si quedan pocas. Un fallo del buscador no detiene el arranque; el
+// agente sigue con lo que haya en el archivo.
+async function replenishPoolOnStart() {
+    try {
+        const { replenishProxyPool } = require("./provision/proxy-harvest.cjs");
+        log("proxy", `buscador de salidas: mínimo ${HARVEST_MIN}, tope ${HARVEST_LIMIT}`);
+        const result = await replenishProxyPool({
+            file: PROXY_LIST_PATH,
+            limit: HARVEST_LIMIT,
+            min: HARVEST_MIN,
+            log
+        });
+        if (result.pool.length === 0) {
+            log("proxy", "el buscador no encontró salidas vivas");
+            return;
+        }
+        reloadProxyPool(result.pool);
+        log("proxy", `pool listo: ${result.pool.length} salida(s) — ` +
+            `${result.aliveExisting}/${result.existing} locales vivas, ${result.harvested} nuevas`);
+    } catch (error) {
+        log("proxy", `buscador de salidas: ${safeText(error?.message || error)}`);
+    }
+}
+
 async function main() {
     const options = parseArgs(process.argv.slice(2));
+    if (REQUIRE_PROXY && HARVEST_ON_START && !String(process.env.PROVISION_PROXIES || "").trim()) {
+        await replenishPoolOnStart();
+    }
     if (PROXY_LIST.length === 0 && REQUIRE_PROXY) {
         log("proxy", "sin salidas; agente en espera, no reclama items ni expone la IP del host");
         for (;;) await sleep(60000);
@@ -5765,6 +6259,9 @@ async function main() {
                     } catch (hbErr) {
                         if (leaseLost || claim.terminal) return;
                         if (hbErr?.status === 409 || /lease/i.test(String(hbErr?.data?.error || hbErr?.message || ""))) {
+                            // Un /complete en vuelo ya consumi� el lease: el 409 del
+                            // heartbeat es la carrera normal, no una p�rdida real.
+                            if (claim.finishing) return;
                             leaseLost = true;
                             claim.aborted = true;
                             clearHeartbeatTimer();
@@ -5809,14 +6306,27 @@ async function main() {
                 }
             }
             await stopHeartbeat();
-            if (leaseLost) {
+            if (leaseLost && !result?.ok) {
                 log("lease", "item abandonado por lease perdido; el worker lo reclamara");
                 await closeAllContexts().catch(() => {});
                 pendingWarm = null;
                 pendingNext = null;
                 continue;
             }
+            // Un 409 de heartbeat que lleg� tarde no invalida un /complete ya
+            // confirmado: el item existe y la corrida debe seguir con el next.
+            if (result?.ok) {
+                leaseLost = false;
+                claim.aborted = false;
+            }
             if (claim.aborted) continue;
+            if (result.stopRun) {
+                // Sin salidas sanas no hay revive que valga: se cierra la
+                // corrida en el Worker y el agente sale del loop.
+                log("stop", "el pool de proxies quedó sin salidas; se detiene la corrida completa");
+                await stopProvisionRun(base, token);
+                break;
+            }
             if (result.restart) {
                 log("restart", `verificación superó ${VERIFY_TIMEOUT_SECONDS}s; intento reportado; watchdog reiniciará el agente`);
                 break;
@@ -5862,6 +6372,8 @@ const exportedForV2 = {
     providerSelectors,
     submitSelectors,
     reportFailure,
+    stopProvisionRun,
+    proxyPoolExhausted,
     guardedReportFailure,
     createClaimGuard,
     bindClaimState,
@@ -5871,6 +6383,9 @@ const exportedForV2 = {
     nextProxyRotation,
     markDeadExit,
     markRateLimitedExit,
+    noteSignupRateLimit,
+    rateLimitDeadlineFromHeaders,
+    messageWithRateLimitDeadline,
     proxyForItem,
     closeAllContexts,
     takeWarmContext,
@@ -5899,6 +6414,8 @@ const exportedForV2 = {
     VERIFY_TIMEOUT_SECONDS,
     PROXY_LIST,
     REQUIRE_PROXY,
+    reloadProxyPool,
+    currentPoolGeneration: () => poolGeneration,
 };
 
 if (require.main === module) {

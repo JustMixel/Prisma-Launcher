@@ -76,6 +76,12 @@ export function requireRole(user, roles) {
 
 export async function handleAuth(request, env, repository, pathname) {
     if (FEATURE_ROLE_COMBO_ENABLED && pathname === "/api/auth/select-role" && request.method === "POST") {
+        // Sólo un Fundador autenticado puede pedir un token con otro rol.
+        const founderToken = bearerToken(request);
+        const founderPayload = founderToken ? await verifyToken(env, founderToken) : null;
+        if (!founderPayload || normalizeRole(founderPayload.role) !== "Founder") {
+            throw forbidden();
+        }
         rateLimit(request, "auth");
         const body = await readJson(request);
         const selected = resolveSelectedRole(body.role);

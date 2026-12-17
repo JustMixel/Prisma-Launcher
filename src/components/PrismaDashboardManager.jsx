@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     checkStorageUsage,
-    MAX_TOTAL_BYTES,
     provisionStatus,
     storageAccounts
 } from "../utils/fileserver/storageManager.js";
 import { canOpenDashboard, resolveEffectiveRole } from "../utils/roles.js";
+import { useStorageWatch } from "../utils/fileserver/useStorageWatch.js";
 import PageHeader from "./dashboard/PageHeader.jsx";
 import SecondaryNav from "./dashboard/SecondaryNav.jsx";
 import TabPanel from "./dashboard/TabPanel.jsx";
 import StatsTab from "./dashboard/StatsTab.jsx";
 import WorkerTab from "./dashboard/WorkerTab.jsx";
 import BucketsTab from "./dashboard/BucketsTab.jsx";
+import { EMPTY_CONFIG } from "./PrismaStorageManager.jsx";
+import { CREATOR_API as API } from "../utils/creatorApi.js";
 import shell from "./dashboard/dashboardShell.module.css";
 import styles from "./PrismaDashboard.module.css";
-
-const API = "http://localhost:3000/api";
 
 const SECTIONS = [{ id: "storage", label: "Storage" }];
 
@@ -36,6 +36,9 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
     const [tab, setTab] = useState("stats");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const loadRef = useRef(null);
+    const [workerConfig, setWorkerConfig] = useState(null);
+    const workerConfigTouched = useRef(false);
     const [stats, setStats] = useState({
         projects: 0,
         requests: 0,
@@ -43,7 +46,6 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
         users: 0,
         accounts: 0,
         capacityBytes: 0,
-        limitBytes: MAX_TOTAL_BYTES,
         usedBytes: 0,
         reservedBytes: 0,
         objects: 0,
@@ -69,16 +71,17 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
             storageAccounts()
         ]);
         const totals = status.totals || {};
+        const accountList = Array.isArray(accountData.accounts) ? accountData.accounts : [];
+        const capacityBytes = accountList
+            .filter((account) => account.status === "active")
+            .reduce((sum, account) => sum + Number(account.capacityBytes || 0), 0);
         setStats({
             projects: Array.isArray(projects) ? projects.length : 0,
             requests: Array.isArray(requests) ? requests.length : 0,
             groups: Array.isArray(groups) ? groups.length : 0,
             users: Array.isArray(users) ? users.length : 0,
-            accounts: Array.isArray(accountData.accounts) ? accountData.accounts.length : 0,
-            capacityBytes: Array.isArray(accountData.accounts)
-                ? accountData.accounts.reduce((sum, account) => sum + Number(account.capacityBytes || 0), 0)
-                : 0,
-            limitBytes: MAX_TOTAL_BYTES,
+            accounts: accountList.length,
+            capacityBytes,
             usedBytes: Number(usage.bytes || 0),
             reservedBytes: Number(usage.reservedBytes || 0),
             objects: Number(usage.objects || 0),
@@ -90,19 +93,57 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
         });
     }, [session?.username]);
 
+    const runLoad = useCallback(async (isStale = () => false) => {
+        if (loadRef.current) return loadRef.current;
+        setBusy(true);
+        setError("");
+        const pending = load()
+            .catch((loadError) => {
+                if (!isStale()) setError(loadError.message);
+            })
+            .finally(() => {
+                loadRef.current = null;
+                if (!isStale()) setBusy(false);
+            });
+        loadRef.current = pending;
+        return pending;
+    }, [load]);
+
+    const refresh = useCallback(() => runLoad(), [runLoad]);
+    const pollStats = useCallback(() => load().catch(() => {}), [load]);
+    useStorageWatch(pollStats, { enabled: tab === "stats", intervalMs: 2000, immediate: false });
+
+    // El formulario del Worker vive en el dashboard: cambiar de tab desmonta
+    // el panel, pero no debe descartar lo que el usuario está editando.
+    const handleWorkerConfigChange = useCallback((next) => {
+        workerConfigTouched.current = true;
+        setWorkerConfig(next);
+    }, []);
+
+    const handleWorkerConfigHydrated = useCallback((saved) => {
+        if (workerConfigTouched.current) return;
+        setWorkerConfig((previous) => previous || { ...EMPTY_CONFIG, ...(saved || {}) });
+    }, []);
+
     useEffect(() => {
         if (!allowed) return undefined;
         let cancelled = false;
-        setBusy(true);
-        load()
-            .catch((loadError) => {
-                if (!cancelled) setError(loadError.message);
-            })
-            .finally(() => {
-                if (!cancelled) setBusy(false);
-            });
+        runLoad(() => cancelled);
         return () => { cancelled = true; };
-    }, [allowed, load]);
+    }, [allowed, runLoad]);
+
+    useEffect(() => {
+        if (!allowed) return undefined;
+        function onVisible() {
+            if (tab === "stats" && document.visibilityState !== "hidden") refresh();
+        }
+        document.addEventListener("visibilitychange", onVisible);
+        window.addEventListener("focus", onVisible);
+        return () => {
+            document.removeEventListener("visibilitychange", onVisible);
+            window.removeEventListener("focus", onVisible);
+        };
+    }, [allowed, tab, refresh]);
 
     useEffect(() => {
         function onKeyDown(event) {
@@ -114,13 +155,9 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
 
     if (!allowed) return null;
 
-    function refresh() {
-        if (busy) return;
-        setBusy(true);
-        setError("");
-        load()
-            .catch((refreshError) => setError(refreshError.message))
-            .finally(() => setBusy(false));
+    function handleTabChange(next) {
+        setTab(next);
+        if (next === "stats") refresh();
     }
 
     return (
@@ -128,13 +165,21 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
             <PageHeader title="Dashboard" />
             <div className={shell["body"]}>
                 <SecondaryNav items={SECTIONS} active="storage" />
-                <TabPanel tabs={TABS} active={tab} onChange={setTab}>
+                <TabPanel tabs={TABS} active={tab} onChange={handleTabChange}>
                     {error && <p className={styles["error"]}>{error}</p>}
                     {tab === "stats" && (
                         <StatsTab stats={stats} busy={busy} onRefresh={refresh} />
                     )}
-                    {tab === "worker" && <WorkerTab onNotice={onNotice} />}
-                    {tab === "buckets" && <BucketsTab />}
+                    {tab === "worker" && (
+                        <WorkerTab
+                            onNotice={onNotice}
+                            onDataChanged={refresh}
+                            config={workerConfig}
+                            onConfigChange={handleWorkerConfigChange}
+                            onConfigHydrated={handleWorkerConfigHydrated}
+                        />
+                    )}
+                    {tab === "buckets" && <BucketsTab onDataChanged={refresh} />}
                 </TabPanel>
             </div>
         </div>

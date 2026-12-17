@@ -1,6 +1,9 @@
 # Ideas del Prisma Launcher
 
-Registro de ideas y decisiones de diseño pendientes de implementar.
+Registro histórico de ideas y decisiones de diseño. El estado vigente del
+proyecto vive en `HANDOFF.md` (qué está hecho) y `RELEASE_CHECKLIST.md`
+(qué falta para el release); este documento conserva el razonamiento de
+diseño detrás de varias vistas, no el estado actual de cada una.
 
 ## Iconos estilo escritorio para mods instalados
 
@@ -135,7 +138,7 @@ En `server/Routes/launcherRoutes.js` ya existe una plantilla mock con:
 - Nombre dev: `m_devgroupname`.
 - Tab `Info`: `m_desc`, `m_downloads`, `m_ratingAverage`, `m_ratingCount`, `m_releasedate`, `m_producername`.
 - Tab `Updates`: fetch a `/api/mods/:id/versions` → `version`, `changelog`, `released_at`.
-- Tabs `Videos` y `Reviews`: placeholders vacíos.
+- Tabs `Videos` y `Reviews`: implementadas después (ver actualización al pie de esta sección).
 
 ### Integración
 - `Store.jsx` tiene estado `selectedMod`; si existe renderiza `<ModView>` en vez de la grilla/header.
@@ -143,8 +146,10 @@ En `server/Routes/launcherRoutes.js` ya existe una plantilla mock con:
 - Botón `←` en `ModView` ejecuta `onBack` → `setSelectedMod(null)`.
 
 ### Pendiente
-- Videos: subir/almacenar material promocional (requiere modelado de datos previo).
-- Reviews: sistema de valoraciones de usuarios (requiere modelado de datos previo).
-- Descarga real de archivos (el registro en `assets` y la ejecución ya están implementados).
-- Consumir `/api/mods/:id` (detalle completo) en vez del objeto legacy de la grilla.
+- Descarga e instalación reales de archivos (hoy simuladas; ver `RELEASE_CHECKLIST.md` §2).
 - Ajustes finos de espaciado/colores contra el mock una vez visto en pantalla.
+
+> Actualización 15/12/2026: las tabs Media (videos e imágenes con galería/lightbox) y
+> Reseñas (valoraciones con gauge, formulario y lista) ya están implementadas, y el detalle
+> consume `/api/mods/:id` completo (`fetchModDetail`) en vez del objeto legacy de la grilla.
+> La descarga sigue siendo la simulación de `DownloadsContext` hasta el backend real.

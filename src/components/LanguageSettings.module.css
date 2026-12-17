@@ -1,0 +1,75 @@
+.settings {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    background-color: rgba(18, 18, 17, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.blockTitle {
+    margin: 0;
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.options {
+    display: flex;
+    flex-direction: column;
+}
+
+.option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+}
+
+.option:last-child {
+    border-bottom: none;
+}
+
+.option input {
+    margin-top: 3px;
+    accent-color: var(--accent, #d9cd00);
+}
+
+.optionText strong {
+    display: block;
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.optionText small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.notice {
+    margin: 0;
+    padding: 10px 14px;
+    color: var(--c-green-4, #a8d08a);
+    background-color: var(--c-recuadro-2, #101010);
+    border: 1px solid var(--c-green-3, #4a7d3a);
+    font-size: 13px;
+}

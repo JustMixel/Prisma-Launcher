@@ -1,0 +1,10 @@
+{
+  "build": {
+    "devUrl": "http://tauri.localhost"
+  },
+  "app": {
+    "security": {
+      "devCsp": "default-src 'self'"
+    }
+  }
+}

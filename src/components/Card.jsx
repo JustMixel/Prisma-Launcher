@@ -1,44 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import testCrop from "../assets/modRender.png"
+import testCrop from "../assets/placeholders/generic-landscape.svg"
 import Highlight from "./Highlight.jsx";
 import { getUpdateLabel } from "../utils/update.js";
+import { useCountdown } from "../utils/countdown.js";
 import styles from "./Card.module.css";
 
-function formatCountdown(releasedate) {
-    if (!releasedate) {
-        return null;
-    }
-
-    const target = new Date(releasedate).getTime();
-    if (!Number.isFinite(target)) {
-        return null;
-    }
-
-    const diff = target - Date.now();
-    if (diff <= 0) {
-        return null;
-    }
-
-    const days = Math.floor(diff / 86400000);
-    const hours = Math.floor((diff % 86400000) / 3600000);
-    const minutes = Math.floor((diff % 3600000) / 60000);
-    return `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m`;
-}
-
-function Card({title, cover, publisher, producer, downloads, rating, releasedate, update, accentcolor, onClick, tokens = []})
+function Card({title, cover, publisher, producer, downloads, rating, releasedate, countdownBadge, update, accentcolor, onClick, onContextMenu, tokens = []})
 {
     const [badgeGlow, setBadgeGlow] = useState(false);
-    const [countdown, setCountdown] = useState(() => formatCountdown(releasedate));
+    const countdown = useCountdown(releasedate, countdownBadge);
     const previousCountdown = useRef(countdown);
     const coverSource = cover || testCrop;
     const updateLabel = getUpdateLabel(update);
-
-    useEffect(() => {
-        const update = () => setCountdown(formatCountdown(releasedate));
-        update();
-        const intervalId = setInterval(update, 30000);
-        return () => clearInterval(intervalId);
-    }, [releasedate]);
 
     useEffect(() => {
         if (previousCountdown.current === countdown) {
@@ -64,7 +37,7 @@ function Card({title, cover, publisher, producer, downloads, rating, releasedate
 
     return(
     <>
-        <div className={styles["our-card"]} style={accentcolor ? { "--accent": accentcolor } : undefined} onClick={onClick}>
+        <div className={styles["our-card"]} style={accentcolor ? { "--accent": accentcolor } : undefined} onClick={onClick} onContextMenu={onContextMenu}>
             <div className={styles["f-layer"]}>
                 <img src={coverSource} alt={`${title} cover`} />
             </div>

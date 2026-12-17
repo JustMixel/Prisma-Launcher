@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import prismaIcon from "../assets/prisma-icon.png";
+import ResizeHandles from "./ResizeHandles.jsx";
+import useFloatingWindow from "../hooks/useFloatingWindow.js";
 import styles from "./CustomFileDialog.module.css";
 
 const DEFAULT_FILTERS = [
@@ -14,6 +16,79 @@ const IMAGE_FILTERS = [
 ];
 
 export { IMAGE_FILTERS };
+
+const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
+
+// Tamaños de vista al estilo del Explorador de Windows. `thumb` es el lado de
+// la miniatura en píxeles; «detalles» mantiene la lista de filas.
+const VIEW_MODES = [
+    { id: "details", label: "Detalles", thumb: 20 },
+    { id: "small", label: "Iconos pequeños", thumb: 32 },
+    { id: "medium", label: "Iconos medianos", thumb: 48 },
+    { id: "large", label: "Iconos grandes", thumb: 72 },
+    { id: "xlarge", label: "Iconos extragrandes", thumb: 112 }
+];
+
+const THUMBNAIL_CACHE_LIMIT = 240;
+// Los data URLs viajan completos al webview; por encima de este tamaño la
+// miniatura cuesta más que el icono genérico.
+const MAX_THUMBNAIL_BYTES = 24 * 1024 * 1024;
+const thumbnailCache = new Map();
+
+function rememberThumbnail(path, dataUrl)
+{
+    if (thumbnailCache.size >= THUMBNAIL_CACHE_LIMIT) {
+        const oldest = thumbnailCache.keys().next().value;
+        if (oldest !== undefined) {
+            thumbnailCache.delete(oldest);
+        }
+    }
+    thumbnailCache.set(path, dataUrl);
+}
+
+function isImageEntry(entry)
+{
+    if (!entry || entry.is_dir) {
+        return false;
+    }
+    return IMAGE_EXTENSIONS.includes(String(entry.extension || "").toLowerCase());
+}
+
+function canPreviewEntry(entry)
+{
+    if (!isImageEntry(entry)) {
+        return false;
+    }
+    return !entry.size || entry.size <= MAX_THUMBNAIL_BYTES;
+}
+
+function useImageSource(path)
+{
+    const [src, setSrc] = useState(() => (path ? thumbnailCache.get(path) || null : null));
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        if (!path || thumbnailCache.has(path)) {
+            return undefined;
+        }
+        let cancelled = false;
+        invoke("read_file_as_data_url", { path })
+            .then((dataUrl) => {
+                rememberThumbnail(path, dataUrl);
+                if (!cancelled) {
+                    setSrc(dataUrl);
+                }
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setFailed(true);
+                }
+            });
+        return () => { cancelled = true; };
+    }, [path]);
+
+    return { src, failed };
+}
 
 function getParentPath(path)
 {
@@ -30,29 +105,101 @@ function getBasename(path)
     return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 }
 
-function FolderIcon()
+function FolderIcon({ size = 20 })
 {
     return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="var(--c-gold-3, #d8cd7a)" stroke="none">
+        <svg viewBox="0 0 24 24" width={size} height={size} fill="var(--c-icono-boton-1, #ffffff)" stroke="none">
             <path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6z"/>
         </svg>
     );
 }
 
-function FileIcon()
+function FileIcon({ size = 18 })
 {
     return (
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--accent, #d9cd00)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="var(--c-icono-boton-1, #ffffff)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
             <polyline points="14 2 14 8 20 8"/>
         </svg>
     );
 }
 
+// Miniatura de un archivo de imagen. La lectura del archivo se difiere hasta
+// que la miniatura entra en pantalla, y el data URL se guarda en caché para no
+// releerlo al volver a una carpeta.
+function ImageThumbnail({ entry, size })
+{
+    const hostRef = useRef(null);
+    const [visible, setVisible] = useState(false);
+    const { src, failed } = useImageSource(visible ? entry.path : null);
+
+    useEffect(() => {
+        const node = hostRef.current;
+        if (!node) {
+            return undefined;
+        }
+        if (typeof IntersectionObserver === "undefined") {
+            setVisible(true);
+            return undefined;
+        }
+        const observer = new IntersectionObserver((records) => {
+            if (records.some((record) => record.isIntersecting)) {
+                setVisible(true);
+                observer.disconnect();
+            }
+        }, { rootMargin: "160px" });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+
+    return (
+        <span
+            ref={hostRef}
+            className={styles["thumb-frame"]}
+            style={{ width: size, height: size }}
+        >
+            {src && !failed
+                ? <img className={styles["thumb-image"]} src={src} alt={entry.name} draggable={false} />
+                : <FileIcon size={Math.min(size, 24)} />}
+        </span>
+    );
+}
+
+// Vista previa grande del archivo seleccionado, con sus dimensiones reales.
+function ImagePreview({ entry })
+{
+    const { src, failed } = useImageSource(entry.path);
+    const [dimensions, setDimensions] = useState(null);
+
+    if (failed) {
+        return <p className={styles["preview-state"]}>No se pudo cargar la vista previa.</p>;
+    }
+    if (!src) {
+        return <p className={styles["preview-state"]}>Cargando vista previa…</p>;
+    }
+    return (
+        <>
+            <img
+                className={styles["preview-image"]}
+                src={src}
+                alt={entry.name}
+                draggable={false}
+                onLoad={(event) => setDimensions({
+                    width: event.currentTarget.naturalWidth,
+                    height: event.currentTarget.naturalHeight
+                })}
+            />
+            {dimensions && (
+                <p className={styles["preview-meta"]}>{dimensions.width} × {dimensions.height} px</p>
+            )}
+        </>
+    );
+}
+
 function SideIcon({ type })
 {
     const paths = {
-        desktop: <><rect x="2" y="4" width="20" height="13" rx="1"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>,
+        desktop: <><rect x="2" y="4" width="20" height="13" rx="1"/><line x1="8" y="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>,
         documents: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></>,
         downloads: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></>,
         pictures: <><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>,
@@ -68,7 +215,7 @@ function SideIcon({ type })
     );
 }
 
-function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS, selectFolders = false })
+function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS, selectFolders = false, validateSelection = null, multiple = false })
 {
     const [currentPath, setCurrentPath] = useState("");
     const [addressDraft, setAddressDraft] = useState("");
@@ -76,53 +223,27 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
     const [specialFolders, setSpecialFolders] = useState([]);
     const [drives, setDrives] = useState([]);
     const [selected, setSelected] = useState(null);
+    const [selectedPaths, setSelectedPaths] = useState([]);
     const [fileName, setFileName] = useState("");
     const [filterIndex, setFilterIndex] = useState(0);
     const [history, setHistory] = useState([]);
     const [historyIndex, setHistoryIndex] = useState(-1);
     const [loading, setLoading] = useState(false);
+    const [validating, setValidating] = useState(false);
     const [error, setError] = useState("");
-    const [position, setPosition] = useState({ x: 0, y: 0 });
-    const dragRef = useRef(null);
+    const [viewModeId, setViewModeId] = useState("medium");
+    const floating = useFloatingWindow({ initialWidth: 760, initialHeight: 520, minWidth: 460, minHeight: 320, storageKey: "file-dialog" });
+    const validatingRef = useRef(false);
     const listRef = useRef(null);
 
     const activeFilter = filters[filterIndex];
+    const viewMode = VIEW_MODES.find((mode) => mode.id === viewModeId) || VIEW_MODES[2];
+    const gridMode = viewMode.id !== "details";
+    const previewEntry = selected && !selected.is_dir && canPreviewEntry(selected) ? selected : null;
 
     useEffect(() => {
         setAddressDraft(currentPath);
     }, [currentPath]);
-
-    useEffect(() => {
-        function handleMouseMove(event) {
-            if (!dragRef.current) return;
-            const offset = dragRef.current;
-            setPosition({
-                x: event.clientX - offset.startX,
-                y: event.clientY - offset.startY
-            });
-        }
-        function handleMouseUp() {
-            dragRef.current = null;
-            document.body.style.cursor = "";
-            document.body.style.userSelect = "";
-        }
-        window.addEventListener("mousemove", handleMouseMove);
-        window.addEventListener("mouseup", handleMouseUp);
-        return () => {
-            window.removeEventListener("mousemove", handleMouseMove);
-            window.removeEventListener("mouseup", handleMouseUp);
-        };
-    }, []);
-
-    function handleDragStart(event) {
-        if (event.target.closest("button")) return;
-        dragRef.current = {
-            startX: event.clientX - position.x,
-            startY: event.clientY - position.y
-        };
-        document.body.style.cursor = "move";
-        document.body.style.userSelect = "none";
-    }
 
     useEffect(() => {
         let cancelled = false;
@@ -158,6 +279,7 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
             setEntries(items);
             setCurrentPath(path);
             setSelected(null);
+            setSelectedPaths([]);
             setFileName("");
             if (addToHistory) {
                 setHistory((previous) => [...previous.slice(0, historyIndex + 1), path]);
@@ -211,11 +333,11 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
             const target = normalizePathInput(typed);
             const navigated = await navigateTo(target);
             if (!navigated && /\.[A-Za-z0-9]+$/.test(typed)) {
-                confirm(typed);
+                await confirm(typed);
             }
             return;
         }
-        handleOpenClick();
+        await handleOpenClick();
     }
 
     function goBack()
@@ -246,6 +368,20 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
 
     function handleEntryClick(entry)
     {
+        if (multiple) {
+            if (entry.is_dir) {
+                setSelected(entry);
+                setFileName("");
+                return;
+            }
+            if (!isAllowed(entry)) {
+                return;
+            }
+            setSelectedPaths((previous) => previous.includes(entry.path)
+                ? previous.filter((path) => path !== entry.path)
+                : [...previous, entry.path]);
+            return;
+        }
         setSelected(entry);
         if (!entry.is_dir) {
             setFileName(entry.name);
@@ -258,8 +394,8 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
     {
         if (entry.is_dir) {
             navigateTo(entry.path);
-        } else if (isAllowed(entry)) {
-            confirm(entry.path);
+        } else if (!multiple && isAllowed(entry)) {
+            void confirm(entry.path);
         }
     }
 
@@ -271,43 +407,117 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
         return activeFilter.extensions.includes(entry.extension);
     }
 
-    function confirm(path)
+    async function confirm(path)
     {
         const clean = path.trim();
-        if (!clean) {
+        if (!clean || validatingRef.current) {
             return;
         }
         const fullPath = /^[A-Za-z]:[\\/]/.test(clean) ? clean : `${currentPath.replace(/[\\/]$/, "")}\\${clean}`;
+        if (typeof validateSelection === "function") {
+            validatingRef.current = true;
+            setValidating(true);
+            setError("");
+            try {
+                const validationError = await validateSelection(fullPath);
+                if (validationError) {
+                    setError(String(validationError));
+                    return;
+                }
+            } catch (validationError) {
+                setError(String(validationError));
+                return;
+            } finally {
+                validatingRef.current = false;
+                setValidating(false);
+            }
+        }
+        setError("");
         onSelect(fullPath);
     }
 
-    function handleOpenClick()
+    async function confirmMultiple()
     {
+        if (selectedPaths.length === 0 || validatingRef.current) {
+            return;
+        }
+        if (typeof validateSelection === "function") {
+            validatingRef.current = true;
+            setValidating(true);
+            setError("");
+            try {
+                for (const path of selectedPaths) {
+                    const validationError = await validateSelection(path);
+                    if (validationError) {
+                        setError(String(validationError));
+                        return;
+                    }
+                }
+            } catch (validationError) {
+                setError(String(validationError));
+                return;
+            } finally {
+                validatingRef.current = false;
+                setValidating(false);
+            }
+        }
+        setError("");
+        onSelect([...selectedPaths]);
+    }
+
+    async function handleOpenClick()
+    {
+        if (multiple) {
+            await confirmMultiple();
+            return;
+        }
+
         if (selectFolders) {
             const typed = fileName.trim();
             const target = selected?.is_dir ? selected.path : (typed || currentPath);
-            confirm(target);
+            await confirm(target);
             return;
         }
 
         if (selected && !selected.is_dir) {
-            confirm(selected.path);
+            await confirm(selected.path);
             return;
         }
-        confirm(fileName);
+        await confirm(fileName);
     }
 
     const visibleEntries = entries.filter((entry) => isAllowed(entry) || entry.is_dir);
+    const isSelectedEntry = (entry) => (multiple
+        ? selectedPaths.includes(entry.path)
+        : selected?.path === entry.path);
+
+    function renderEntryIcon(entry, size)
+    {
+        if (entry.is_dir) {
+            return <FolderIcon size={size} />;
+        }
+        if (canPreviewEntry(entry)) {
+            return <ImageThumbnail key={entry.path} entry={entry} size={size} />;
+        }
+        return <FileIcon size={size} />;
+    }
 
     return (
         <div className={styles["overlay"]} onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
-            <div className={styles["dialog"]} role="dialog" aria-modal="true" style={{ transform: `translate(${position.x}px, ${position.y}px)` }}>
-                <div className={styles["title-bar"]} onMouseDown={handleDragStart}>
+            <div
+                ref={floating.panelRef}
+                className={styles["dialog"]}
+                role="dialog"
+                aria-modal="true"
+                style={floating.style}
+            >
+                <ResizeHandles onResizeStart={floating.startResize} />
+                <div className={styles["title-bar"]} onPointerDown={floating.startDrag}>
                     <div className={styles["title-left"]}>
                         <div className={styles["app-logo"]}>
                             <img src={prismaIcon} alt="Prisma Studios" />
                         </div>
-                        <span>{title}</span>
+                        <span className={styles["title-text"]}>{title}</span>
                     </div>
                     <button className={styles["close-btn"]} onClick={onCancel} aria-label="Cerrar">✕</button>
                 </div>
@@ -335,6 +545,18 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                             aria-label="Ruta de la carpeta"
                         />
                     </div>
+                    <label className={styles["view-control"]} title="Tamaño de los elementos">
+                        <span>Vista</span>
+                        <select
+                            value={viewModeId}
+                            onChange={(event) => setViewModeId(event.target.value)}
+                            aria-label="Tamaño de los elementos"
+                        >
+                            {VIEW_MODES.map((mode) => (
+                                <option key={mode.id} value={mode.id}>{mode.label}</option>
+                            ))}
+                        </select>
+                    </label>
                 </div>
 
                 <div className={styles["body"]}>
@@ -354,7 +576,7 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         </div>
                         <div className={styles["sidebar-group"]}>
                             <p className={styles["sidebar-heading"]}>Este equipo</p>
-                            <button className={styles["sidebar-item"]} onClick={() => navigateTo("") }>
+                            <button className={styles["sidebar-item"]} onClick={() => navigateTo("")}>
                                 <SideIcon type="pc" />
                                 <span>Este equipo</span>
                             </button>
@@ -371,37 +593,94 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         </div>
                     </aside>
 
-                    <div className={styles["file-list"]} ref={listRef} tabIndex={0}>
+                    <div
+                        className={gridMode ? styles["file-grid"] : styles["file-list"]}
+                        ref={listRef}
+                        tabIndex={0}
+                        style={gridMode ? { "--thumb-size": `${viewMode.thumb}px` } : undefined}
+                    >
                         {loading && <p className={styles["list-state"]}>Cargando...</p>}
                         {!loading && error && <p className={styles["list-error"]}>{error}</p>}
                         {!loading && !error && visibleEntries.length === 0 && (
                             <p className={styles["list-state"]}>Esta carpeta está vacía.</p>
                         )}
-                        {!loading && visibleEntries.map((entry) => (
+                        {!loading && !error && !gridMode && visibleEntries.map((entry) => (
                             <button
                                 key={entry.path}
-                                className={`${styles["file-row"]} ${selected?.path === entry.path ? styles["file-selected"] : ""} ${!isAllowed(entry) ? styles["file-disabled"] : ""}`}
-                                onClick={() => handleEntryClick(entry)}
+                                className={`${styles["file-row"]} ${isSelectedEntry(entry) ? styles["file-selected"] : ""} ${!isAllowed(entry) ? styles["file-disabled"] : ""}`}
+                                onClick={(event) => {
+                                    if (event.detail > 1) {
+                                        return;
+                                    }
+                                    handleEntryClick(entry);
+                                }}
                                 onDoubleClick={() => handleEntryDoubleClick(entry)}
                             >
-                                <span className={styles["file-icon"]}>{entry.is_dir ? <FolderIcon /> : <FileIcon />}</span>
+                                <span className={styles["file-icon"]}>{renderEntryIcon(entry, 20)}</span>
                                 <span className={styles["file-name"]}>{entry.name}</span>
+                                {multiple && !entry.is_dir && (
+                                    <span className={styles["file-check"]} aria-hidden="true">
+                                        {selectedPaths.includes(entry.path) ? "✓" : ""}
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                        {!loading && !error && gridMode && visibleEntries.map((entry) => (
+                            <button
+                                key={entry.path}
+                                className={`${styles["file-tile"]} ${isSelectedEntry(entry) ? styles["file-selected"] : ""} ${!isAllowed(entry) ? styles["file-disabled"] : ""}`}
+                                title={entry.name}
+                                onClick={(event) => {
+                                    if (event.detail > 1) {
+                                        return;
+                                    }
+                                    handleEntryClick(entry);
+                                }}
+                                onDoubleClick={() => handleEntryDoubleClick(entry)}
+                            >
+                                <span className={styles["file-thumb"]}>
+                                    {renderEntryIcon(entry, viewMode.thumb)}
+                                </span>
+                                <span className={styles["file-tile-name"]}>{entry.name}</span>
+                                {multiple && !entry.is_dir && (
+                                    <span className={styles["file-tile-check"]} aria-hidden="true">
+                                        {selectedPaths.includes(entry.path) ? "✓" : ""}
+                                    </span>
+                                )}
                             </button>
                         ))}
                     </div>
+
+                    {previewEntry && (
+                        <aside className={styles["preview-pane"]} aria-label="Vista previa">
+                            <p className={styles["preview-title"]}>{previewEntry.name}</p>
+                            <ImagePreview key={previewEntry.path} entry={previewEntry} />
+                        </aside>
+                    )}
                 </div>
 
                 <div className={styles["bottom"]}>
-                    <label className={styles["bottom-field"]}>
-                        {selectFolders ? "Carpeta:" : "Nombre de archivo:"}
-                        <input
-                            type="text"
-                            value={fileName}
-                            onChange={(event) => setFileName(event.target.value)}
-                            onKeyDown={handleNameKeyDown}
-                            placeholder={selectFolders ? "Selecciona una carpeta" : "Archivo o ruta (Enter para navegar)"}
-                        />
-                    </label>
+                    {multiple ? (
+                        <div className={styles["bottom-field"]}>
+                            Archivos:
+                            <span className={styles["multi-count"]}>
+                                {selectedPaths.length === 0
+                                    ? "Selecciona uno o varios archivos"
+                                    : `${selectedPaths.length} archivo(s) seleccionado(s)`}
+                            </span>
+                        </div>
+                    ) : (
+                        <label className={styles["bottom-field"]}>
+                            {selectFolders ? "Carpeta:" : "Nombre de archivo:"}
+                            <input
+                                type="text"
+                                value={fileName}
+                                onChange={(event) => setFileName(event.target.value)}
+                                onKeyDown={handleNameKeyDown}
+                                placeholder={selectFolders ? "Selecciona una carpeta" : "Archivo o ruta (Enter para navegar)"}
+                            />
+                        </label>
+                    )}
                     {!selectFolders && (
                         <label className={styles["bottom-field"]}>
                             Tipo:
@@ -413,8 +692,8 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         </label>
                     )}
                     <div className={styles["bottom-actions"]}>
-                        <button className={styles["open-btn"]} onClick={handleOpenClick}>
-                            {selectFolders ? "Seleccionar" : "Abrir"}
+                        <button className={styles["open-btn"]} onClick={handleOpenClick} disabled={validating || (multiple && selectedPaths.length === 0)}>
+                            {validating ? "Validando…" : multiple ? "Agregar" : selectFolders ? "Seleccionar" : "Abrir"}
                         </button>
                         <button className={styles["cancel-btn"]} onClick={onCancel}>Cancelar</button>
                     </div>
@@ -424,4 +703,4 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
     );
 }
 
-export default CustomFileDialog
+export default CustomFileDialog;

@@ -17,19 +17,23 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    background-color: rgba(20, 19, 19, 0.75);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 50%;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
     cursor: pointer;
     backdrop-filter: blur(6px);
     transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .back-btn:hover {
-    background-color: rgba(45, 44, 43, 0.9);
-    border-color: rgba(255, 255, 255, 0.4);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
+.back-btn svg {
+    color: var(--c-icono-boton-1, #ffffff);
+}
+
 
 .back-btn:active {
     transform: scale(0.94);
@@ -121,19 +125,26 @@
 
 .input,
 .textarea {
-    background-color: var(--c-gris-4, #1e1e1e);
-    border: 1px solid var(--c-gris-9, #3a3a3a);
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
     border-radius: 4px;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-caja-texto-3, #f0f0f0);
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
     padding: 9px 11px;
     font-family: Bahnschrift, sans-serif;
     font-size: 14px;
     outline: none;
 }
 
+.input::placeholder,
+.textarea::placeholder {
+    color: var(--c-caja-texto-4, #777777);
+}
+
 .input:focus,
 .textarea:focus {
-    border-color: var(--accent, #d9cd00);
+    background-color: var(--c-caja-texto-5, #1e1e1e);
+    border-color: var(--c-caja-texto-6, #777777);
 }
 
 .textarea {
@@ -151,10 +162,10 @@
 }
 
 .browse-btn {
-    background-color: var(--c-gris-9, #3a3a3a);
-    border: 1px solid var(--c-gris-10, #555555);
+    background-color: var(--c-boton-5, #2b2b3a);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 4px;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
     padding: 9px 16px;
     font-family: Bahnschrift, sans-serif;
     font-size: 14px;
@@ -163,8 +174,8 @@
 }
 
 .browse-btn:hover {
-    background-color: var(--c-gris-9, #3a3a3a);
-    border-color: var(--c-gris-12, #9a9a9a);
+    background-color: var(--c-boton-6, #33333f);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
 
 .cover-row {
@@ -177,10 +188,10 @@
 }
 
 .cover-btn {
-    background-color: var(--c-gris-9, #3a3a3a);
-    border: 1px solid var(--c-gris-10, #555555);
+    background-color: var(--c-boton-5, #2b2b3a);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 4px;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
     padding: 9px 16px;
     font-family: Bahnschrift, sans-serif;
     font-size: 14px;
@@ -189,23 +200,23 @@
 }
 
 .cover-btn:hover {
-    background-color: var(--c-gris-9, #3a3a3a);
-    border-color: var(--c-gris-12, #9a9a9a);
+    background-color: var(--c-boton-6, #33333f);
+    border-color: var(--c-boton-3, #f0f0f0);
 }
 
 .cover-clear {
     width: 34px;
-    background-color: transparent;
-    border: 1px solid var(--c-gris-10, #555555);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 4px;
-    color: var(--c-gris-14, #d0d0d0);
+    color: var(--c-boton-7, #ff5a5a);
     font-size: 14px;
     cursor: pointer;
 }
 
 .cover-clear:hover {
-    background-color: var(--c-red-5, #7a2020);
-    border-color: var(--c-red-2, #e07878);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-7, #ff5a5a);
 }
 
 .cover-path {
@@ -233,17 +244,30 @@
 
 .cancel-btn {
     background: transparent;
-    border: 1px solid var(--c-gris-11, #777777);
-    color: var(--c-gris-14, #d0d0d0);
+    border: 1px solid var(--c-boton-7, #ff5a5a);
+    color: var(--c-boton-7, #ff5a5a);
 }
 
 .submit-btn {
-    background-color: var(--accent, #d9cd00);
-    border: none;
-    color: var(--c-gris-4, #1e1e1e);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    color: var(--c-boton-8, #a8d08a);
     font-weight: 700;
 }
 
 .submit-btn:hover {
-    background-color: var(--c-accent-claro, #f0e033);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-8, #a8d08a);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.form-row .input[type="color"] {
+    height: 42px;
+    padding: 4px;
+    cursor: pointer;
 }

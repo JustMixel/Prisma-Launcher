@@ -1,0 +1,153 @@
+import { readFileSync } from "node:fs";
+import { DICTIONARIES, LANGUAGES, normalizeLanguage, translate } from "../src/utils/i18n.js";
+import { FEATURE_ROLE_COMBO_ENABLED } from "../src/utils/roles.js";
+
+let failed = false;
+
+function record(name, ok, detail = null) {
+    console.log(`${ok ? "ok" : "FAIL"} ${name}`);
+    if (!ok) {
+        if (detail) console.log(`   ${detail}`);
+        failed = true;
+    }
+}
+
+function source(relativePath) {
+    return readFileSync(new URL(relativePath, import.meta.url), "utf8");
+}
+
+const app = source("../src/App.jsx");
+const configuration = source("../src/components/Configuration.jsx");
+const creator = source("../src/components/Creator.jsx");
+const languageSettings = source("../src/components/LanguageSettings.jsx");
+const workerAuth = source("../worker/src/auth.js");
+const workerConfig = source("../worker/config.js");
+const baseKeys = Object.keys(DICTIONARIES["es"]).sort();
+
+record("los idiomas registrados tienen diccionario completo y con paridad de claves",
+    LANGUAGES.map((entry) => entry.value).join(",") === "es,en,pt,fr,de,it,ru,ja,ko,zh-Hans,zh-Hant,pl,tr,nl,ar"
+    && LANGUAGES.every((entry) => {
+        const keys = Object.keys(DICTIONARIES[entry.value] || {}).sort();
+        return keys.join("\n") === baseKeys.join("\n");
+    }));
+
+record("hay un único español, neutral, rotulado simplemente «Español»",
+    LANGUAGES.filter((entry) => entry.value.startsWith("es")).length === 1
+    && LANGUAGES[0].value === "es"
+    && LANGUAGES[0].label === "Español"
+    && translate("es", "lang.sample").includes("Puedes")
+    && translate("es", "config.workshop") === "Carpetas Workshop"
+    && translate("es", "pcn.testing") === "Mods que estás probando"
+    && translate("en", "nav.home") === "Desktop"
+    && translate("en", "nav.configuration") === "Settings");
+
+record("todos los tabs del sidebar se traducen al idioma activo, sin mezcla",
+    translate("es", "nav.store") === "Tienda"
+    && translate("es", "nav.library") === "Biblioteca"
+    && translate("es", "nav.creator") === "Prisma Creator Network"
+    && translate("de", "nav.creator") === "Prisma Creator Network"
+    && translate("es", "nav.downloads") === "Descargas"
+    && translate("en", "nav.store") === "Store"
+    && translate("en", "nav.library") === "Library"
+    && translate("pt", "nav.store") === "Loja"
+    && translate("pt", "nav.dashboard") === "Painel"
+    && translate("fr", "nav.store") === "Boutique"
+    && translate("fr", "nav.library") === "Bibliothèque"
+    && translate("de", "nav.store") === "Shop"
+    && translate("de", "nav.library") === "Bibliothek"
+    && translate("it", "nav.store") === "Negozio"
+    && translate("ru", "nav.store") === "Магазин"
+    && translate("ja", "nav.store") === "ストア"
+    && translate("zh-Hans", "nav.store") === "商店"
+    && translate("pl", "nav.store") === "Sklep"
+    && translate("tr", "nav.store") === "Mağaza"
+    && translate("nl", "nav.store") === "Winkel"
+    && translate("ar", "nav.store") === "المتجر"
+    && LANGUAGES.every((entry) => ["nav.home", "nav.store", "nav.library", "nav.downloads", "nav.dashboard", "nav.configuration", "nav.creator"]
+        .every((key) => typeof translate(entry.value, key) === "string" && translate(entry.value, key) !== key)));
+
+record("los idiomas ampliados usan nombre nativo y traducen sin caer al español",
+    LANGUAGES.find((entry) => entry.value === "pt")?.label === "Português"
+    && LANGUAGES.find((entry) => entry.value === "ja")?.label === "日本語"
+    && LANGUAGES.find((entry) => entry.value === "zh-Hans")?.label === "简体中文"
+    && LANGUAGES.find((entry) => entry.value === "zh-Hant")?.label === "繁體中文"
+    && LANGUAGES.find((entry) => entry.value === "ar")?.label === "العربية"
+    && translate("pt", "nav.configuration") === "Configuração"
+    && translate("fr", "nav.downloads") === "Téléchargements"
+    && translate("de", "config.idiomas") === "Sprachen"
+    && translate("it", "pcn.welcome", { name: "dev" }) === "Benvenuto, dev!"
+    && translate("ru", "config.title") === "Настройки"
+    && translate("ja", "nav.configuration") === "設定"
+    && translate("ko", "config.idiomas") === "언어"
+    && translate("zh-Hans", "nav.downloads") === "下载"
+    && translate("zh-Hant", "nav.downloads") === "下載"
+    && translate("pl", "nav.home") === "Pulpit"
+    && translate("tr", "nav.home") === "Masaüstü"
+    && translate("nl", "config.apariencia") === "Uiterlijk"
+    && translate("ar", "nav.home") === "سطح المكتب"
+    && translate("ar", "config.idiomas") === "اللغات");
+
+record("translate interpola parámetros y las preferencias viejas migran al español único",
+    translate("en", "pcn.welcome", { name: "dev" }) === "Welcome, dev!"
+    && translate("es", "pcn.welcome", { name: "dev" }) === "Bienvenido, dev"
+    && normalizeLanguage("xx") === "es"
+    && normalizeLanguage("") === "es"
+    && normalizeLanguage("es-es") === "es"
+    && normalizeLanguage("es-latam") === "es"
+    && normalizeLanguage("es-neutral") === "es"
+    && translate("es-latam", "nav.store") === "Tienda");
+
+record("arranque, primer uso, duración y descarga también salen del diccionario",
+    translate("es", "boot.loading") === "Iniciando Prisma Launcher…"
+    && translate("en", "boot.retry") === "Retry"
+    && translate("de", "duration.7d") === "7 Tage"
+    && translate("fr", "download.defaultOption") === "Dossier Workshop par défaut"
+    && translate("es", "download.title", { modsfx: " Syndicate" }) === "¿Dónde descargar Syndicate?"
+    && translate("ar", "common.cancel") === "إلغاء"
+    && app.includes('t("boot.loading")')
+    && app.includes('t("boot.errorTitle")')
+    && source("../src/components/FirstRunSetup.jsx").includes('t("firstrun.placeholder")')
+    && source("../src/components/DurationPicker.jsx").includes("duration.${preset.key}")
+    && source("../src/components/DownloadLocationDialog.jsx").includes('t("download.hint")')
+    && source("../src/utils/terms.js").includes("EXTRA_TERMS_UI"));
+
+record("la navegación, la configuración y el PCN consumen el diccionario",
+    app.includes('t("nav.home")')
+    && app.includes('t("nav.creator")')
+    && app.includes('t("common.loading")')
+    && configuration.includes('{ key: "idiomas", label: t("config.idiomas") }')
+    && configuration.includes("{t(\"config.subtitle\")}")
+    && configuration.includes("{t(`nav.${tab}`)}")
+    && creator.includes('t("pcn.welcome", { name: session.displayName })')
+    && creator.includes('t("common.searchSection")')
+    && creator.includes('sectionToggle("ownMods", t("pcn.ownMods"))'));
+
+record("la tab Idiomas persiste la preferencia y avisa en vivo",
+    languageSettings.includes("writeSetting(SETTINGS_KEYS.language, value)")
+    && languageSettings.includes("LANGUAGE_CHANGED_EVENT")
+    && languageSettings.includes('translate(entry.value, "lang.sample")')
+    && source("../src/utils/settings.js").includes('language: "prisma-language"')
+    && source("../src/utils/settings.js").includes('[SETTINGS_KEYS.language]: "es"'));
+
+record("el selector de rol está activo pero gateado a Fundador en UI y Worker",
+    FEATURE_ROLE_COMBO_ENABLED === true
+    && workerConfig.includes("FEATURE_ROLE_COMBO_ENABLED = true")
+    && configuration.includes("FEATURE_ROLE_COMBO_ENABLED ? (")
+    && configuration.includes('configTab === "dev" && founder')
+    && workerAuth.includes('normalizeRole(founderPayload.role) !== "Founder"')
+    && (() => {
+        const client = source("../src/utils/fileserver/tigrisClient.js");
+        const slice = client.slice(client.indexOf("export async function selectStorageRole"), client.indexOf("export async function storageSession"));
+        return slice.includes('"/api/auth/select-role"') && !slice.includes("auth: false");
+    })());
+
+record("la foto de perfil por defecto es la silueta clásica, no la de prueba",
+    app.includes('import defaultAvatar from "./assets/default-avatar.svg"')
+    && app.includes("profilePicture || defaultAvatar")
+    && !app.includes("pfp-test"));
+
+if (failed) {
+    process.exit(1);
+}
+
+console.log("i18n ok");

@@ -23,6 +23,26 @@ function permanentUrl(env, request, publicId) {
     return `${base}/mods/${publicId}/download`;
 }
 
+async function failDistributed(repository, provider, session, reason) {
+    const shards = await repository.listDistributedShards(session.distributed_object_id);
+    for (const shard of shards) {
+        if (!["active", "verifying"].includes(shard.status)) continue;
+        try {
+            await provider.abortMultipart(shard.storage_account_id, {
+                key: shard.object_key,
+                providerUploadId: shard.provider_upload_id
+            });
+        } catch {}
+    }
+    try {
+        await repository.releaseDistributedReservations(shards.map((shard) => shard.id));
+    } catch {}
+    for (const shard of shards) {
+        await repository.setUploadStatus(shard.id, "failed", { failureReason: reason });
+    }
+    await repository.setDistributedObjectStatus(session.public_id, "failed", { failureReason: reason });
+}
+
 function parseCompletedParts(value) {
     if (!Array.isArray(value)) throw notFound("Falta la lista de partes completadas.");
     const parts = value.map((item) => {
@@ -237,6 +257,51 @@ export async function handleUploads(request, env, repository, provider, pathname
                 throw conflict("Una parte no fue firmada por el backend para esta subida.");
             }
         }
+        if (session.distributed_object_id) {
+            await repository.setUploadStatus(uploadId, "verifying");
+            try {
+                await provider.completeMultipart(session.storage_account_id, {
+                    key: session.object_key,
+                    providerUploadId: session.provider_upload_id,
+                    parts
+                });
+                const verification = await provider.verifyDownload({
+                    storage_account_id: session.storage_account_id,
+                    object_key: session.object_key,
+                    file_name: session.file_name,
+                    content_type: session.content_type
+                });
+                if (!verification.ok || verification.bytesRead !== 1) {
+                    throw conflict("Tigris no sirvió el fragmento completado.");
+                }
+                const storedBytes = Array.from(stored.values()).reduce(
+                    (total, part) => total + Number(part.size_bytes || 0),
+                    0
+                );
+                if (storedBytes !== Number(session.size_bytes)) {
+                    throw conflict("El tamaño remoto del fragmento no coincide con la reserva.");
+                }
+            } catch (error) {
+                try {
+                    await provider.deleteObject(session.storage_account_id, session.object_key);
+                } catch {}
+                await failDistributed(repository, provider, session, "shard-verification");
+                throw error;
+            }
+            await repository.setUploadStatus(uploadId, "verified", {
+                completedAt: new Date().toISOString()
+            });
+            return json(request, env, {
+                duplicate: false,
+                distributed: true,
+                publicId: session.public_id,
+                shardIndex: Number(session.shard_index),
+                sizeBytes: Number(session.size_bytes),
+                sha256: session.sha256,
+                integrity: "verified-shard"
+            });
+        }
+
         await repository.setUploadStatus(uploadId, "verifying");
         await provider.completeMultipart(session.storage_account_id, {
             key: session.object_key,
@@ -302,6 +367,22 @@ export async function handleUploads(request, env, repository, provider, pathname
     }
 
     if (action === "abort" && request.method === "POST") {
+        if (session.distributed_object_id) {
+            if (["completed", "aborted"].includes(session.status)) {
+                return json(request, env, { ok: true, status: session.status });
+            }
+            const object = await repository.getDistributedObject(session.public_id, null);
+            if (object && object.status === "available") {
+                throw conflict("El objeto distribuido ya está publicado.");
+            }
+            await failDistributed(repository, provider, session, "cancelled");
+            return json(request, env, {
+                ok: true,
+                status: "aborted",
+                distributed: true,
+                publicId: session.public_id
+            });
+        }
         if (["completed", "aborted"].includes(session.status)) {
             return json(request, env, { ok: true, status: session.status });
         }
@@ -323,6 +404,10 @@ export async function handleUploads(request, env, repository, provider, pathname
         return json(request, env, {
             uploadId,
             publicId: session.public_id,
+            distributed: Boolean(session.distributed_object_id),
+            shardIndex: session.shard_index === null || session.shard_index === undefined
+                ? null
+                : Number(session.shard_index),
             status: session.status,
             totalParts: Number(session.total_parts),
             signedParts: parts.length,

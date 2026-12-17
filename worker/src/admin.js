@@ -39,6 +39,8 @@ function publicAccount(account, credential) {
         availableBytes: Math.max(0, capacityBytes - usedBytes - reservedBytes),
         status: account.status,
         notes: account.notes || "",
+        createdAt: account.created_at,
+        updatedAt: account.updated_at,
         inventory: {
             bytes: Number(account.inventory_bytes || 0),
             objects: Number(account.inventory_objects || 0),
@@ -92,6 +94,37 @@ export async function handleAdmin(request, env, repository, provider, pathname, 
             inventoryObjects: 0
         });
         return json(request, env, { accounts: snapshot, totals });
+    }
+
+    // Safe-check del namespace global de Tigris antes de gastar un alta.
+    // Usa una credencial activa del pool para firmar HeadBucket: 404 es libre,
+    // 403/200 es ocupado (propio o ajeno). No expone credenciales.
+    if (pathname === "/api/admin/bucket-name-status" && request.method === "GET") {
+        const bucket = String(new URL(request.url).searchParams.get("bucket") || "").trim();
+        if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) {
+            throw badRequest("El nombre de bucket no es válido.");
+        }
+        const donors = (await repository.listAccounts())
+            .filter((account) => String(account.status || "") === "active")
+            .sort((left, right) =>
+                String(right.created_at || "").localeCompare(String(left.created_at || "")))
+            .slice(0, 5);
+        let result = { status: "unknown", httpStatus: 0 };
+        for (const account of donors) {
+            const credential = await repository.getCredentials(account.id);
+            if (!credential || credential.status !== "active") continue;
+            try {
+                result = await provider.headBucket(account.id, bucket);
+            } catch {
+                continue;
+            }
+            if (result.status !== "unknown") break;
+        }
+        return json(request, env, {
+            bucket,
+            status: result.status,
+            httpStatus: Number(result.httpStatus || 0)
+        });
     }
 
     if (pathname === "/api/admin/audit" && request.method === "GET") {

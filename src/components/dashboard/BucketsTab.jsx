@@ -1,5 +1,5 @@
 import PrismaBucketsManager from "../PrismaBucketsManager.jsx";
 
-export default function BucketsTab() {
-    return <PrismaBucketsManager />;
+export default function BucketsTab({ onDataChanged }) {
+    return <PrismaBucketsManager onDataChanged={onDataChanged} />;
 }

@@ -1,0 +1,51 @@
+PRISMA LAUNCHER - TERMS OF SERVICE
+
+Document version: 2026-12-14
+
+Read this full document before accepting. By clicking "Accept" you confirm that you understood it and accept its conditions. If you do not agree, click "Decline": the launcher will close and no additional component will be installed.
+
+1. Purpose of the service
+
+Prisma Launcher is a desktop application that lets you discover, download, organize and run mods, and publish and share community-created content in the Prisma Creator Network (PCN). The service is provided through servers connected to the launcher (realms); each realm may be operated by Prisma Studios or by authorized third parties, and your account and activity are processed in the realm you choose. Files you publish (packages, images, media, DLCs) are stored in the service's file server so they can be distributed, and the database keeps the permanent link and its metadata. Mods are works of their respective authors and are additionally governed by the conditions each author sets.
+
+2. Account and personal use
+
+To publish, comment, review, follow other users or use PCN features you need an account registered in the realm: username, email and password. The account starts pending verification: while your email is unverified you may comment, review and follow, but you may not create projects, versions, media or DLCs in the PCN. Once you verify your email, your account is activated for all features. You are responsible for the activity performed from your session and for keeping your credentials and your session on the device confidential. Do not share your account or impersonate another person.
+
+3. Community content
+
+Whoever publishes a mod, an image, a video, an update or a review keeps ownership of their work and declares having the rights needed to distribute it. Publishing unlawful, malicious content or content that infringes third-party rights is prohibited, including material that sexualizes minors. Moderation may remove or hide content, apply per-action restrictions with independent expiry (publish, comment, create groups, invite, publish as group), and suspend accounts or groups when there is a credible report or a breach of these terms; moderation actions are recorded for traceability.
+
+4. Third-party downloads and execution
+
+Mods run with your Windows user permissions. The launcher verifies the integrity of downloaded files (size and SHA-256 when the catalog publishes them) and applies updates as patches over the existing installation, but it cannot guarantee the behaviour of third-party code. Only run content from authors you trust and keep backups of your saves and files.
+
+5. Additional content and updates
+
+Version updates, media publications and additional content (DLCs) may be distributed separately from the mod's main version. Installing an update overwrites the files included in the patch and keeps the ones it does not include, including your visual customizations, unless you explicitly request otherwise. Uninstalling a mod or DLC deletes its installed folder and its local record.
+
+6. Data and privacy
+
+The launcher stores your name, preferences and library record on the device where it is installed; storage credentials are kept encrypted in the system secure store (Stronghold) and playtime is recorded locally. The data needed for the service to work (account, published content, PCN activity and moderation records) is sent to the realm you choose; when that realm is operated by a third party, your data is processed under that operator's conditions in addition to these terms. Published files are stored in the service's file server. Your passwords are stored hashed on the server: the server never stores your password in plain text. We do not sell your personal data to third parties.
+
+7. Intellectual property
+
+The name, logos and graphic elements belonging to Prisma Launcher belong to Prisma Studios. Third-party trademarks and works belong to their owners. No license over them is granted by merely using the launcher. By publishing content in the PCN you keep your ownership and grant the service the license needed to store it, distribute it and show it to other users in the operation of the service itself.
+
+8. Availability and changes
+
+The service may be interrupted for maintenance, technical causes or by provider decision, and a specific realm may become unavailable. These terms may be updated: when the document version changes, you will be asked to accept again before continuing.
+
+9. Limitation of liability
+
+The launcher is provided "as is", without warranties of availability or fitness for a particular purpose. To the extent permitted by law, Prisma Studios is not liable for damages arising from the use of third-party content, loss of files or interruption of the service.
+
+10. Suspension and termination
+
+Breaching these terms may lead to temporary or permanent restrictions on specific actions (publish, comment, create groups, invite, publish as group), suspension of the account or group, and removal of the affected content, depending on severity and repetition. You may request your account closure at the contact address; doing so will delete your account data and your published content will be removed or anonymized as appropriate.
+
+11. Acceptance
+
+Accepting this document is required to use the launcher. You may withdraw acceptance at any time by closing the application and requesting deletion of your local data and account.
+
+Contact: soporte@prismastudios.example

@@ -1,61 +1,249 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useDownloads } from "./context/DownloadsContext.jsx";
 import { DownloadsProvider } from "./context/DownloadsContext.jsx";
+import { NotificationsProvider } from "./context/NotificationsContext.jsx";
+import Toasts from "./components/Toasts.jsx";
 import appBase from "./assets/app-base.png";
-import pfpTest from "./assets/pfp-test.png";
-import Store from "./components/Store.jsx";
+import defaultAvatar from "./assets/default-avatar.svg";
 import Home from "./components/Home.jsx";
-import Downloads from "./components/Downloads.jsx";
-import Library from "./components/Library.jsx";
-import Configuration, { readStoredPicture } from "./components/Configuration.jsx";
-import Creator from "./components/Creator.jsx";
-import PrismaDashboardManager from "./components/PrismaDashboardManager.jsx";
+const Store = lazy(() => import("./components/Store.jsx"));
+const Downloads = lazy(() => import("./components/Downloads.jsx"));
+const Library = lazy(() => import("./components/Library.jsx"));
+const Configuration = lazy(() => import("./components/Configuration.jsx"));
+const Creator = lazy(() => import("./components/Creator.jsx"));
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
+import { useLanguage } from "./hooks/useLanguage.js";
+import { consumeReturnToConnection } from "./utils/serverConnection.js";
+import CustomFileDialog, { IMAGE_FILTERS } from "./components/CustomFileDialog.jsx";
+const PrismaDashboardManager = lazy(() => import("./components/PrismaDashboardManager.jsx"));
 import FirstRunSetup from "./components/FirstRunSetup.jsx";
+import TermsOfService from "./components/TermsOfService.jsx";
 import { SETTINGS_KEYS, TABS, readSetting, writeSetting } from "./utils/settings.js";
-import { getSession } from "./utils/session.js";
-import { canOpenDashboard, normalizedRole } from "./utils/roles.js";
-import { selectStorageRole } from "./utils/fileserver/storageManager.js";
+import { getSession, onSessionChange } from "./utils/session.js";
+import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, normalizedRole, resolveEffectiveRole, roleLabel } from "./utils/roles.js";
+import { readStoredPicture, writeStoredPicture } from "./utils/profilePicture.js";
+import { validateProfileImage } from "./utils/profileAssets.js";
+import { mapApiError, updateProfile } from "./utils/creatorApi.js";
+import { selectStorageRole, storageSession } from "./utils/fileserver/storageManager.js";
 import { parseColorOverrides, parseGradient, lightenHex } from "./utils/colors.js";
+import { parseSavedThemes } from "./utils/themeLibrary.js";
+import { TERMS_VERSION, hasAcceptedCurrentTerms, resolveTermsLanguage } from "./utils/terms.js";
+import { buildFontStack, parseStoredFont } from "./utils/fonts.js";
+import { buildFilterStylesheet, parseFilterList } from "./utils/visualFilters.js";
 import "./App.css";
 
 const SETTINGS_STATE_KEYS = {
   [SETTINGS_KEYS.backgroundType]: "backgroundType",
   [SETTINGS_KEYS.accentColor]: "accentColor",
+  [SETTINGS_KEYS.themeColor]: "themeColor",
   [SETTINGS_KEYS.customBackgroundColor]: "customBackgroundColor",
   [SETTINGS_KEYS.customBackgroundImage]: "customBackgroundImage",
   [SETTINGS_KEYS.customGradient]: "customGradient",
   [SETTINGS_KEYS.colorOverrides]: "colorOverrides",
+  [SETTINGS_KEYS.savedThemes]: "savedThemes",
   [SETTINGS_KEYS.modsPath]: "modsPath",
   [SETTINGS_KEYS.rememberTab]: "rememberTab",
   [SETTINGS_KEYS.startupTab]: "startupTab",
-  [SETTINGS_KEYS.activeRole]: "activeRole"
+  [SETTINGS_KEYS.activeRole]: "activeRole",
+  [SETTINGS_KEYS.uiFont]: "uiFont",
+  [SETTINGS_KEYS.customFilters]: "customFilters",
+  [SETTINGS_KEYS.activeFilterId]: "activeFilterId",
+  [SETTINGS_KEYS.desktopModIconSize]: "desktopModIconSize",
+  [SETTINGS_KEYS.desktopFolderIconSize]: "desktopFolderIconSize",
+  [SETTINGS_KEYS.hoverImageEnabled]: "hoverImageEnabled",
+  [SETTINGS_KEYS.hoverMusicEnabled]: "hoverMusicEnabled"
 };
+
+// Memoria de scroll por vista: la posición dentro de cada tab (y de cada
+// sub-tab de Configuración) sobrevive al cambiar de tab y a las recargas
+// (p. ej. al conectar a otro servidor). Se persiste como mapa clave→px.
+const SCROLL_POSITIONS_KEY = "prisma-scroll-positions";
+const CONFIG_TAB_CHANGED_EVENT = "prisma-config-tab-changed";
+
+function readScrollPositions()
+{
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SCROLL_POSITIONS_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeScrollPositions(positions)
+{
+  try {
+    localStorage.setItem(SCROLL_POSITIONS_KEY, JSON.stringify(positions));
+  } catch {
+    // sin almacenamiento: la posición sólo dura en memoria de la sesión
+  }
+}
 
 function AppContent({ userName, onNameChange })
 {
   const [settings, setSettings] = useState(() => ({
     backgroundType: readSetting(SETTINGS_KEYS.backgroundType),
     accentColor: readSetting(SETTINGS_KEYS.accentColor),
+    themeColor: readSetting(SETTINGS_KEYS.themeColor),
     customBackgroundColor: readSetting(SETTINGS_KEYS.customBackgroundColor),
     customBackgroundImage: readSetting(SETTINGS_KEYS.customBackgroundImage),
     customGradient: parseGradient(readSetting(SETTINGS_KEYS.customGradient)),
     colorOverrides: parseColorOverrides(readSetting(SETTINGS_KEYS.colorOverrides)),
+    savedThemes: parseSavedThemes(readSetting(SETTINGS_KEYS.savedThemes)),
     modsPath: readSetting(SETTINGS_KEYS.modsPath),
     rememberTab: readSetting(SETTINGS_KEYS.rememberTab) === "true",
     startupTab: readSetting(SETTINGS_KEYS.startupTab),
-    activeRole: readSetting(SETTINGS_KEYS.activeRole)
+    activeRole: readSetting(SETTINGS_KEYS.activeRole),
+    uiFont: readSetting(SETTINGS_KEYS.uiFont),
+    customFilters: readSetting(SETTINGS_KEYS.customFilters),
+    activeFilterId: readSetting(SETTINGS_KEYS.activeFilterId),
+    desktopModIconSize: Number(readSetting(SETTINGS_KEYS.desktopModIconSize)) || 64,
+    desktopFolderIconSize: Number(readSetting(SETTINGS_KEYS.desktopFolderIconSize)) || 64,
+    hoverImageEnabled: readSetting(SETTINGS_KEYS.hoverImageEnabled) === "true",
+    hoverMusicEnabled: readSetting(SETTINGS_KEYS.hoverMusicEnabled) === "true"
   }));
-  const activeRole = normalizedRole(settings.activeRole || getSession()?.role || "member");
+  const { t } = useLanguage();
+  const activeRole = resolveEffectiveRole(settings.activeRole, getSession()?.role);
+  const visualFilters = parseFilterList(settings.customFilters);
+  const filterStylesheet = buildFilterStylesheet(visualFilters, settings.activeFilterId);
   const savedTab = readSetting(SETTINGS_KEYS.lastTab);
   const rememberedTab = settings.rememberTab && TABS.includes(savedTab) ? savedTab : settings.startupTab;
-  const initialTab = rememberedTab === "dashboard" && !canOpenDashboard(activeRole) ? "home" : rememberedTab;
+  const baseInitialTab = rememberedTab === "dashboard" && !canOpenDashboard(activeRole) ? "home" : rememberedTab;
+  // Tras conectar a otro reino la app recarga: volver a Configuración (la
+  // pestaña Conexión la restaura su propia persistencia en Configuration).
+  const [initialTab] = useState(() => (consumeReturnToConnection() ? "configuration" : baseInitialTab));
   const [activeTab, setActiveTab] = useState(initialTab);
+  const mainScrollRef = useRef(null);
+  const scrollSaveFrameRef = useRef(0);
+  const configTabRef = useRef(null);
+  if (configTabRef.current === null) {
+    try {
+      configTabRef.current = localStorage.getItem("prisma-config-tab") || "apariencia";
+    } catch {
+      configTabRef.current = "apariencia";
+    }
+  }
+
+  function currentScrollKey()
+  {
+    return activeTab === "configuration" ? `configuration:${configTabRef.current}` : activeTab;
+  }
+
+  function restoreScrollPosition()
+  {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    const target = Number(readScrollPositions()[currentScrollKey()]) || 0;
+    if (!target) return;
+    let attempts = 0;
+    const step = () => {
+      if (mainScrollRef.current !== el) return;
+      el.scrollTop = target;
+      if (el.scrollTop >= target - 1 || attempts++ > 40) return;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function handleMainScroll()
+  {
+    if (scrollSaveFrameRef.current) return;
+    scrollSaveFrameRef.current = requestAnimationFrame(() => {
+      scrollSaveFrameRef.current = 0;
+      const el = mainScrollRef.current;
+      if (!el) return;
+      const positions = readScrollPositions();
+      positions[currentScrollKey()] = Math.round(el.scrollTop);
+      writeScrollPositions(positions);
+    });
+  }
+
+  useEffect(() => {
+    restoreScrollPosition();
+  }, [activeTab]);
+
+  useEffect(() => {
+    const onConfigTabChanged = (event) => {
+      configTabRef.current = event.detail || configTabRef.current;
+      if (activeTab === "configuration") {
+        restoreScrollPosition();
+      }
+    };
+    window.addEventListener(CONFIG_TAB_CHANGED_EVENT, onConfigTabChanged);
+    return () => window.removeEventListener(CONFIG_TAB_CHANGED_EVENT, onConfigTabChanged);
+  }, [activeTab]);
   const [dashboardUser, setDashboardUser] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
+  const [profileRequest, setProfileRequest] = useState(null);
   const [profilePicture, setProfilePicture] = useState(readStoredPicture);
+  const [session, setSession] = useState(getSession);
+  const [pictureDialogOpen, setPictureDialogOpen] = useState(false);
+  const [pictureError, setPictureError] = useState("");
   const { unseenCount } = useDownloads();
+
+  useEffect(() => onSessionChange(() => setSession(getSession())), []);
+
+  // Carga la fuente elegida desde su ruta real y la registra; si falla, la
+  // interfaz cae al stack por defecto sin romper nada.
+  useEffect(() => {
+    const root = document.documentElement;
+    const font = parseStoredFont(settings.uiFont);
+    if (!font?.path) {
+      root.style.removeProperty("--font-ui");
+      return undefined;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const dataUrl = await invoke("read_file_as_data_url", { path: font.path });
+        const face = new FontFace(font.family, `url(${dataUrl})`);
+        await face.load();
+        document.fonts.add(face);
+        if (!cancelled) {
+          root.style.setProperty("--font-ui", buildFontStack(font.family));
+        }
+      } catch {
+        if (!cancelled) {
+          root.style.removeProperty("--font-ui");
+        }
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [settings.uiFont]);
+
+  // Auto-updater portable: al iniciar, si está activado, consulta el
+  // manifiesto y (si corresponde) descarga la nueva versión en segundo
+  // plano. La aplicación al binario descargado es siempre manual.
+  useEffect(() => {
+    if (settings.updaterEnabled !== "true" || settings.updaterAutoCheck !== "true") {
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const info = await invoke("check_for_update", { manifestUrl: settings.updaterManifestUrl });
+        if (cancelled || !info?.hasUpdate) {
+          return;
+        }
+        if (settings.updaterAutoDownload === "true") {
+          await invoke("download_update", { url: info.url, sha256: info.sha256, version: info.latestVersion });
+        }
+      } catch {
+        // Sin conexión o manifiesto caído: el chequeo silencioso no molesta.
+      }
+    })();
+    return () => { cancelled = true; };
+    // Solo al montar, con las preferencias iniciales.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const displayName = session?.displayName || userName || "User Name";
+  const profileImage = profilePicture || defaultAvatar;
+  const roleText = roleLabel(activeRole);
 
   const authorizeDashboard = useCallback(async () => {
     if (!canOpenDashboard(activeRole)) {
@@ -63,7 +251,15 @@ function AppContent({ userName, onNameChange })
     }
     setDashboardError("");
     try {
-      const user = await selectStorageRole(activeRole);
+      // Sin combo de rol: el token ya trae el rol autenticado de la sesión.
+      const user = FEATURE_ROLE_COMBO_ENABLED
+        ? await selectStorageRole(activeRole)
+        : await storageSession();
+      if (!canOpenDashboard(user?.role)) {
+        setDashboardUser(null);
+        setDashboardError("Tu rol no tiene acceso al dashboard.");
+        return false;
+      }
       setDashboardUser(user);
       return true;
     } catch (error) {
@@ -115,6 +311,8 @@ function AppContent({ userName, onNameChange })
       stateValue = parseColorOverrides(value);
     } else if (key === SETTINGS_KEYS.customGradient) {
       stateValue = parseGradient(value);
+    } else if (key === SETTINGS_KEYS.savedThemes) {
+      stateValue = parseSavedThemes(value);
     }
     setSettings((current) => ({ ...current, [stateKey]: stateValue }));
 
@@ -125,6 +323,54 @@ function AppContent({ userName, onNameChange })
 
     if (key === SETTINGS_KEYS.startupTab && !settings.rememberTab) {
       setActiveTab(value);
+    }
+  }
+
+  function openOwnProfile()
+  {
+    const current = getSession();
+    if (current?.id != null) {
+      setProfileRequest({ userId: current.id, token: Date.now() });
+    } else {
+      setProfileRequest(null);
+    }
+    setActiveTab("creator");
+  }
+
+  function openPictureDialog()
+  {
+    setPictureError("");
+    setPictureDialogOpen(true);
+  }
+
+  async function handleSelectProfilePicture(path)
+  {
+    setPictureDialogOpen(false);
+    setPictureError("");
+    const current = getSession();
+    const previousPicture = profilePicture;
+    try {
+      const dataUrl = await invoke("read_file_as_data_url", { path });
+      const validationError = await validateProfileImage(path, dataUrl, "avatar");
+      if (validationError) {
+        setPictureError(validationError);
+        return;
+      }
+
+      setProfilePicture(dataUrl);
+      writeStoredPicture(dataUrl);
+
+      if (current?.id != null && current.username) {
+        try {
+          await updateProfile(current.id, current.username, { avatar: dataUrl });
+        } catch (profileError) {
+          setProfilePicture(previousPicture);
+          writeStoredPicture(previousPicture || "");
+          setPictureError(mapApiError(profileError));
+        }
+      }
+    } catch (readError) {
+      setPictureError(String(readError?.message || readError) || "No se pudo leer la imagen.");
     }
   }
 
@@ -154,44 +400,66 @@ function AppContent({ userName, onNameChange })
             };
 
   return(
-    <div className="container" style={{ "--accent": settings.accentColor, ...settings.colorOverrides, "--c-accent-claro": lightenHex(settings.accentColor) }}>
-      <aside className="sidebar">
-        <div className="user-box">
-          <img src={profilePicture || pfpTest} alt="You." className="profile-pic"/>
-          <div className="user-info">
-            <h3>{userName || "User Name"}</h3>
-            <p>User Role</p>
+    <div className="container" style={{ "--accent": settings.accentColor, ...settings.colorOverrides, "--c-accent-claro": lightenHex(settings.accentColor), "--desktop-mod-icon": `${settings.desktopModIconSize}px`, "--desktop-folder-icon": `${settings.desktopFolderIconSize}px` }}>
+      {filterStylesheet && <style>{filterStylesheet}</style>}
+      <aside className="sidebar" data-prisma-scope="sidebar">
+        <div className="user-box" onClick={openOwnProfile}>
+          <button
+            type="button"
+            className="profile-pic-button"
+            onClick={(event) => { event.stopPropagation(); openPictureDialog(); }}
+            aria-label="Cambiar foto de perfil"
+            title="Cambiar foto de perfil"
+          >
+            <img src={profileImage} alt="" className="profile-pic"/>
+          </button>
+          <div
+            className="user-info"
+            role="button"
+            tabIndex={0}
+            onClick={(event) => { event.stopPropagation(); openOwnProfile(); }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openOwnProfile();
+              }
+            }}
+            aria-label={`Abrir el perfil de ${displayName}`}
+          >
+            <h3>{displayName}</h3>
+            <p>{roleText}</p>
           </div>
         </div>
+        {pictureError && <p className="user-box-error" role="alert">{pictureError}</p>}
 
     <nav className="nav">
       <button className={activeTab === "home" ? "nav-btn active home-btn" : "nav-btn home-btn"} onClick={() => setActiveTab("home")}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z" />
         </svg>
-        Escritorio
+        {t("nav.home")}
       </button>
 
       <button className={activeTab === "store" ? "nav-btn active" : "nav-btn"} onClick={() => setActiveTab("store")}>
-        Store
+        {t("nav.store")}
       </button>
 
       <button className={activeTab === "library" ? "nav-btn active" : "nav-btn"} onClick={() => setActiveTab("library")}>
-        Library
+        {t("nav.library")}
       </button>
 
       <button className={activeTab === "downloads" ? "nav-btn active" : "nav-btn"} onClick={() => setActiveTab("downloads")}>
-        Downloads{unseenCount > 0 && <span className="download-badge">{unseenCount}</span>}
+        {t("nav.downloads")}{unseenCount > 0 && <span className="download-badge">{unseenCount}</span>}
       </button>
 
       {canOpenDashboard(activeRole) && (
         <button className={activeTab === "dashboard" ? "nav-btn active" : "nav-btn"} onClick={openDashboard}>
-          Dashboard
+          {t("nav.dashboard")}
         </button>
       )}
 
       <button className={activeTab === "configuration" ? "nav-btn active" : "nav-btn"} onClick={() => setActiveTab("configuration")}>
-        Configuration
+        {t("nav.configuration")}
       </button>
 
     </nav>
@@ -204,21 +472,32 @@ function AppContent({ userName, onNameChange })
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10" />
           <path d="M2 12h20" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10z" />
         </svg>
-        Prisma Creator Network
+        {t("nav.creator")}
       </button>
     </div>
     </aside>
 
     <main
+      ref={mainScrollRef}
+      onScroll={handleMainScroll}
       className="main-content"
       style={backgroundStyle}
+      data-prisma-scope="mainscreen"
+      data-prisma-view={activeTab}
     >
       {dashboardError && activeTab !== "dashboard" && (
         <p className="dashboard-error">{dashboardError}</p>
       )}
-      {activeTab === "home" && <Home />}
+      <ErrorBoundary key={activeTab} onReset={() => setActiveTab("home")}>
+      <Suspense fallback={<div style={{ padding: 40, color: "var(--c-gris-16, #f0f0f0)" }}>{t("common.loading")}</div>}>
+      {activeTab === "home" && (
+        <Home
+          hoverImageEnabled={settings.hoverImageEnabled}
+          hoverMusicEnabled={settings.hoverMusicEnabled}
+        />
+      )}
       {activeTab === "store" && <Store />}
       {activeTab === "library" && <Library />}
       {activeTab === "downloads" && <Downloads />}
@@ -227,14 +506,12 @@ function AppContent({ userName, onNameChange })
           onNavigate={setActiveTab}
           role={activeRole}
           onOpenDashboard={openDashboard}
+          profileRequest={profileRequest}
+          onProfileRequestHandled={() => setProfileRequest(null)}
         />
       )}
       {activeTab === "configuration" && (
         <Configuration
-          userName={userName}
-          onNameChange={onNameChange}
-          profilePicture={profilePicture}
-          onPictureChange={setProfilePicture}
           settings={settings}
           onSettingChange={handleSettingChange}
           onOpenDashboard={openDashboard}
@@ -244,20 +521,34 @@ function AppContent({ userName, onNameChange })
         <PrismaDashboardManager
           role={activeRole}
           fsUser={dashboardUser}
-          session={getSession()}
+          session={session}
           onClose={() => setActiveTab("home")}
         />
       )}
+      </Suspense>
+      </ErrorBoundary>
     </main>
+
+    {pictureDialogOpen && (
+      <CustomFileDialog
+        title="Selecciona tu foto de perfil"
+        filters={IMAGE_FILTERS}
+        onSelect={handleSelectProfilePicture}
+        onCancel={() => setPictureDialogOpen(false)}
+      />
+    )}
     </div>
   );
 }
 
 function App()
 {
+    const { t } = useLanguage();
     const [launchState, setLaunchState] = useState(null);
     const [windowLabel, setWindowLabel] = useState(null);
     const [bootError, setBootError] = useState("");
+    const [termsBusy, setTermsBusy] = useState(false);
+    const [termsError, setTermsError] = useState("");
 
     useEffect(() => {
         let cancelled = false;
@@ -305,28 +596,71 @@ function App()
     if (bootError) {
         return (
             <div className="boot-screen">
-                <p>No se pudo iniciar Prisma Launcher.</p>
+                <p>{t("boot.errorTitle")}</p>
                 <p className="boot-error">{bootError}</p>
-                <button onClick={() => window.location.reload()}>Reintentar</button>
+                <button onClick={() => window.location.reload()}>{t("boot.retry")}</button>
             </div>
         );
     }
 
     if (!launchState || !windowLabel) {
-        return <div className="boot-screen">Iniciando Prisma Launcher...</div>;
+        return <div className="boot-screen">{t("boot.loading")}</div>;
     }
 
     if (windowLabel === "setup") {
         return <FirstRunSetup />;
     }
 
-    return (
-        <DownloadsProvider>
-            <AppContent
-                userName={launchState.user_name}
-                onNameChange={(name) => setLaunchState((current) => current ? { ...current, user_name: name } : current)}
+    // Una versión nueva del documento vuelve a pedir aceptación aunque el
+    // usuario ya tenga nombre; el gate nunca depende del rol ni del perfil.
+    if (!hasAcceptedCurrentTerms(launchState.terms_version)) {
+        async function handleAcceptTerms()
+        {
+            if (termsBusy) {
+                return;
+            }
+            setTermsBusy(true);
+            setTermsError("");
+            try {
+                const state = await invoke("accept_terms", { version: TERMS_VERSION });
+                setLaunchState(state);
+                setTermsBusy(false);
+            } catch (error) {
+                setTermsError(String(error));
+                setTermsBusy(false);
+            }
+        }
+
+        async function handleRejectTerms()
+        {
+            try {
+                await invoke("exit_app");
+            } catch {
+                window.close();
+            }
+        }
+
+        return (
+            <TermsOfService
+                language={resolveTermsLanguage(readSetting(SETTINGS_KEYS.termsLanguage))}
+                onAccept={handleAcceptTerms}
+                onReject={handleRejectTerms}
+                busy={termsBusy}
+                error={termsError}
             />
-        </DownloadsProvider>
+        );
+    }
+
+    return (
+        <NotificationsProvider>
+            <DownloadsProvider>
+                <AppContent
+                    userName={launchState.user_name}
+                    onNameChange={(name) => setLaunchState((current) => current ? { ...current, user_name: name } : current)}
+                />
+                <Toasts />
+            </DownloadsProvider>
+        </NotificationsProvider>
     );
 }
 

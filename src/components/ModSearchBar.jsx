@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import funnel from "../assets/funnel.png";
 import { normalizeText } from "../utils/search.js";
 import { SEARCH_OPTIONS, SORT_OPTIONS } from "../hooks/useModSearch.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./ModSearchBar.module.css";
 
 const RECENT_KEY = "prisma-recent-searches";
@@ -36,6 +37,7 @@ function ModSearchBar({
     const [isSearchMenuOpen, setSearchMenuOpen] = useState(false);
     const [suggestionsOpen, setSuggestionsOpen] = useState(false);
     const [suggestionIndex, setSuggestionIndex] = useState(-1);
+    const { t } = useLanguage();
     const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
     const inputRef = useRef(null);
 
@@ -129,7 +131,7 @@ function ModSearchBar({
                 <input
                     ref={inputRef}
                     type="text"
-                    placeholder={searchMode === "name" ? "Buscar por nombre..." : "Buscar por desarrollador..."}
+                    placeholder={searchMode === "name" ? t("search.placeholderName") : t("search.placeholderDeveloper")}
                     value={searchTerm}
                     onChange={(event) => {
                         setSearchTerm(event.target.value);
@@ -144,14 +146,14 @@ function ModSearchBar({
                     onKeyDown={handleInputKeyDown}
                 />
                 {searchTerm && (
-                    <button type="button" className={styles["clear-btn"]} onClick={clear} aria-label="Limpiar búsqueda">✕</button>
+                    <button type="button" className={styles["clear-btn"]} onClick={clear} aria-label={t("search.clear")}>✕</button>
                 )}
 
                 {suggestions.length > 0 && (
                     <div className={styles["suggestions"]}>
                         {!trimmedSearch && (
                             <div className={styles["recent-head"]}>
-                                <span>Recientes</span>
+                                <span>{t("search.recent")}</span>
                                 <button
                                     type="button"
                                     className={styles["recent-clear"]}
@@ -165,7 +167,7 @@ function ModSearchBar({
                                         }
                                     }}
                                 >
-                                    Borrar
+                                    {t("search.clearRecents")}
                                 </button>
                             </div>
                         )}
@@ -189,7 +191,7 @@ function ModSearchBar({
                 <button
                     className={`${styles["filter-button"]} ${isSearchMenuOpen ? styles["filter-button-open"] : ""} ${filtersActive ? styles["filter-button-active"] : ""}`}
                     onClick={() => setSearchMenuOpen((previous) => !previous)}
-                    aria-label="Filtros de búsqueda"
+                    aria-label={t("search.filters")}
                 >
                     <img src={funnel} alt="Filter" />
                     {filtersActive && <span className={styles["filter-dot"]}></span>}
@@ -197,7 +199,7 @@ function ModSearchBar({
 
                 {isSearchMenuOpen && (
                     <div className={styles["filter-panel"]}>
-                        <span className={styles["filter-section-title"]}>Buscar por</span>
+                        <span className={styles["filter-section-title"]}>{t("search.by")}</span>
                         {options.map((option) => (
                             <label key={option.value} className={styles["filter-option"]}>
                                 <input
@@ -206,11 +208,11 @@ function ModSearchBar({
                                     checked={searchMode === option.value}
                                     onChange={() => setSearchMode(option.value)}
                                 />
-                                {option.label}
+                                {option.value === "name" ? t("search.modeName") : t("search.modeDeveloper")}
                             </label>
                         ))}
 
-                        <span className={styles["filter-section-title"]}>Ordenar por</span>
+                        <span className={styles["filter-section-title"]}>{t("search.sortBy")}</span>
                         {SORT_OPTIONS.map((option) => (
                             <label key={option.value} className={styles["filter-option"]}>
                                 <input
@@ -219,23 +221,23 @@ function ModSearchBar({
                                     checked={groupSort === option.value}
                                     onChange={() => setGroupSort(option.value)}
                                 />
-                                {option.label}
+                                {option.value === "alpha" ? t("search.sortAlpha") : option.value === "downloads" ? t("search.sortDownloads") : t("search.recent")}
                             </label>
                         ))}
 
-                        <span className={styles["filter-section-title"]}>Filtros</span>
+                        <span className={styles["filter-section-title"]}>{t("search.filtersTitle")}</span>
                         <div className={styles["filter-row"]}>
                             <label className={styles["filter-field"]}>
-                                Desc. mín.
+                                {t("search.minDownloads")}
                                 <input type="number" min="0" className={styles["filter-number"]} value={filters.minDownloads} onChange={(event) => updateFilter("minDownloads", event.target.value)} />
                             </label>
                             <label className={styles["filter-field"]}>
-                                Rating mín.
+                                {t("search.minRating")}
                                 <input type="number" min="0" max="10" step="0.1" className={styles["filter-number"]} value={filters.minRating} onChange={(event) => updateFilter("minRating", event.target.value)} />
                             </label>
                         </div>
                         <label className={styles["filter-field"]}>
-                            Lanzado desde
+                            {t("search.dateFrom")}
                             <input type="date" className={styles["filter-date"]} value={filters.dateFrom} onChange={(event) => updateFilter("dateFrom", event.target.value)} />
                         </label>
 
@@ -255,7 +257,7 @@ function ModSearchBar({
                         )}
 
                         <button type="button" className={styles["filter-clear"]} onClick={clearFilters}>
-                            Limpiar todo
+                            {t("search.clearAll")}
                         </button>
                     </div>
                 )}

@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
-import stelLogo from "../../Mock/Main Screens/STEL3.png";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import stelLogo from "../assets/stel3.png";
+import ModConfigPanel from "./ModConfigPanel.jsx";
+import { useModAssets } from "../hooks/useModAssets.js";
 import { getUpdateName } from "../utils/update.js";
+import { formatPlaytimeStat } from "../utils/playtime.js";
+import { useNotifications } from "../context/NotificationsContext.jsx";
+import { useDownloads } from "../context/DownloadsContext.jsx";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./ModPlayView.module.css";
 
 function HomeIcon()
@@ -58,18 +64,27 @@ function DownloadIcon()
     );
 }
 
-function ModPlayView({ mod, update, onBack })
+function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack, onSaved })
 {
+    const { t } = useLanguage();
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [launching, setLaunching] = useState(false);
     const [panel, setPanel] = useState(null);
     const [logoFailed, setLogoFailed] = useState(false);
+    const { notify } = useNotifications();
+    const { startDownloadUpdate, uninstallInstalledMod } = useDownloads();
+    const assets = useModAssets(mod.id);
 
     const creator = mod.publisher || mod.producer || "Desconocido";
     const year = mod.installedAt ? new Date(mod.installedAt).getFullYear() : "";
     const hasUpdate = Boolean(update?.download_url);
     const updateName = getUpdateName(update);
+    const viewStyle = assets.background
+        ? {
+            backgroundImage: `linear-gradient(rgba(8, 8, 16, 0.35), rgba(8, 8, 16, 0.6)), url(${assets.background})`
+        }
+        : undefined;
 
     async function handlePlay()
     {
@@ -79,7 +94,7 @@ function ModPlayView({ mod, update, onBack })
         if (mod.executablePath) {
             setLaunching(true);
             try {
-                await invoke("launch_executable", { path: mod.executablePath });
+                await invoke("launch_mod", { path: mod.executablePath, modId: String(mod.id) });
                 setNotice("Ejecutando el mod.");
             } catch (launchError) {
                 setError(String(launchError));
@@ -102,44 +117,43 @@ function ModPlayView({ mod, update, onBack })
         setError("Este mod no tiene un ejecutable registrado.");
     }
 
-    async function handleOpenFolder()
+    // Actualización real (§2): el parche baja por el camino verificado
+    // de descargas y Rust lo aplica sobre la carpeta instalada; la
+    // versión guardada sólo cambia si todo el proceso completa.
+    function startModUpdate(nextUpdate)
     {
-        setError("");
-        setNotice("");
-        if (!mod.folder) {
-            setError("Este mod todavía no tiene una carpeta registrada.");
-            return;
+        if (!nextUpdate?.download_url) {
+            return false;
         }
-
-        try {
-            await openPath(mod.folder);
-            setPanel(null);
-        } catch (openError) {
-            setError(String(openError));
+        const started = startDownloadUpdate(mod, nextUpdate);
+        if (started) {
+            notify({
+                type: "info",
+                category: "updates",
+                eventId: "update_started",
+                title: "Actualización iniciada",
+                description: `${mod.name} · v${nextUpdate.version}`
+            });
+        } else {
+            notify({
+                type: "error",
+                category: "updates",
+                title: "No se pudo iniciar la actualización",
+                description: mod.name
+            });
         }
-    }
-
-    async function openDownload(url, message)
-    {
-        setError("");
-        setNotice("");
-        try {
-            await openUrl(url);
-            setNotice(message);
-        } catch (openError) {
-            setError(String(openError));
-        }
+        return started;
     }
 
     function handleUpdate()
     {
-        if (hasUpdate) {
-            openDownload(update.download_url, `Descargando update a ${update.version} (solo archivos de la update).`);
+        if (hasUpdate && startModUpdate(update)) {
+            setNotice(`Actualizando a ${update.version} (solo archivos de la update).`);
         }
     }
 
     return (
-        <div className={styles["play-view"]}>
+        <div className={styles["play-view"]} style={viewStyle}>
             <div className={styles["center"]}>
                 {logoFailed ? (
                     <h1 className={styles["logo"]}>{mod.name}</h1>
@@ -154,6 +168,21 @@ function ModPlayView({ mod, update, onBack })
             </div>
 
             <div className={styles["actions-wrap"]}>
+                {updateState === "update-other-server" && origin && (
+                    <div className={styles["origin-notice"]} role="status">
+                        <p className={styles["origin-notice-title"]}>{t("lib.updateOtherTitle")}</p>
+                        <p>{t("lib.originServer", { name: origin.serverName || origin.baseUrl })}</p>
+                        {onSwitchServer && (
+                            <button
+                                type="button"
+                                className={styles["origin-switch-btn"]}
+                                onClick={onSwitchServer}
+                            >
+                                {t("lib.switchServer")}
+                            </button>
+                        )}
+                    </div>
+                )}
                 <div className={styles["actions"]}>
                     <button
                         className={`${styles["gear-btn"]} ${panel === "config" ? styles["gear-btn-active"] : ""}`}
@@ -163,7 +192,7 @@ function ModPlayView({ mod, update, onBack })
                     >
                         <GearIcon />
                     </button>
-                    {hasUpdate && (
+                    {hasUpdate && updateState !== "update-other-server" && (
                         <button
                             className={styles["update-btn"]}
                             type="button"
@@ -218,6 +247,7 @@ function ModPlayView({ mod, update, onBack })
                     <h2>Estadísticas</h2>
                     <div><span>Descargas</span><strong>{mod.downloads ?? 0}</strong></div>
                     <div><span>Rating</span><strong>★ {mod.rating ?? 0}</strong></div>
+                    <div><span>Tiempo jugado</span><strong>{formatPlaytimeStat(mod.playSeconds)}</strong></div>
                     <div><span>Versión</span><strong>{mod.version || "1.0.0"}</strong></div>
                     <div>
                         <span>Instalado</span>
@@ -234,20 +264,28 @@ function ModPlayView({ mod, update, onBack })
             )}
 
             {panel === "config" && (
-                <div className={styles["config-panel"]}>
-                    <h2>Configuración del mod</h2>
-                    <button className={styles["config-folder"]} type="button" onClick={handleOpenFolder}>
-                        Abrir carpeta del mod
-                    </button>
-                    <div className={styles["config-status"]}>
-                        <span>Actualizaciones</span>
-                        {hasUpdate ? (
-                            <strong className={styles["status-update"]}>{updateName}</strong>
-                        ) : (
-                            <strong className={styles["status-idle"]}>AL DÍA</strong>
-                        )}
-                    </div>
-                </div>
+                <ModConfigPanel
+                    mod={mod}
+                    update={update}
+                    onClose={() => setPanel(null)}
+                    onSaved={onSaved}
+                    onDownloadUpdate={(nextUpdate) => {
+                        if (startModUpdate(nextUpdate)) {
+                            setPanel(null);
+                        }
+                    }}
+                    onUninstall={async () => {
+                        await uninstallInstalledMod(mod.id);
+                        notify({
+                            type: "success",
+                            category: "downloads",
+                            title: "Mod desinstalado",
+                            description: mod.name
+                        });
+                        setPanel(null);
+                        onBack();
+                    }}
+                />
             )}
         </div>
     );

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import testCrop from "../assets/modRender.png";
+import testCrop from "../assets/placeholders/generic-landscape.svg";
 import styles from "./RedeemProject.module.css";
+import { CREATOR_API } from "../utils/creatorApi.js";
 
 const ERROR_MESSAGES = {
     invalid: "Código inválido.",
@@ -30,7 +31,7 @@ function RedeemProject({ onBack, onRedeemed })
         setError("");
         setResult(null);
         try {
-            const response = await fetch("http://localhost:3000/api/codes/redeem", {
+            const response = await fetch(`${CREATOR_API}/codes/redeem`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ code: code.trim() })
@@ -97,7 +98,7 @@ function RedeemProject({ onBack, onRedeemed })
                             type="text"
                             value={code}
                             onChange={(event) => setCode(event.target.value)}
-                            placeholder="Ej: PRISMA-TEST"
+                            placeholder="Ej: ABCD-1234"
                             autoFocus
                         />
                     </label>

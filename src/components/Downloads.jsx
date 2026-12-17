@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 import { useDownloads } from "../context/DownloadsContext.jsx";
 import LibraryItem from "./LibraryItem.jsx";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./Downloads.module.css";
 
 function Downloads()
 {
+    const { t } = useLanguage();
     const { downloads, clearCompleted, markDownloadsSeen } = useDownloads();
 
     useEffect(() => {
@@ -19,7 +21,7 @@ function Downloads()
             <div className={styles["header"]}>
                 {completed.length > 0 && (
                     <button className={styles["clear-btn"]} onClick={clearCompleted}>
-                        Limpiar completadas
+                        {t("downloads.clearCompleted")}
                     </button>
                 )}
             </div>
@@ -31,20 +33,20 @@ function Downloads()
                         <path d="M7 10l5 5 5-5"/>
                         <path d="M12 15V3"/>
                     </svg>
-                    <p>No hay descargas activas.</p>
+                    <p>{t("downloads.empty")}</p>
                 </div>
             ) : (
                 <>
                     {active.length > 0 && (
                         <section className={styles["section"]}>
-                            <h2 className={styles["section-title"]}>En progreso ({active.length})</h2>
+                            <h2 className={styles["section-title"]}>{t("downloads.inProgress", { count: active.length })}</h2>
                             {active.map((item) => <LibraryItem key={item.id} item={item} />)}
                         </section>
                     )}
 
                     {completed.length > 0 && (
                         <section className={styles["section"]}>
-                            <h2 className={styles["section-title"]}>Completadas ({completed.length})</h2>
+                            <h2 className={styles["section-title"]}>{t("downloads.completed", { count: completed.length })}</h2>
                             {completed.map((item) => <LibraryItem key={item.id} item={item} />)}
                         </section>
                     )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import LibraryCard from "./LibraryCard.jsx";
 import ModSearchBar from "./ModSearchBar.jsx";
@@ -8,25 +8,58 @@ import ModPlayView from "./ModPlayView.jsx";
 import { useDownloads } from "../context/DownloadsContext.jsx";
 import { useModSearch } from "../hooks/useModSearch.js";
 import { getSession } from "../utils/session.js";
-import { getAvailableUpdate } from "../utils/update.js";
+import { CREATOR_API } from "../utils/creatorApi.js";
+import { fetchOriginUpdates, originOf, resolveUpdateState } from "../utils/modOrigin.js";
+import { useServerConnection } from "../hooks/useServerConnection.js";
+import { useLanguage } from "../hooks/useLanguage.js";
+import { setModAssetInStore } from "../utils/modAssetsStore.js";
 import styles from "./Library.module.css";
+
+const PLAYTIME_KEY = "prisma-library-playtime";
+
+function readPlaytimeVisible()
+{
+    try {
+        return localStorage.getItem(PLAYTIME_KEY) !== "hidden";
+    } catch {
+        return true;
+    }
+}
 
 function Library()
 {
+    const { t } = useLanguage();
     const { library, addToLibrary } = useDownloads();
     const [showAddForm, setShowAddForm] = useState(false);
     const [showRedeem, setShowRedeem] = useState(false);
     const [serverUpdates, setServerUpdates] = useState({});
     const [installedMods, setInstalledMods] = useState([]);
     const [selectedId, setSelectedId] = useState(null);
+    const [showPlaytime, setShowPlaytime] = useState(readPlaytimeVisible);
+    const [originData, setOriginData] = useState(() => ({ updates: new Map(), statuses: new Map() }));
+    const { servers, activeServer, connectTo } = useServerConnection();
+    const mergedLibraryRef = useRef([]);
     const session = getSession();
+
+    function togglePlaytime()
+    {
+        setShowPlaytime((previous) => {
+            const next = !previous;
+            try {
+                localStorage.setItem(PLAYTIME_KEY, next ? "visible" : "hidden");
+            } catch {
+                // almacenamiento no disponible
+            }
+            return next;
+        });
+    }
 
     useEffect(() => {
         let cancelled = false;
 
         async function fetchUpdates() {
             try {
-                const response = await fetch("http://localhost:3000/api/mods");
+                const response = await fetch(`${CREATOR_API}/mods`);
                 if (!response.ok) {
                     throw new Error("Servidor no disponible");
                 }
@@ -50,6 +83,15 @@ function Library()
             cancelled = true;
             clearInterval(intervalId);
         };
+    }, []);
+
+    const loadInstalledMods = useCallback(async () => {
+        try {
+            const mods = await invoke("get_installed_mods");
+            setInstalledMods(Array.isArray(mods) ? mods : []);
+        } catch {
+            // Sin manifest en disco: se conserva lo que ya estaba en memoria.
+        }
     }, []);
 
     useEffect(() => {
@@ -80,6 +122,64 @@ function Library()
         return Array.from(byId.values());
     }, [library, installedMods]);
 
+    useEffect(() => {
+        mergedLibraryRef.current = mergedLibrary;
+    }, [mergedLibrary]);
+
+    // Procedencia (small_notes Library): se consulta el catálogo de cada
+    // reino de origen distinto al conectado para seguir mostrando el
+    // badge de actualización aunque el usuario esté en otro reino.
+    const originsSignature = useMemo(() => mergedLibrary
+        .map((item) => originOf(item))
+        .filter(Boolean)
+        .map((origin) => `${origin.baseUrl}#${origin.modId}`)
+        .sort()
+        .join("|"), [mergedLibrary]);
+
+    useEffect(() => {
+        if (!originsSignature) {
+            return undefined;
+        }
+        let cancelled = false;
+
+        async function fetchOrigins() {
+            const result = await fetchOriginUpdates(mergedLibraryRef.current, {
+                currentBaseUrl: activeServer.baseUrl
+            });
+            if (!cancelled) {
+                setOriginData(result);
+            }
+        }
+
+        fetchOrigins();
+        const intervalId = setInterval(fetchOrigins, 60000);
+        return () => {
+            cancelled = true;
+            clearInterval(intervalId);
+        };
+    }, [originsSignature, activeServer.baseUrl]);
+
+    function resolveFor(item) {
+        const origin = originOf(item);
+        return resolveUpdateState({
+            item,
+            currentBaseUrl: activeServer.baseUrl,
+            registeredBaseUrls: servers.map((server) => server.baseUrl),
+            currentUpdate: serverUpdates[origin?.modId ?? item.id] ?? null,
+            originUpdates: originData.updates,
+            originStatuses: originData.statuses
+        });
+    }
+
+    function handleSwitchToOrigin(origin) {
+        const target = servers.find((server) => server.baseUrl === origin?.baseUrl);
+        if (!target) {
+            return;
+        }
+        connectTo(target);
+        setTimeout(() => window.location.reload(), 500);
+    }
+
     const search = useModSearch(mergedLibrary, {
         getName: (item) => item.name,
         getSearchFields: (item, mode) => mode === "developer"
@@ -97,6 +197,19 @@ function Library()
                 onBack={() => setShowAddForm(false)}
                 onSave={(item) => {
                     addToLibrary({ libraryItem: item });
+                    // Assets de la vista de juego/hover: quedan como
+                    // personalizaciones del mod (slots de ModConfigPanel).
+                    try {
+                        if (item.background) {
+                            setModAssetInStore(item.id, "background", item.background);
+                        }
+                        if (item.hoverImage) {
+                            setModAssetInStore(item.id, "hoverImage", item.hoverImage);
+                        }
+                    } catch {
+                        // Sin espacio en localStorage: el manifiesto conserva
+                        // cover/hoverImage y la vista usa su fondo por defecto.
+                    }
                     setShowAddForm(false);
                 }}
             />
@@ -118,10 +231,20 @@ function Library()
     const { filteredItems, tokens, trimmedSearch } = search;
     const suggestions = [...new Set(mergedLibrary.flatMap((item) => [item.name, item.publisher, item.producer]).filter(Boolean))];
     const selectedMod = mergedLibrary.find((item) => String(item.id) === String(selectedId)) || null;
-    const selectedUpdate = selectedMod ? getAvailableUpdate(serverUpdates[selectedMod.id], selectedMod.version) : null;
+    const selectedResolved = selectedMod ? resolveFor(selectedMod) : null;
 
     if (selectedMod) {
-        return <ModPlayView mod={selectedMod} update={selectedUpdate} onBack={() => setSelectedId(null)} />;
+        return (
+            <ModPlayView
+                mod={selectedMod}
+                update={selectedResolved?.update || null}
+                updateState={selectedResolved?.state}
+                origin={selectedResolved?.origin || null}
+                onSwitchServer={selectedResolved?.origin ? () => handleSwitchToOrigin(selectedResolved.origin) : undefined}
+                onBack={() => setSelectedId(null)}
+                onSaved={loadInstalledMods}
+            />
+        );
     }
 
     return (
@@ -135,33 +258,48 @@ function Library()
                 <div className={styles["actions-row"]}>
                     {session?.role === "tester" && (
                         <button className={styles["activate-btn"]} onClick={() => setShowRedeem(true)}>
-                            Activar Proyecto
+                            {t("library.activateProject")}
                         </button>
                     )}
+                    <button
+                        className={styles["add-btn"]}
+                        type="button"
+                        onClick={togglePlaytime}
+                        aria-pressed={!showPlaytime}
+                        title={t("library.togglePlaytime")}
+                    >
+                        {showPlaytime ? t("library.hideHours") : t("library.showHours")}
+                    </button>
                     <button className={styles["add-btn"]} onClick={() => setShowAddForm(true)}>
-                        + Agregar mod
+                        {t("library.add")}
                     </button>
                 </div>
             </div>
 
             {filteredItems.length > 0 ? (
                 <div className={styles["cards"]}>
-                    {filteredItems.map((item) => (
-                        <LibraryCard
-                            key={item.id}
-                            item={item}
-                            update={getAvailableUpdate(serverUpdates[item.id], item.version)}
-                            tokens={tokens}
-                            onClick={() => setSelectedId(item.id)}
-                        />
-                    ))}
+                    {filteredItems.map((item) => {
+                        const resolved = resolveFor(item);
+                        return (
+                            <LibraryCard
+                                key={item.id}
+                                item={item}
+                                update={resolved.update}
+                                updateState={resolved.state}
+                                originName={resolved.origin?.serverName}
+                                tokens={tokens}
+                                showPlaytime={showPlaytime}
+                                onClick={() => setSelectedId(item.id)}
+                            />
+                        );
+                    })}
                 </div>
             ) : (
                 <div className={styles["state-block"]}>
                     <p className={styles["state-text"]}>
                         {trimmedSearch
-                            ? `Sin resultados para «${trimmedSearch}»`
-                            : "Tu biblioteca está vacía. Descarga mods o agrega uno localmente."}
+                            ? t("library.emptySearch", { query: trimmedSearch })
+                            : t("library.empty")}
                     </p>
                 </div>
             )}

@@ -27,6 +27,9 @@ serde_json = "1"
 base64 = "0.22"
 aes-gcm = "0.10"
 sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_UI_WindowsAndMessaging"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 tauri-plugin-stronghold = { version = "2.4.0", features = ["kdf"] }
 iota_stronghold = "2"

@@ -3,8 +3,14 @@ import Card from "./Card.jsx";
 import StudioCard from "./StudioCard.jsx";
 import ModView from "./ModView.jsx";
 import { useDownloads } from "../context/DownloadsContext.jsx";
+import ContextMenu from "./ContextMenu.jsx";
+import { CREATOR_API, fetchModeratedMods, fetchPcUsers, mapApiError, removeStoreMod, setStoreModHidden, updateUserStatus } from "../utils/creatorApi.js";
+import ModerationListModal from "./ModerationListModal.jsx";
+import { getSession } from "../utils/session.js";
+import { hasAdminPrivileges } from "../utils/roles.js";
 import { matchesTokens, normalizeText, tokenize } from "../utils/search.js";
 import { getAvailableUpdate } from "../utils/update.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./Store.module.css";
 import funnel from "../assets/funnel.png";
 
@@ -58,6 +64,7 @@ function loadStorePrefs() {
 
 function Store()
 {
+    const { t } = useLanguage();
     const { library } = useDownloads();
     const [mods, setMods] = useState([]);
     const [status, setStatus] = useState("loading");
@@ -68,6 +75,91 @@ function Store()
     const [isSearchMenuOpen, setSearchMenuOpen] = useState(false);
     const [selectedMod, setSelectedMod] = useState(null);
     const [viewingEntity, setViewingEntity] = useState(null);
+    const [modMenu, setModMenu] = useState(null);
+    const [confirmDeleteModId, setConfirmDeleteModId] = useState(null);
+    const [adminError, setAdminError] = useState("");
+    const session = getSession();
+    const canAdminister = hasAdminPrivileges(session);
+    const [showModeratedMods, setShowModeratedMods] = useState(false);
+    const [moderatedModsCount, setModeratedModsCount] = useState(0);
+
+    useEffect(() => {
+        if (!canAdminister) {
+            return;
+        }
+        let cancelled = false;
+        fetchModeratedMods(session.username)
+            .then((result) => {
+                if (!cancelled && Array.isArray(result?.entries)) {
+                    setModeratedModsCount(result.entries.length);
+                }
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [canAdminister, session?.username]);
+
+    async function refreshStoreMods() {
+        try {
+            const res = await fetch(`${CREATOR_API}/mods`);
+            if (res.ok) {
+                const data = await res.json();
+                setMods(Array.isArray(data) ? data : []);
+            }
+        } catch {
+            // el listado conserva el estado anterior
+        }
+        try {
+            const result = await fetchModeratedMods(session.username);
+            if (Array.isArray(result?.entries)) {
+                setModeratedModsCount(result.entries.length);
+            }
+        } catch {
+            // el conteo conserva el valor anterior
+        }
+    }
+
+    async function handleBanCreator(mod) {
+        try {
+            const users = await fetchPcUsers();
+            const creator = (Array.isArray(users) ? users : []).find((entry) => entry.username === mod.m_creatorusername);
+            if (!creator) {
+                setAdminError("El creador de este mod no tiene cuenta en la PCN.");
+                return;
+            }
+            await updateUserStatus(creator.id, session.username, "suspended");
+        } catch (error) {
+            setAdminError(mapApiError(error));
+        }
+    }
+
+    async function handleDeleteMod(mod) {
+        try {
+            await removeStoreMod(mod.ID, session.username);
+            setMods((previous) => previous.filter((entry) => String(entry.ID) !== String(mod.ID)));
+            setConfirmDeleteModId(null);
+        } catch (error) {
+            setAdminError(mapApiError(error));
+        }
+    }
+
+    async function handleHideMod(mod) {
+        try {
+            await setStoreModHidden(mod.ID, session.username, true);
+            setMods((previous) => previous.filter((entry) => String(entry.ID) !== String(mod.ID)));
+        } catch (error) {
+            setAdminError(mapApiError(error));
+        }
+    }
+
+    function openModMenu(event, mod) {
+        if (!canAdminister) {
+            return;
+        }
+        event.preventDefault();
+        setAdminError("");
+        setConfirmDeleteModId(null);
+        setModMenu({ x: event.clientX, y: event.clientY, mod });
+    }
     const [filters, setFilters] = useState(() => storePrefs?.filters ?? EMPTY_FILTERS);
     const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
     const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -95,7 +187,7 @@ function Store()
             async function fetchMods()
                 {
                     try {
-                        const res = await fetch('http://localhost:3000/api/mods');
+                        const res = await fetch(`${CREATOR_API}/mods`);
                         if (!res.ok) {
                             throw new Error(`HTTP ${res.status}`);
                         }
@@ -385,7 +477,20 @@ function Store()
     };
 
     if (selectedMod) {
-        return <ModView mod={selectedMod} onBack={() => setSelectedMod(null)} />;
+        return (
+            <ModView
+                mod={selectedMod}
+                onBack={() => setSelectedMod(null)}
+                onOpenEntity={(entity) => {
+                    setSelectedMod(null);
+                    setViewingEntity(entity);
+                }}
+                onModRemoved={(modId) => {
+                    setMods((previous) => previous.filter((entry) => String(entry.ID) !== String(modId)));
+                    setSelectedMod(null);
+                }}
+            />
+        );
     }
 
     const updateFilter = (key, value) => {
@@ -402,7 +507,7 @@ function Store()
                             type="text"
                             id="mname"
                             name="mname"
-                            placeholder={searchMode === "name" ? "Buscar por nombre..." : "Buscar por desarrollador..."}
+                            placeholder={searchMode === "name" ? t("search.placeholderName") : t("search.placeholderDeveloper")}
                             value={searchTerm}
                             onChange={(event) => {
                                 setSearchTerm(event.target.value);
@@ -415,7 +520,7 @@ function Store()
                             onKeyDown={handleInputKeyDown}
                         />
                         {searchTerm && (
-                            <button type="button" className={styles["clear-btn"]} onClick={clearSearch} aria-label="Limpiar búsqueda">
+                            <button type="button" className={styles["clear-btn"]} onClick={clearSearch} aria-label={t("search.clear")}>
                                 ✕
                             </button>
                         )}
@@ -424,7 +529,7 @@ function Store()
                             <div className={styles["suggestions"]}>
                                 {!trimmedSearch && (
                                     <div className={styles["recent-head"]}>
-                                        <span>Recientes</span>
+                                        <span>{t("search.recent")}</span>
                                         <button
                                             type="button"
                                             className={styles["recent-clear"]}
@@ -438,7 +543,7 @@ function Store()
                                                 }
                                             }}
                                         >
-                                            Borrar
+                                            {t("search.clearRecents")}
                                         </button>
                                     </div>
                                 )}
@@ -459,10 +564,21 @@ function Store()
                     </div>
 
                     <div className={styles["filterMenu"]}>
+                        {canAdminister && (
+                            <button
+                                type="button"
+                                className={styles["filter-button"]}
+                                onClick={() => setShowModeratedMods(true)}
+                                aria-label={t("store.bannedAria")}
+                                title={t("store.bannedTitle")}
+                            >
+                                ⛔{moderatedModsCount > 0 ? ` ${moderatedModsCount}` : ""}
+                            </button>
+                        )}
                         <button
                             className={`${styles["filter-button"]} ${isSearchMenuOpen ? styles["filter-button-open"] : ""} ${filtersActive ? styles["filter-button-active"] : ""}`}
                             onClick={() => setSearchMenuOpen(prev => !prev)}
-                            aria-label="Filtros de búsqueda"
+                            aria-label={t("search.filters")}
                             aria-haspopup="dialog"
                             aria-expanded={isSearchMenuOpen}
                         >
@@ -472,58 +588,58 @@ function Store()
 
                         {isSearchMenuOpen && (
                             <div className={styles["filter-panel"]}>
-                                <span className={styles["filter-section-title"]}>Buscar por</span>
+                                <span className={styles["filter-section-title"]}>{t("search.by")}</span>
                                 {SEARCH_OPTIONS.map((option) => (
                                     <label key={option.value} className={styles["filter-option"]}>
                                         <input
                                             type="radio"
                                             name="search-mode"
-                                            aria-label={`Buscar por ${option.label}`}
+                                            aria-label={`${t("search.by")} ${option.value === "name" ? t("search.modeName") : t("search.modeDeveloper")}`}
                                             checked={searchMode === option.value}
                                             onChange={() => {
                                                 setSearchMode(option.value);
                                                 setViewingEntity(null);
                                             }}
                                         />
-                                        {option.label}
+                                        {option.value === "name" ? t("search.modeName") : t("search.modeDeveloper")}
                                     </label>
                                 ))}
 
-                                <span className={styles["filter-section-title"]}>Ordenar por</span>
+                                <span className={styles["filter-section-title"]}>{t("search.sortBy")}</span>
                                 {SORT_OPTIONS.map((option) => (
                                     <label key={option.value} className={styles["filter-option"]}>
                                         <input
                                             type="radio"
                                             name="group-sort"
-                                            aria-label={`Ordenar por ${option.label}`}
+                                            aria-label={`${t("search.sortBy")} ${option.value === "alpha" ? t("search.sortAlpha") : option.value === "downloads" ? t("search.sortDownloads") : t("search.recent")}`}
                                             checked={groupSort === option.value}
                                             onChange={() => setGroupSort(option.value)}
                                         />
-                                        {option.value === "alpha" ? "Alfabético" : option.label}
+                                        {option.value === "alpha" ? t("search.sortAlpha") : option.value === "downloads" ? t("search.sortDownloads") : t("search.recent")}
                                     </label>
                                 ))}
 
-                                <span className={styles["filter-section-title"]}>Filtros</span>
+                                <span className={styles["filter-section-title"]}>{t("search.filtersTitle")}</span>
                                 <div className={styles["filter-row"]}>
                                     <label className={styles["filter-field"]}>
-                                        Desc. mín.
+                                        {t("search.minDownloads")}
                                         <input
                                             type="number"
                                             min="0"
-                                            aria-label="Descargas mínimas"
+                                            aria-label={t("store.minDownloadsAria")}
                                             className={styles["filter-number"]}
                                             value={filters.minDownloads}
                                             onChange={(event) => updateFilter("minDownloads", event.target.value)}
                                         />
                                     </label>
                                     <label className={styles["filter-field"]}>
-                                        Rating mín.
+                                        {t("search.minRating")}
                                         <input
                                             type="number"
                                             min="0"
                                             max="10"
                                             step="0.1"
-                                            aria-label="Rating mínimo"
+                                            aria-label={t("store.minRatingAria")}
                                             className={styles["filter-number"]}
                                             value={filters.minRating}
                                             onChange={(event) => updateFilter("minRating", event.target.value)}
@@ -531,10 +647,10 @@ function Store()
                                     </label>
                                 </div>
                                 <label className={styles["filter-field"]}>
-                                    Lanzado desde
+                                    {t("search.dateFrom")}
                                     <input
                                         type="date"
-                                        aria-label="Lanzado desde"
+                                        aria-label={t("search.dateFrom")}
                                         className={styles["filter-date"]}
                                         value={filters.dateFrom}
                                         onChange={(event) => updateFilter("dateFrom", event.target.value)}
@@ -560,15 +676,15 @@ function Store()
                                 <label className={styles["filter-option"]}>
                                     <input
                                         type="checkbox"
-                                        aria-label="Solo mods instalados"
+                                        aria-label={t("store.onlyInstalled")}
                                         checked={filters.onlyInstalled}
                                         onChange={(event) => updateFilter("onlyInstalled", event.target.checked)}
                                     />
-                                    Solo instalados
+                                    {t("store.onlyInstalled")}
                                 </label>
 
                                 <button type="button" className={styles["filter-clear"]} onClick={clearFilters}>
-                                    Limpiar todo
+                                    {t("search.clearAll")}
                                 </button>
                             </div>
                         )}
@@ -578,13 +694,13 @@ function Store()
 
             {status === "loading" && (
                 <div className={styles["state-block"]}>
-                    <p className={styles["state-text"]}>Cargando catálogo…</p>
+                    <p className={styles["state-text"]}>{t("store.loadingCatalog")}</p>
                 </div>
             )}
 
             {status === "error" && (
                 <div className={styles["state-block"]}>
-                    <p className={styles["state-text"]}>No se pudo conectar con el servidor.</p>
+                    <p className={styles["state-text"]}>{t("store.connError")}</p>
                 </div>
             )}
 
@@ -667,10 +783,12 @@ function Store()
                                     downloads={mod.m_downloads}
                                     rating={mod.m_ratingAverage}
                                     releasedate={mod.m_releasedate}
+                                    countdownBadge={mod.m_countdownbadge}
                                     update={getVisibleUpdate(mod)}
                                     accentcolor={mod.m_accentcolor}
                                     tokens={tokens}
                                     onClick={() => setSelectedMod(mod)}
+                                    onContextMenu={canAdminister ? (event) => openModMenu(event, mod) : undefined}
                                 />
                             ))}
                         </div>
@@ -697,10 +815,12 @@ function Store()
                                 downloads={mod.m_downloads}
                                 rating={mod.m_ratingAverage}
                                 releasedate={mod.m_releasedate}
+                                countdownBadge={mod.m_countdownbadge}
                                 update={getVisibleUpdate(mod)}
                                 accentcolor={mod.m_accentcolor}
                                 tokens={tokens}
                                 onClick={() => setSelectedMod(mod)}
+                                    onContextMenu={canAdminister ? (event) => openModMenu(event, mod) : undefined}
                             />
                         ))}
                     </div>
@@ -713,6 +833,88 @@ function Store()
                         </p>
                     </div>
                 )
+            )}
+
+            {adminError && (
+                <p className={styles["state-text"]} role="alert">{adminError}</p>
+            )}
+
+            {modMenu && (
+                confirmDeleteModId === String(modMenu.mod.ID) ? (
+                    <ContextMenu
+                        x={modMenu.x}
+                        y={modMenu.y}
+                        onClose={() => { setModMenu(null); setConfirmDeleteModId(null); }}
+                        items={[
+                            { key: "label", label: `¿Eliminar «${modMenu.mod.m_name}»?`, disabled: true },
+                            {
+                                key: "yes",
+                                label: "Sí, eliminar mod",
+                                danger: true,
+                                onClick: () => handleDeleteMod(modMenu.mod)
+                            },
+                            {
+                                key: "no",
+                                label: "No",
+                                onClick: () => setConfirmDeleteModId(null)
+                            }
+                        ]}
+                    />
+                ) : (
+                    <ContextMenu
+                        x={modMenu.x}
+                        y={modMenu.y}
+                        onClose={() => setModMenu(null)}
+                        items={[
+                            {
+                                key: "ban-creator",
+                                label: "Banear al creador",
+                                disabled: !modMenu.mod.m_creatorusername,
+                                title: modMenu.mod.m_creatorusername ? "" : "El creador no tiene cuenta en la PCN",
+                                onClick: () => handleBanCreator(modMenu.mod)
+                            },
+                            {
+                                key: "hide",
+                                label: "Ocultar mod",
+                                onClick: () => handleHideMod(modMenu.mod)
+                            },
+                            { key: "sep", separator: true, label: "" },
+                            {
+                                key: "delete",
+                                label: "Eliminar mod",
+                                danger: true,
+                                onClick: () => setConfirmDeleteModId(String(modMenu.mod.ID))
+                            }
+                        ]}
+                    />
+                )
+            )}
+
+            {showModeratedMods && canAdminister && (
+                <ModerationListModal
+                    session={session}
+                    profileUser={null}
+                    kind="mod"
+                    globalScope
+                    onClose={() => setShowModeratedMods(false)}
+                    onOpenMod={async (entry) => {
+                        setShowModeratedMods(false);
+                        try {
+                            const res = await fetch(`${CREATOR_API}/mods/${encodeURIComponent(entry.targetId)}`);
+                            if (!res.ok) {
+                                setAdminError("Ese mod ya no existe en el catálogo.");
+                                return;
+                            }
+                            const data = await res.json();
+                            if (data?.item) {
+                                setSelectedMod(data.item);
+                            }
+                        } catch {
+                            setAdminError(t("store.adminOpenError"));
+                        }
+                    }}
+                    onChanged={refreshStoreMods}
+                />
             )}
         </>
     );

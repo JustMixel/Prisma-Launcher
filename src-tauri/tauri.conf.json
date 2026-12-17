@@ -15,12 +15,29 @@
         "title": "Prisma Launcher",
         "width": 1289,
         "height": 630,
+        "minWidth": 900,
+        "minHeight": 600,
         "visible": false,
+        "visible": false,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--autoplay-policy=no-user-gesture-required"
+      },
+      {
+        "label": "setup",
+        "title": "Prisma Launcher",
+        "width": 620,
+        "height": 210,
+        "visible": false,
+        "resizable": false,
+        "decorations": false,
+        "dragDropEnabled": false,
+        "center": true,
         "additionalBrowserArgs": "--autoplay-policy=no-user-gesture-required"
       }
     ],
     "security": {
-      "csp": null,
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' ipc: http://ipc.localhost http://localhost:* http://127.0.0.1:* https://*.workers.dev https://api.yeap.cloud https://t3.storage.dev https://api.mail.tm; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' ipc: http://ipc.localhost http://localhost:* http://127.0.0.1:* http://localhost:1420 ws://localhost:1420 https://*.workers.dev https://api.yeap.cloud https://t3.storage.dev https://api.mail.tm; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'",
       "assetProtocol": {
         "enable": true,
         "scope": [
@@ -30,14 +47,19 @@
     }
   },
   "bundle": {
-    "active": true,
+    "active": false,
     "targets": "all",
+    "publisher": "Prisma Studios",
+    "copyright": "© 2026 Prisma Studios",
+    "category": "Utility",
+    "shortDescription": "Prisma Launcher — mods, biblioteca y Creator Network",
+    "longDescription": "Prisma Launcher: instala y gestiona mods, biblioteca personal y Prisma Creator Network en tu escritorio.",
     "icon": [
       "icons/32x32.ico",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
-      "prismico.ico"
+      "icons/prismico.ico"
     ]
   }
 }

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Foto de perfil por defecto">
+  <rect width="200" height="200" fill="#b9c9e2"/>
+  <circle cx="100" cy="80" r="38" fill="#7f96b8"/>
+  <path d="M18 200 C18 142 58 118 100 118 C142 118 182 142 182 200 Z" fill="#7f96b8"/>
+</svg>

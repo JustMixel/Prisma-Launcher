@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <rect width="1280" height="720" fill="#1a1512"/>
+  <rect x="0" y="706" width="1280" height="14" fill="#d9cd00"/>
+  <circle cx="1049.6" cy="129.6" r="244.8" fill="#d9cd00" opacity="0.14"/>
+  <text x="640" y="360" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="bold" fill="#d9cd00"><tspan x="640" y="360">Operación Korva</tspan></text>
+</svg>

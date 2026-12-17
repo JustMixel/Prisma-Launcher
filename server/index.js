@@ -3,16 +3,47 @@ import express from "express";
 import cors from "cors";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { connectDB } from "./db/dbConnect.js";
-import router from "./Routes/launcherRoutes.js";
-import creatorRouter from "./Routes/creatorRoutes.js";
+import createMysqlAuthRouter from "./Routes/mysqlAuthRoutes.js";
+import createMysqlPlatformRouter from "./Routes/mysqlPlatformRoutes.js";
+import createMysqlProjectsRouter from "./Routes/mysqlProjectsRoutes.js";
+import createMysqlMediaDlcsRouter from "./Routes/mysqlMediaDlcsRoutes.js";
+import createMysqlTestingRouter from "./Routes/mysqlTestingRoutes.js";
+import createMysqlCatalogRouter from "./Routes/mysqlCatalogRoutes.js";
+import createMysqlModerationRouter from "./Routes/mysqlModerationRoutes.js";
+import createMysqlSocialRouter from "./Routes/mysqlSocialRoutes.js";
+import { getInstanceInfo } from "./services/instanceInfo.js";
+import { getOrCreateTenantServer, query } from "./db/mysql/pool.js";
+import { runMigrations } from "./db/mysql/runMigrations.js";
+
+// Backend de datos: MySQL es el único motor desde el paso 2 del
+// secuestro (§223; el mock quedó en server/mock/ como snapshots).
+// Sin variable: MySQL si el tenant de la instancia ya está sembrado;
+// si no, el arranque falla con el remedio en el mensaje (nunca se
+// auto-crea un tenant vacío en modo auto). =mysql fuerza y auto-crea;
+// =mock ya no existe (error explícito al arrancar).
+const BACKEND_MODE = process.env.PRISMA_DATA_BACKEND === 'mock'
+    ? 'mock'
+    : process.env.PRISMA_DATA_BACKEND === 'mysql' ? 'mysql' : 'auto';
+let USE_MYSQL = BACKEND_MODE !== 'mock';
+let tenantPromise = null;
+function getTenant() {
+    if (!tenantPromise) {
+        tenantPromise = getOrCreateTenantServer(getInstanceInfo());
+    }
+    return tenantPromise;
+}
+function instanceSlug() {
+    return process.env.PRISMA_SERVER_SLUG || getInstanceInfo()?.id || 'prisma-main';
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors());
-app.use(express.json());
+// 32 MB cubre la portada y hasta 8 imágenes de cuerpo de un reporte
+// (data URLs de hasta 3 MB) sin cortar el alta antes de validarla.
+app.use(express.json({ limit: "32mb" }));
 
 // Assets de prueba del launcher (hover de mods, portadas temporales, etc.).
 app.use("/static", express.static(path.join(__dirname, "..", "src", "assets")));
@@ -23,16 +54,113 @@ app.use((req, res, next) => {
 });
 
 // ROUTERS
-app.use("/api", router);
-app.use("/api", creatorRouter);
+// Los routers MySQL se crean siempre (baratos: no tocan la BD al
+// construirse) y atienden en cadena; lo no encontrado responde 404.
+const mysqlRouters = [
+    createMysqlPlatformRouter(getTenant),
+    createMysqlCatalogRouter(getTenant),
+    createMysqlAuthRouter(getTenant),
+    createMysqlProjectsRouter(getTenant),
+    createMysqlMediaDlcsRouter(getTenant),
+    createMysqlTestingRouter(getTenant),
+    createMysqlModerationRouter(getTenant),
+    createMysqlSocialRouter(getTenant)
+];
+app.use("/api", (req, res, next) => {
+    if (!USE_MYSQL) {
+        return next();
+    }
+    let index = 0;
+    const step = () => {
+        if (res.headersSent) {
+            return;
+        }
+        if (index >= mysqlRouters.length) {
+            return next();
+        }
+        const router = mysqlRouters[index];
+        index += 1;
+        router(req, res, (error) => {
+            if (error) {
+                return next(error);
+            }
+            step();
+        });
+    };
+    step();
+});
 
 app.get("/", (req, res) => {
     res.send("Hello World!");
 });
 
+// Salud para monitoreo/supervisor (§12): sin tocar la BD a propósito.
+app.get("/health", (req, res) => {
+    res.json({
+        ok: true,
+        service: "prisma-server",
+        backend: USE_MYSQL ? "mysql" : "starting",
+        mode: BACKEND_MODE,
+        uptimeSeconds: Math.round(process.uptime())
+    });
+});
+
+// API no encontrada: JSON estable en vez del HTML por defecto de Express.
+app.use("/api", (req, res) => {
+    res.status(404).json({ error: "not_found" });
+});
+
+// Errores no controlados: JSON estable + registro con contexto (el destino
+// de estos logs es la salida del supervisor: Docker/PM2, ver deploy/README).
+app.use((error, req, res, next) => {
+    if (res.headersSent) {
+        return next(error);
+    }
+    console.error(`[error] ${req.method} ${req.originalUrl}: ${error.message}`, error.stack || "");
+    return res.status(error.status || 500).json({ error: "internal_error" });
+});
+
+process.on("uncaughtException", (error) => {
+    console.error("[fatal] uncaughtException:", error);
+    process.exit(1);
+});
+process.on("unhandledRejection", (error) => {
+    console.error("[unhandledRejection]", error);
+});
+
+// Variables obligatorias al arrancar (§1/§12): fallar claro y pronto en
+// vez de media hora de errores opacos de conexión.
+function validateEnvironment() {
+    const rawPort = process.env.PORT;
+    if (rawPort !== undefined && !/^\d+$/.test(rawPort)) {
+        throw new Error(`PORT inválido: "${rawPort}" (debe ser un entero 1-65535).`);
+    }
+    if (BACKEND_MODE !== 'mock' && !process.env.MYSQL_PASSWORD) {
+        throw new Error('Falta MYSQL_PASSWORD: el backend MySQL la exige al arrancar (defínela en el entorno o en server/.env; ver server/.env.example).');
+    }
+}
+
 async function startServer() {
     try {
-        await connectDB();
+        if (BACKEND_MODE === 'mock') {
+            throw new Error('El backend mock fue retirado (§223): las copias byte-exactas viven en server/mock/. Para sembrar un reino nuevo: PRISMA_SERVER_SLUG=<slug> node db/mysql/seedFromMock.mjs');
+        }
+        validateEnvironment();
+        await runMigrations();
+        if (BACKEND_MODE === 'mysql') {
+            USE_MYSQL = true;
+            const tenant = await getTenant();
+            console.log(`[mysql] backend activo · tenant ${tenant.slug} (id ${tenant.id})`);
+        } else {
+            const slug = instanceSlug();
+            const rows = await query('SELECT * FROM servers WHERE slug = ? LIMIT 1', [slug]);
+            if (!rows.length) {
+                throw new Error(`Tenant ${slug} sin sembrar en MySQL. Sembrá con seedFromMock.mjs (PRISMA_SERVER_SLUG=${slug}) o forzá una vez con PRISMA_DATA_BACKEND=mysql.`);
+            }
+            USE_MYSQL = true;
+            const tenant = await getTenant();
+            console.log(`[mysql] backend activo (auto) · tenant ${tenant.slug} (id ${tenant.id})`);
+        }
 
         app.listen(port, () => {
             console.log(
@@ -45,7 +173,7 @@ async function startServer() {
             error.message
         );
 
-        process.exitCode = 1;
+        process.exit(1);
     }
 }
 

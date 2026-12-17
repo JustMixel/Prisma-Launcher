@@ -7,9 +7,9 @@
 }
 
 .upload-btn {
-    background-color: var(--accent, #d9cd00);
-    color: var(--c-gris-4, #1e1e1e);
-    border: none;
+    background-color: var(--c-boton-1, #000000);
+    color: var(--c-boton-3, #f0f0f0);
+    border: 1px solid var(--c-boton-2, #777777);
     padding: 8px 16px;
     font-family: Bahnschrift, sans-serif;
     font-size: 14px;
@@ -19,7 +19,7 @@
 }
 
 .upload-btn:hover {
-    background-color: var(--c-accent-claro, #f0e033);
+    background-color: var(--c-boton-4, #1e1e1e);
 }
 
 .search-bar{
@@ -42,11 +42,22 @@
     width: 370px;
     background: transparent;
     border: none;
-    border-bottom: 1px solid var(--c-gris-9, #3a3a3a);
+    border-bottom: 1px solid var(--c-caja-texto-2, #3a3a3a);
     outline: none;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-caja-texto-3, #f0f0f0);
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
     font-size: 15px;
     padding: 6px 26px 6px 2px;
+}
+
+.search-wrap input::placeholder
+{
+    color: var(--c-caja-texto-4, #777777);
+}
+
+.search-wrap input:focus
+{
+    border-bottom-color: var(--c-caja-texto-6, #777777);
 }
 
 .clear-btn
@@ -57,7 +68,7 @@
     transform: translateY(-50%);
     background: none;
     border: none;
-    color: var(--c-gris-12, #9a9a9a);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 14px;
     cursor: pointer;
     padding: 4px;
@@ -66,7 +77,7 @@
 
 .clear-btn:hover
 {
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
 }
 
 .suggestions
@@ -101,7 +112,7 @@
 {
     background: none;
     border: none;
-    color: var(--c-gris-12, #9a9a9a);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 11px;
     text-transform: uppercase;
     cursor: pointer;
@@ -111,7 +122,7 @@
 
 .recent-clear:hover
 {
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
 }
 
 .suggestion-item
@@ -120,16 +131,15 @@
     border: none;
     text-align: left;
     padding: 9px 10px;
-    color: var(--c-gris-14, #d0d0d0);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 14px;
     cursor: pointer;
     transition: background-color 0.1s ease;
 }
 
-.suggestion-item:hover,
-.suggestion-active
+.suggestion-item:hover, .suggestion-active
 {
-    background-color: var(--c-gris-6, #2a2a2a);
+    background-color: var(--c-boton-4, #1e1e1e);
 }
 
 .filter-button
@@ -141,8 +151,8 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    background-color: var(--c-gris-3, #121211);
-    border: 1px solid var(--c-gris-9, #3a3a3a);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
     border-radius: 4px;
     cursor: pointer;
     transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
@@ -150,19 +160,19 @@
 
 .filter-button:hover
 {
-    background-color: var(--c-gris-4, #1e1e1e);
-    border-color: var(--accent, #d9cd00);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-2, #777777);
 }
 
 .filter-button-open
 {
-    background-color: var(--c-gris-2, #0f0f0e);
-    border-color: var(--accent, #d9cd00);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-2, #777777);
 }
 
 .filter-button-active
 {
-    border-color: var(--accent, #d9cd00);
+    border-color: var(--c-boton-2, #777777);
 }
 
 .filter-dot
@@ -173,8 +183,8 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    background-color: var(--accent, #d9cd00);
-    border: 1px solid var(--c-gris-3, #121211);
+    background-color: var(--c-boton-3, #f0f0f0);
+    border: 1px solid var(--c-boton-2, #777777);
 }
 
 .filter-button:active
@@ -227,7 +237,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: var(--c-gris-15, #e8e8e8);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 14px;
     cursor: pointer;
     white-space: nowrap;
@@ -269,9 +279,10 @@
 .filter-number,
 .filter-date
 {
-    background: var(--c-gris-2, #0f0f0e);
-    border: 1px solid var(--c-gris-9, #3a3a3a);
-    color: var(--c-gris-15, #e8e8e8);
+    background: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    color: var(--c-caja-texto-3, #f0f0f0);
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
     font-size: 13px;
     padding: 5px 6px;
     outline: none;
@@ -279,10 +290,17 @@
     font-family: Bahnschrift, sans-serif;
 }
 
+.filter-number::placeholder,
+.filter-date::placeholder
+{
+    color: var(--c-caja-texto-4, #777777);
+}
+
 .filter-number:focus,
 .filter-date:focus
 {
-    border-color: var(--accent, #d9cd00);
+    background: var(--c-caja-texto-5, #1e1e1e);
+    border-color: var(--c-caja-texto-6, #777777);
 }
 
 .filter-number::-webkit-outer-spin-button,
@@ -308,9 +326,9 @@
 
 .tag-chip
 {
-    background: var(--c-gris-2, #0f0f0e);
-    border: 1px solid var(--c-gris-9, #3a3a3a);
-    color: var(--c-gris-14, #d0d0d0);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 12px;
     padding: 4px 10px;
     border-radius: 12px;
@@ -321,14 +339,14 @@
 
 .tag-chip:hover
 {
-    border-color: var(--c-gris-12, #9a9a9a);
+    border-color: var(--c-boton-2, #777777);
 }
 
 .tag-chip-active
 {
-    background-color: var(--accent, #d9cd00);
-    border-color: var(--accent, #d9cd00);
-    color: var(--c-gris-3, #121211);
+    background-color: var(--c-boton-4, #1e1e1e);
+    border-color: var(--c-boton-3, #f0f0f0);
+    color: var(--c-boton-3, #f0f0f0);
     font-weight: 700;
 }
 
@@ -336,8 +354,8 @@
 {
     margin-top: 8px;
     background: transparent;
-    border: 1px solid var(--c-gris-9, #3a3a3a);
-    color: var(--c-gris-14, #d0d0d0);
+    border: 1px solid var(--c-boton-2, #777777);
+    color: var(--c-boton-3, #f0f0f0);
     font-size: 13px;
     padding: 7px;
     cursor: pointer;
@@ -347,8 +365,8 @@
 
 .filter-clear:hover
 {
-    border-color: var(--c-gris-14, #d0d0d0);
-    color: var(--c-gris-17, #ffffff);
+    border-color: var(--c-boton-3, #f0f0f0);
+    color: var(--c-boton-3, #f0f0f0);
 }
 
 .filter-button img

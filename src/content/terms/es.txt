@@ -1,0 +1,51 @@
+PRISMA LAUNCHER - TÉRMINOS DE SERVICIO
+
+Versión del documento: 2026-12-14
+
+Lee este documento completo antes de aceptar. Al pulsar «Aceptar» confirmas que lo comprendiste y aceptas sus condiciones. Si no estás de acuerdo, pulsa «Rechazar»: el launcher se cerrará y no se instalará ningún componente adicional.
+
+1. Objeto del servicio
+
+El Prisma Launcher es una aplicación de escritorio que permite descubrir, descargar, organizar y ejecutar mods, así como publicar y compartir contenido creado por la comunidad en el Prisma Creator Network (PCN). El servicio se presta a través de servidores conectados al launcher (reinos); cada reino puede ser operado por Prisma Studios o por terceros autorizados, y tu cuenta y tu actividad se procesan en el reino que elijas. Los archivos que publiques (paquetes, imágenes, multimedia, DLCs) se almacenan en el fileserver asociado al servicio para poder distribuirlos, y la base de datos guarda el enlace permanente y sus metadatos. Los mods son obras de sus respectivos autores y se rigen además por las condiciones que cada autor establezca.
+
+2. Cuenta y uso personal
+
+Para publicar, comentar, reseñar, seguir a otros usuarios o usar las funciones del PCN necesitas una cuenta registrada en el reino: nombre de usuario, correo electrónico y contraseña. La cuenta nace pendiente de verificación: mientras no verifiques tu correo puedes comentar, reseñar y seguir, pero no crear proyectos, versiones, multimedia ni DLCs en el PCN. Al verificar tu correo, tu cuenta queda activada para todas las funciones. Eres responsable de la actividad realizada desde tu sesión y de mantener la confidencialidad de tus credenciales y de tu sesión en el equipo. No compartas tu cuenta ni suplantes la identidad de otra persona.
+
+3. Contenido de la comunidad
+
+Quien publica un mod, una imagen, un vídeo, una actualización o una reseña conserva la titularidad de su obra y declara tener los derechos necesarios para distribuirla. Queda prohibido publicar contenido ilícito, malicioso o que vulnere derechos de terceros, incluido material que sexualice a menores de edad. La moderación puede retirar u ocultar contenido, aplicar restricciones por acción con vencimiento independiente (publicar, comentar, crear grupos, invitar, publicar como grupo) y suspender cuentas o grupos cuando exista una denuncia verosímil o una infracción de estos términos; las acciones de moderación quedan registradas a efectos de trazabilidad.
+
+4. Descargas y ejecución de terceros
+
+Los mods se ejecutan con los permisos de tu usuario de Windows. El launcher verifica la integridad de los archivos que descarga (tamaño y SHA-256 cuando el catálogo los publica) y aplica las actualizaciones como parches sobre la instalación existente, pero no puede garantizar el comportamiento del código de terceros. Ejecuta únicamente contenido de autores en los que confíes y mantén copias de seguridad de tus partidas y de tus archivos.
+
+5. Contenido adicional y actualizaciones
+
+Las actualizaciones de versión, las publicaciones multimedia y los contenidos adicionales (DLCs) pueden distribuirse por separado de la versión principal del mod. Instalar una actualización sobrescribe los archivos que trae el parche y conserva los que no trae, incluidas tus personalizaciones visuales, salvo que tú lo solicites de forma explícita. Desinstalar un mod o DLC borra su carpeta instalada y su registro local.
+
+6. Datos y privacidad
+
+El launcher guarda tu nombre, tus preferencias y el registro de tu biblioteca en el equipo donde está instalado; las credenciales de almacenamiento se conservan cifradas en el almacén seguro del sistema (Stronghold) y el tiempo de juego se registra localmente. Los datos necesarios para el funcionamiento del servicio (cuenta, contenido publicado, actividad en el PCN y registros de moderación) se envían al reino que elijas; cuando ese reino es operado por un tercero, tus datos se procesan según las condiciones de ese operador además de estos términos. Los archivos publicados se almacenan en el fileserver del servicio. Tus contraseñas se guardan hasheadas en el servidor: el servidor nunca almacena tu contraseña en texto plano. No vendemos tus datos personales a terceros.
+
+7. Propiedad intelectual
+
+El nombre, los logotipos y los elementos gráficos propios de Prisma Launcher pertenecen a Prisma Studios. Las marcas y obras de terceros pertenecen a sus titulares. No se concede licencia alguna sobre ellos por el solo uso del launcher. Al publicar contenido en el PCN conservas tu titularidad y concedes al servicio la licencia necesaria para almacenarlo, distribuirlo y mostrarlo a otros usuarios en el ejercicio del propio servicio.
+
+8. Disponibilidad y cambios
+
+El servicio puede interrumpirse por mantenimiento, por causas técnicas o por decisión del proveedor, y un reino concreto puede dejar de estar disponible. Estos términos pueden actualizarse: cuando cambie la versión del documento, se te pedirá una nueva aceptación antes de continuar.
+
+9. Limitación de responsabilidad
+
+El launcher se ofrece «tal cual», sin garantías de disponibilidad ni de adecuación a un fin concreto. En la medida en que la ley lo permita, Prisma Studios no responde por daños derivados del uso de contenido de terceros, de la pérdida de archivos o de la interrupción del servicio.
+
+10. Suspensión y terminación
+
+El incumplimiento de estos términos puede dar lugar a restricciones temporales o permanentes sobre acciones concretas (publicar, comentar, crear grupos, invitar, publicar como grupo), a la suspensión de la cuenta o del grupo y a la retirada del contenido afectado, según la gravedad y la reincidencia. Puedes solicitar el cierre de tu cuenta en la dirección de contacto; al hacerlo se eliminarán tus datos de cuenta y tu contenido publicado quedará retirado o anonimizado según corresponda.
+
+11. Aceptación
+
+Aceptar este documento es requisito para usar el launcher. Puedes revocar la aceptación en cualquier momento cerrando la aplicación y solicitando la eliminación de tus datos locales y de tu cuenta.
+
+Contacto: soporte@prismastudios.example

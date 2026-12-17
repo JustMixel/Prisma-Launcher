@@ -6,10 +6,12 @@ import {
     PROVISION_MAX_BUCKET_LENGTH,
     PROVISION_MAX_INTERVAL_HOURS,
     PROVISION_MAX_MAX_PER_DAY,
+    PROVISION_MAX_NEXT_POOL_INDEX,
     PROVISION_MIN_BATCH_SIZE,
     PROVISION_MIN_BUCKET_LENGTH,
     PROVISION_MIN_INTERVAL_HOURS,
-    PROVISION_MIN_MAX_PER_DAY
+    PROVISION_MIN_MAX_PER_DAY,
+    PROVISION_MIN_NEXT_POOL_INDEX
 } from "../config.js";
 import { badRequest } from "./errors.js";
 
@@ -190,6 +192,12 @@ export function validateProvisionConfigInput(body) {
             max: PROVISION_MAX_MAX_PER_DAY
         });
     }
+    if ("nextPoolIndex" in input) {
+        output.nextPoolIndex = requireInteger(input.nextPoolIndex, "nextPoolIndex", {
+            min: PROVISION_MIN_NEXT_POOL_INDEX,
+            max: PROVISION_MAX_NEXT_POOL_INDEX
+        });
+    }
     if ("bucketPrefix" in input) {
         const prefix = requireString(input.bucketPrefix, "bucketPrefix", {
             min: 1,
@@ -260,10 +268,25 @@ export function validateProvisionCompleteInput(body) {
     if ("accountId" in input && input.accountId !== null && input.accountId !== "") {
         output.accountId = requireString(input.accountId, "accountId", { min: 2, max: 80 });
     }
+    if ("leaseToken" in input && input.leaseToken !== null && input.leaseToken !== "") {
+        output.leaseToken = requireString(input.leaseToken, "leaseToken", { min: 8, max: 200 });
+    }
     return output;
 }
 
 export function validateProvisionFailInput(body) {
     const input = requireObject(body);
-    return { error: requireString(input.error, "error", { min: 1, max: 200 }) };
+    const output = { error: requireString(input.error, "error", { min: 1, max: 200 }) };
+    if ("leaseToken" in input && input.leaseToken !== null && input.leaseToken !== "") {
+        output.leaseToken = requireString(input.leaseToken, "leaseToken", { min: 8, max: 200 });
+    }
+    return output;
+}
+
+export function validateProvisionHeartbeatInput(body) {
+    const input = requireObject(body);
+    return {
+        itemId: requireString(input.itemId, "itemId", { min: 1, max: 120 }),
+        leaseToken: requireString(input.leaseToken, "leaseToken", { min: 8, max: 200 })
+    };
 }

@@ -1,0 +1,121 @@
+.statsView {
+    width: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    padding-top: 22px;
+    box-sizing: border-box;
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+}
+
+.statsHead {
+    margin-bottom: 26px;
+    text-align: center;
+}
+
+.statsTitle {
+    margin: 0 0 6px;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--c-gris-17, #ffffff);
+    overflow-wrap: anywhere;
+}
+
+.statsSubtitle {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--c-gris-13, #b8b8b8);
+}
+
+.statsPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+    padding: 40px 44px 48px;
+    background-color: rgba(18, 18, 17, 0.92);
+    box-sizing: border-box;
+}
+
+.statsGroup {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.statsGroup + .statsGroup {
+    padding-top: 30px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.statsGroupTitle {
+    margin: 0 0 6px;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--c-gris-17, #ffffff);
+}
+
+.statsList {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+}
+
+.statsRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 13px 0;
+}
+
+.statsLabel {
+    margin: 0;
+    font-size: 15px;
+    color: var(--c-gris-14, #d0d0d0);
+}
+
+.statsValue {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: right;
+    color: var(--c-gris-17, #ffffff);
+    overflow-wrap: anywhere;
+}
+
+.statsEmpty {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+@media (max-width: 720px) {
+    .statsView {
+        padding-top: 12px;
+    }
+
+    .statsHead {
+        margin-bottom: 18px;
+    }
+
+    .statsTitle {
+        font-size: 26px;
+    }
+
+    .statsPanel {
+        gap: 26px;
+        padding: 24px 20px 30px;
+    }
+
+    .statsRow {
+        flex-direction: column;
+        gap: 4px;
+        padding: 10px 0;
+    }
+
+    .statsValue {
+        text-align: left;
+    }
+}
