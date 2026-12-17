@@ -54,7 +54,7 @@
 
 ## 10. Testing y CI
 
-- [ ] Primera corrida remota de CI tras el primer push: el workflow (`.github/workflows/ci.yml`: frontend con `npm ci` + test + build y Rust en Windows con `cargo check`) está verificado en local con esas mismas tres patas en verde (§229: `npm test` completo exit 0 tras reparar las referencias al mock borrado), pero nunca corrió en remoto. Sin commit ni push hasta orden de dj.
+- [ ] Primera corrida remota de CI en verde: el workflow (`.github/workflows/ci.yml`: frontend con `npm ci` + test + build y Rust en Windows con `cargo check`) corrió con los pushes del 17/12 y el job frontend cayó en limpio por tres causas diagnosticadas en §240 (deps de `server/` no instaladas en CI, `server/data/instance-info.json` gitignoreado pero leído por una suite, y sensibilidad CRLF de los checks con `\n`). Corregidas en §240; criterio de aceptación: una corrida remota completa en verde (frontend + Rust).
 - [ ] Comportamiento GUI como job de CI (arrastre/instalación con display): el protocolo de verificación vive mantenido en `scripts/verify-flows.mjs` —15 checks contra MySQL real en verde (§229): niveles de cuenta, suplantación bloqueada y publicar→catálogo— y las sondas CDP de instalación/arrastre (§120-137, §213-218, §227). Falta correr eso como job con servicios (MySQL/display) en el workflow remoto; las suites de contrato en `tests/` no sustituyen la GUI.
 
 ## 12. Operación post-lanzamiento

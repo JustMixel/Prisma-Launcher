@@ -14,6 +14,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Instalar dependencias del server (las suites importan sus rutas)
+        run: npm ci --prefix server
       - run: npm test
       - run: npm run build
 

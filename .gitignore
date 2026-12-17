@@ -55,8 +55,10 @@ tools/backblaze/.recon-profiles/
 # Generado por py_compile de sondas descartadas
 __pycache__/
 
-# Estado mutable del mock social (no versionar)
-server/data/
+# Estado mutable del mock social (no versionar); el instance-info por
+# defecto SÍ se versiona (metadatos públicos de la instancia, §240).
+server/data/*
+!server/data/instance-info.json
 
 # Bandeja local de correos de desarrollo (puede contener tokens)
 server/outbox/
