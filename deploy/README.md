@@ -70,8 +70,17 @@ Salud: `GET /health` → `{"ok":true,"service":"prisma-server",...}`
   `backups/prisma-<fecha>.sql.gz` con poda por antigüedad (14 días por
   defecto; requiere Docker y `MYSQL_PASSWORD`). Restaurar: descomprimir
   el `.sql.gz` y cargarlo con `docker compose exec -T mysql mysql -uroot
-  -p<pass> prisma_launcher < archivo.sql`. Falta programar la copia
-  periódica y guardar una copia fuera del host (decisión de dj).
+  -p<pass> prisma_launcher < archivo.sql`.
+  - **Programación diaria** (§1): en Windows,
+    `powershell -File scripts/install-backup-task.ps1` registra la tarea
+    «Prisma Launcher Backup» (03:15, `-DryRun` para previsualizar,
+    `-Unregister` para quitarla); en Linux, `deploy/backup.cron` trae la
+    línea de cron equivalente. La contraseña nunca vive en el script ni
+    en la tarea: va por el entorno (`MYSQL_PASSWORD`).
+  - **Copia fuera del host** (§1): con `BACKUP_REMOTE_DIR` (o
+    `--remote-dir=`) el dump verificado se copia además a ese destino
+    (disco externo, SMB/UNC, mount de red); si la copia falla, el script
+    sale con código 1. El destino concreto lo elige dj al provisionar.
 
 ## Actualizar
 

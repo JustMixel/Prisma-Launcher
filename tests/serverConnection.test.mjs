@@ -116,12 +116,19 @@ record("el reino activo persiste entre sesiones y vuelve al oficial por defecto"
             && back.official === true;
     })());
 
-record("la identidad global de fundador está hardcodeada en el núcleo, no en el reino",
-    isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, globalFounder: true, role: "Founder" }) === true
-    && isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, role: "member" }) === true
-    && isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT }) === true
+const founderClaims = Buffer.from(JSON.stringify({
+    iss: "prisma-official", sub: GLOBAL_FOUNDER_SUBJECT, scope: "global-founder",
+    iat: Math.floor(Date.now() / 1000) - 10, exp: Math.floor(Date.now() / 1000) + 3600
+})).toString("base64url");
+const founderAssertion = `h.${founderClaims}.s`;
+
+record("la identidad global de fundador exige aserción verificada, no el rol del reino",
+    isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, globalFounderAssertion: founderAssertion, globalFounderVerified: true }) === true
+    && isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, globalFounderAssertion: founderAssertion, globalFounderVerified: false }) === false
+    && isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, globalFounder: true, role: "Founder" }) === false
+    && isGlobalFounder({ username: GLOBAL_FOUNDER_SUBJECT, role: "member" }) === false
+    && isGlobalFounder({ username: "otro", globalFounderAssertion: founderAssertion, globalFounderVerified: true }) === false
     && isGlobalFounder({ username: "otro", globalFounder: true, role: "Founder" }) === false
-    && isGlobalFounder({ username: "otro", globalFounder: true, role: "member" }) === false
     && isGlobalFounder(null) === false);
 
 record("el backend mock expone /api/server/info desde el almacén de la instancia",

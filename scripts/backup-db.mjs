@@ -5,10 +5,14 @@
 // Uso:
 //   $env:MYSQL_PASSWORD="..."   (la misma del server; va por MYSQL_PWD al contenedor)
 //   node scripts/backup-db.mjs [--keep-days=14] [--container=prisma-mysql-dev] [--db=prisma_launcher]
+//     [--dir=<carpeta>] [--remote-dir=<carpeta fuera del host>]
 // Salida: backups/prisma-YYYYMMDD-HHMMSS.sql.gz (gitignoreado).
+// Copia fuera del host (§1): BACKUP_REMOTE_DIR (o --remote-dir) copia el
+// dump verificado a esa carpeta (disco externo, recurso SMB/UNC, mount
+// de red); si la copia falla el script sale con código 1, nunca en silencio.
 // Restaurar (Docker): type backups\archivo.sql.gz | docker exec -i prisma-mysql-dev gunzip | docker exec -i prisma-mysql-dev mysql -uroot -p<pass> prisma_launcher
 import { spawn } from "node:child_process";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { createGunzip, createGzip } from "node:zlib";
 import { join } from "node:path";
 
@@ -25,7 +29,8 @@ if (!password) {
     process.exit(1);
 }
 
-const dir = join(process.cwd(), "backups");
+const dir = args.dir || process.env.BACKUP_DIR || join(process.cwd(), "backups");
+const remoteDir = args["remote-dir"] || process.env.BACKUP_REMOTE_DIR || "";
 mkdirSync(dir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "-").slice(0, 19);
 const outFile = join(dir, `prisma-${stamp}.sql.gz`);
@@ -76,3 +81,17 @@ const head = await new Promise((resolve, reject) => {
 });
 console.log(`backup ok: ${outFile} (${size} bytes, gzip)`);
 console.log(`cabecera: ${head.split("\n").find((l) => l.includes("CREATE TABLE") || l.includes("MySQL dump")) || head.slice(0, 80)}`);
+
+// Copia fuera del host (§1): si configuraron destino remoto, el dump
+// verificado viaja también allí; fallar la copia es fallar el backup.
+if (remoteDir) {
+    try {
+        mkdirSync(remoteDir, { recursive: true });
+        const remoteFile = join(remoteDir, outFile.split(/[\\/]/).pop());
+        copyFileSync(outFile, remoteFile);
+        console.log(`copia externa ok: ${remoteFile}`);
+    } catch (copyError) {
+        console.error(`Fallo la copia externa a "${remoteDir}": ${copyError.message}. El backup local quedó en ${outFile}.`);
+        process.exit(1);
+    }
+}

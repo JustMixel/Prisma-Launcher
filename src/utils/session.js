@@ -43,6 +43,13 @@ export function saveSession(user, token)
             role: user.role || "member",
             activated: user.activated === true,
             globalFounder: user.globalFounder === true,
+            // Aserción de fundador global firmada (§1) y su verificación
+            // local contra la clave pública del núcleo (roles.js). Un
+            // reino externo no puede acuñarla: sin emisor oficial, null.
+            globalFounderAssertion: typeof user.globalFounderAssertion === "string"
+                ? user.globalFounderAssertion
+                : (existing?.globalFounderAssertion ?? null),
+            globalFounderVerified: user.globalFounderVerified === true,
             // Token de sesión opaco (§221): sólo lo emite el backend
             // MySQL; en modo mock queda null y la API no lo adjunta.
             token: token ?? existing?.token ?? null

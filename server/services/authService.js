@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { query } from '../db/mysql/pool.js';
+import { isTrustedFounderSubject } from '../utils/globalFounder.js';
 
 // Autenticación del backend MySQL (Etapa 5):
 // - Contraseñas con scrypt (KDF de Node, cero dependencias nuevas):
@@ -96,8 +97,10 @@ export function toPublicUser(row) {
         status: row.status || 'active',
         activated: Boolean(row.activated_at),
         emailVerified: Boolean(row.email_verified_at),
-        // El fundador global se resuelve en el cliente contra la lista
-        // del núcleo (§182/§196); el tenant sólo afirma su rol local.
-        globalFounder: row.username === 'dev' && row.role === 'Founder'
+        // El flag local sólo afirma el sujeto confiado configurado en
+        // ESTE servidor (env PRISMA_GLOBAL_FOUNDER_SUBJECT); la autoridad
+        // entre reinos es la aserción firmada de globalFounder.js, que el
+        // login adjunta aparte (globalFounderAssertion).
+        globalFounder: isTrustedFounderSubject(row.username)
     };
 }

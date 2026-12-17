@@ -4,6 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createSession, hashPassword, resolveSession, revokeSession, toPublicUser, verifyPassword } from '../services/authService.js';
 import { sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
+import { mintGlobalFounderAssertion } from '../utils/globalFounder.js';
 
 // Rutas de autenticación y usuarios sobre MySQL (Etapa 5). Sólo se montan
 // con PRISMA_DATA_BACKEND=mysql; el resto de rutas siguen en el router
@@ -55,7 +56,15 @@ export default function createMysqlAuthRouter(getTenant) {
             ip: req.ip,
             userAgent: req.get('user-agent')
         });
-        return res.json({ token, user: toPublicUser(user) });
+        // Aserción de fundador global (§1): sólo el emisor oficial con la
+        // clave privada puede acuñarla; los demás reinos devuelven null y
+        // el cliente nunca marca fundador global desde un reino externo.
+        const globalFounderAssertion = mintGlobalFounderAssertion(user);
+        return res.json({
+            token,
+            user: toPublicUser(user),
+            ...(globalFounderAssertion ? { globalFounderAssertion } : {})
+        });
     });
 
     // Registro de cuenta (modelo §156): nace pendiente (sin verificar,
@@ -200,7 +209,11 @@ export default function createMysqlAuthRouter(getTenant) {
         if (!session || session.server_id !== req.tenant.id) {
             return res.status(401).json({ error: 'unauthorized' });
         }
-        return res.json({ user: toPublicUser(session) });
+        const globalFounderAssertion = mintGlobalFounderAssertion(session);
+        return res.json({
+            user: toPublicUser(session),
+            ...(globalFounderAssertion ? { globalFounderAssertion } : {})
+        });
     });
 
     router.post('/auth/logout', async (req, res) => {

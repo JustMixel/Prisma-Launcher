@@ -68,23 +68,26 @@
   reino y sólo vale ahí.
 - **Global**: la condición de fundador de Prisma Launcher es independiente
   de cualquier base de datos de reino y debe sobrevivir a cualquier
-  servidor. Los sujetos confiados están **hardcodeados en el núcleo**
-  (`GLOBAL_FOUNDER_SUBJECTS` en `src/utils/roles.js`): ninguna DB de reino
-  puede crearlos, quitárselos ni reemplazarlos, y el rol guardado por un
-  reino no manda sobre ellos (`isGlobalFounder()` sólo mira la lista del
-  núcleo). Por defecto, el fundador de Prisma es fundador en todos los
-  servidores.
-- Estado actual (mock): la lista del núcleo contiene el sujeto semilla
-  del fundador; el login además afirma `globalFounder: true` en su
-  respuesta y la sesión lo conserva, pero el reconocimiento ya no depende
-  de ese flag. Al conectar a un reino externo, esa identidad se sigue
-  reconociendo; el fundador de un reino ajeno no obtiene privilegios
-  globales. Advertencia de producción: el chequeo local hardcodeado sólo
-  dibuja la UI —la lista dice **qué** sujeto es el confiado, pero la
-  autoridad real la prueba un token firmado del IdP oficial (el `sub`)
-  verificado por cada backend; al pasar a autenticación real
-  (checklist §1/§3) ningún backend debe aceptar el privilegio sin esa
-  firma, porque un cliente siempre puede mintar un username en local.
+  servidor, y la **prueba** es una aserción firmada (§1 release): el
+  emisor oficial (reino principal operado por Prisma) firma con su clave
+  Ed25519 privada (`server/utils/globalFounder.js`); ningún reino externo
+  tiene esa clave, así que no puede acuñarla, quitársela a nadie ni
+  reemplazarla, y el rol guardado por un reino no manda. El núcleo del
+  launcher lleva **embebida la clave pública** y verifica la firma
+  (WebCrypto) al iniciar sesión; la lista `GLOBAL_FOUNDER_SUBJECTS` sólo
+  dice **qué** sujeto (`sub`) es el confiado. Por defecto, el fundador de
+  Prisma es fundador en todos los servidores.
+- Estado actual: el login del emisor adjunta `globalFounderAssertion`
+  sólo para el sujeto confiado configurado
+  (`PRISMA_GLOBAL_FOUNDER_SUBJECT`); el cliente la verifica y guarda
+  `globalFounderVerified` en la sesión. Verificado en vivo (§235): un
+  reino externo de prueba con fundador local `dev` (rol Founder) **no**
+  obtuvo aserción ni marca global, mientras el oficial sí, verificada en
+  cliente y servidor contra la pública embebida. Advertencia: el chequeo
+  local sólo dibuja la UI — cualquier privilegio entre reinos debe
+  verificar la aserción server-side con `verifyGlobalFounderAssertion()`,
+  porque un cliente siempre puede mintar un username en local. Si la
+  clave del emisor rota, hay que re-embeber la nueva pública y recompilar.
 
 ## Base de datos de referencia para crear servidores (§4)
 

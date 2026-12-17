@@ -1,0 +1,8 @@
+# Copia periódica de la base fuera del host (§1) — Linux/cron.
+# Instalar en el host de producción (root o el usuario del despliegue):
+#   crontab -e   y pegar la línea de abajo, o como archivo en
+#   /etc/cron.d/prisma-backup (con el reinicio de cron del sistema).
+# Requisitos: MYSQL_PASSWORD en el entorno del job (nunca en el repo) y
+# BACKUP_REMOTE_DIR apuntando a un destino fuera del host (disco externo,
+# mount NFS/SMB o carpeta sincronizada). Ver scripts/backup-db.mjs.
+15 3 * * * root cd /opt/prisma-launcher && MYSQL_PASSWORD='<secreto-fuera-del-repo>' BACKUP_REMOTE_DIR='/mnt/prisma-backup-externo' /usr/bin/node scripts/backup-db.mjs --keep-days=14 >> /var/log/prisma-backup.log 2>&1

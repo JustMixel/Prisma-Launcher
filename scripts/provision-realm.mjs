@@ -3,8 +3,10 @@
 // Uso:
 //   $env:MYSQL_PASSWORD="..."; $env:PRISMA_FOUNDER_PASSWORD="..."  (perfil prod)
 //   node scripts/provision-realm.mjs --slug=mi-reino --name="Mi Reino" [--profile=prod]
-// En prod, el Fundador global sigue siendo el username de la lista del
-// núcleo (hoy "dev"): usa --founder=dev si quieres ese privilegio.
+// El fundador global lo prueba una aserción FIRMADA del emisor oficial
+// (server/utils/globalFounder.js, §235): este script sólo siembra la
+// cuenta local. Usa --founder=dev para que coincida con el sujeto
+// confiado que el emisor acuña (PRISMA_GLOBAL_FOUNDER_SUBJECT=dev).
 import { spawn } from "node:child_process";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -35,7 +37,7 @@ if (profile === "prod") {
         fail("Perfil prod: define PRISMA_FOUNDER_PASSWORD (>=8 caracteres). Nada se sembró.");
     }
     if (founder !== "dev") {
-        console.log(`[provision-realm] aviso: el fundador local será "${founder}", pero el fundador GLOBAL hoy es el username "dev" (lista del núcleo): este reino no tendrá privilegio global hasta atar la identidad a un IdP firmado.`);
+        console.log(`[provision-realm] aviso: el fundador local será "${founder}", pero el sujeto confiado del fundador GLOBAL firmado es "dev": si este reino va a ser el emisor oficial, la aserción no se acuñará para "${founder}" (define PRISMA_GLOBAL_FOUNDER_SUBJECT en el emisor).`);
     }
 }
 

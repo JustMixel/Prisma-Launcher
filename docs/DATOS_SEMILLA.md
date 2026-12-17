@@ -20,12 +20,15 @@ explícito (`PRISMA_SEED_PROFILE`) o el script se niega a correr; en
 `prod` sin credencial de fundador también se niega, antes de escribir
 nada. Sembrar es idempotente: correrlo dos veces no duplica.
 
-> **Fundador global hoy:** la lista del núcleo (`GLOBAL_FOUNDER_SUBJECTS`
-> en `src/utils/roles.js`) reconoce por **username** (hoy: `dev`).
-> Para que el fundador de un reino nuevo sea también el global, su
-> username debe ser `dev` (con la contraseña real de producción).
-> Sustituir esa lista por un sujeto firmado de IdP/Worker es el resto
-> abierto del ítem de reinos (§1).
+> **Fundador global (§235):** la autoridad ya no es el username: es una
+> aserción firmada por el emisor oficial (`server/utils/globalFounder.js`).
+> Sólo el reino principal con la clave privada acuña; el núcleo verifica
+> contra la pública embebida (`GLOBAL_FOUNDER_PUBLIC_KEY_X` en
+> `src/utils/roles.js`). Para sembrarlo: el fundador local con username
+> `dev` y, en el emisor oficial, `PRISMA_GLOBAL_FOUNDER_SUBJECT=dev` +
+> `PRISMA_FOUNDER_SIGNING_KEY_PATH` (generación:
+> `scripts/generate-founder-key.mjs`). Un reino externo con un `dev`
+> local ya **no** es fundador global por ese hecho.
 
 ## Sembrar un reino nuevo
 
@@ -74,5 +77,8 @@ dentro del contenedor MySQL y poda los mayores de N días. Restaurar:
 descomprimir el `.sql.gz` y cargarlo con el cliente `mysql` contra la
 base destino (con Docker: `docker compose exec -T mysql mysql -uroot
 -p<pass> prisma_launcher < archivo.sql` desde un shell con redirección
-de archivos). Queda pendiente programar la copia periódica y guardar
-una copia fuera del host (decisión de dj).
+de archivos). **Programación y copia externa (§235):** Windows registra
+la tarea diaria con `scripts/install-backup-task.ps1` (Linux:
+`deploy/backup.cron`) y `BACKUP_REMOTE_DIR`/`--remote-dir=` copia el dump
+verificado a un destino fuera del host, con salida 1 si la copia falla.
+Queda pendiente registrarla en el host real y elegir el destino (dj).

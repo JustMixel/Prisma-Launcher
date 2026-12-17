@@ -45,22 +45,85 @@ export function hasFounderPrivileges(session)
     return normalizedRole(session?.role) === "Founder";
 }
 
-// Identidad global de fundador de Prisma (small_notes §3.5): a diferencia
-// de hasFounderPrivileges (rol dentro de un reino), el fundador global lo
-// es en todos los servidores. Los sujetos confiados están hardcodeados en
-// el núcleo del launcher: ninguna base de datos de reino puede crearlos,
-// quitarlos ni reemplazarlos, y el rol que ese reino guarde no manda.
-// Ojo: en producción este chequeo local sólo dibuja la UI; la autoridad
-// real la prueba el token firmado del IdP oficial contra cada backend
-// (la lista hardcodeada dice QUÉ sujeto es el confiado; el token prueba
-// que quien se presenta realmente lo es). En el mock la sesión local es
-// la única identidad disponible, así que manda la lista del núcleo.
+// Identidad global de fundador de Prisma (small_notes §3.5, §1 release):
+// a diferencia de hasFounderPrivileges (rol dentro de un reino), el
+// fundador global lo es en todos los servidores. Ningún reino puede
+// crearlo: la aserción la firma sólo el emisor oficial con su clave
+// Ed25519 (server/utils/globalFounder.js) y este núcleo la verifica con
+// la clave pública embebida antes de marcar globalFounderVerified en la
+// sesión. La lista de sujetos dice QUÉ sujeto es el confiado; la firma
+// prueba que quien lo presenta realmente lo es. El chequeo local sólo
+// dibuja la UI: cualquier privilegio entre reinos debe verificar la
+// aserción server-side con verifyGlobalFounderAssertion() del servidor.
+// Transitional: sin clave pública embebida (GLOBAL_FOUNDER_PUBLIC_KEY_X
+// vacío) bastan claims bien formados — sólo para desarrollo.
 export const GLOBAL_FOUNDER_SUBJECTS = Object.freeze(["dev"]);
 export const GLOBAL_FOUNDER_SUBJECT = GLOBAL_FOUNDER_SUBJECTS[0];
+export const GLOBAL_FOUNDER_ISSUER = "prisma-official";
+export const GLOBAL_FOUNDER_PUBLIC_KEY_X = "Iau8vxDx3x_3t2OtVFvA9tYA5XkMazwu-Nqn-rIQZ2c";
+
+function base64UrlBytes(text)
+{
+    const normalized = String(text || "").replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const binary = atob(padded);
+    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+export function parseFounderAssertionClaims(assertion)
+{
+    const parts = String(assertion || "").split(".");
+    if (parts.length !== 3) {
+        return null;
+    }
+    try {
+        const claims = JSON.parse(new TextDecoder().decode(base64UrlBytes(parts[1])));
+        return claims && typeof claims === "object" ? claims : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function verifyGlobalFounderAssertion(assertion, publicKeyX = GLOBAL_FOUNDER_PUBLIC_KEY_X)
+{
+    if (!publicKeyX || typeof globalThis.crypto?.subtle?.importKey !== "function") {
+        return false;
+    }
+    const parts = String(assertion || "").split(".");
+    if (parts.length !== 3) {
+        return false;
+    }
+    try {
+        const key = await globalThis.crypto.subtle.importKey(
+            "raw", base64UrlBytes(publicKeyX), { name: "Ed25519" }, false, ["verify"]);
+        return await globalThis.crypto.subtle.verify(
+            { name: "Ed25519" }, key,
+            base64UrlBytes(parts[2]),
+            new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+    } catch {
+        return false;
+    }
+}
 
 export function isGlobalFounder(session)
 {
-    return GLOBAL_FOUNDER_SUBJECTS.includes(String(session?.username || ""));
+    if (!session || typeof session.username !== "string") {
+        return false;
+    }
+    const claims = parseFounderAssertionClaims(session.globalFounderAssertion);
+    if (!claims || claims.iss !== GLOBAL_FOUNDER_ISSUER || claims.scope !== "global-founder") {
+        return false;
+    }
+    if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
+        return false;
+    }
+    if (!GLOBAL_FOUNDER_SUBJECTS.includes(claims.sub) || session.username !== claims.sub) {
+        return false;
+    }
+    if (!GLOBAL_FOUNDER_PUBLIC_KEY_X) {
+        return true;
+    }
+    return session.globalFounderVerified === true;
 }
 
 // Administradores: por debajo del Fundador (no ven los paneles propios del

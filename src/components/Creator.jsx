@@ -32,7 +32,7 @@ import {
 import { HOVER_MUSIC_FILTERS, HOVER_MUSIC_READ_ERROR, validateHoverMusic } from "../utils/hoverMusic.js";
 import { hasPendingUpdate } from "../utils/versionHistory.js";
 import { boundedImageDataUrl } from "../utils/imageResize.js";
-import { hasAdminPrivileges, hasFounderPrivileges } from "../utils/roles.js";
+import { hasAdminPrivileges, hasFounderPrivileges, verifyGlobalFounderAssertion } from "../utils/roles.js";
 import { useNotifications } from "../context/NotificationsContext.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { DEFAULT_SHADOW_COLOR, normalizeShadowColor } from "../utils/shadowColor.js";
@@ -845,7 +845,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 username: accountUser.trim(),
                 password: accountPass
             }));
-            saveSession(data.user, data.token);
+            saveSession({ ...data.user, globalFounderAssertion: data.globalFounderAssertion || null, globalFounderVerified: data.globalFounderAssertion ? await verifyGlobalFounderAssertion(data.globalFounderAssertion) : false }, data.token);
             setSession(data.user);
             setAccountPass("");
             setView("list");
@@ -907,7 +907,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 username: accountUser.trim(),
                 password: accountPass
             }));
-            saveSession(data.user, data.token);
+            saveSession({ ...data.user, globalFounderAssertion: data.globalFounderAssertion || null, globalFounderVerified: data.globalFounderAssertion ? await verifyGlobalFounderAssertion(data.globalFounderAssertion) : false }, data.token);
             setSession(data.user);
             setAccountPass("");
             setRegToken("");

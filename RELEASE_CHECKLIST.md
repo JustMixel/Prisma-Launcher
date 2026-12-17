@@ -4,7 +4,7 @@
 > Estado al 16/12/2026: el launcher es funcional sobre el backend MySQL real (el mock
 > fue retirado a `server/mock/` en §223) y gran parte de lo que falta es de producción
 > (hosting, certificado de firma, arte final, revisión legal), no de código pendiente.
-> Última auditoría: 16/12/2026 (17 ítems vivos).
+> Última auditoría: 17/12/2026 (16 ítems vivos).
 >
 > **REGLA OPERATIVA (obligatoria, también en `AGENTS.md` y en el encabezado de `HANDOFF.md`):**
 > - Al terminar y verificar un ítem de esta lista, **eliminarlo** del archivo (no tacharlo
@@ -20,10 +20,8 @@
 ## 1. Backend real y persistencia (BLOQUEANTE)
 
 
-- [ ] Sembrar el primer reino productivo con perfil prod cuando dj decida host/dominio (§12): el mecanismo ya existe (perfiles dev/prod en `seedFromMock.mjs` —prod: sólo fundador desde entorno, sin usuarios semilla ni `prj-1`, catálogo con métricas en cero— y limpieza documentada en `docs/DATOS_SEMILLA.md`, §231). Falta ejecutar la siembra real con la credencial del fundador y decidir si Syndicate/Neon Drift quedan como catálogo de lanzamiento.
-- [ ] Programar la copia periódica fuera del host: el mecanismo ya existe (`scripts/backup-db.mjs` con retención verificado en §231, migraciones versionadas con runner `schema_migrations` y despliegue en `deploy/`, §230). Falta la tarea programada (cron/Task Scheduler) y el destino externo que elija dj.
-
-- [ ] Instancia externa real de un reino + fundador global firmado por IdP: la plantilla ya existe (`scripts/provision-realm.mjs` + perfil prod, §231; cada reino sembrado opera aislado con su fundador local). Falta levantar una instancia externa de prueba con ella y sustituir la lista hardcodeada `GLOBAL_FOUNDER_SUBJECTS=["dev"]` (`src/utils/roles.js`) por un sujeto firmado del IdP/Worker, para que ningún reino pueda crear/quitar al fundador global.
+- [ ] Sembrar el primer reino productivo con perfil prod cuando dj decida host/dominio (§12): el mecanismo está verificado en vivo sobre una BD efímera (§235: perfil prod = 1 solo fundador, 0 usuarios semilla, 0 `prj-1`, catálogo en cero, vía `scripts/provision-realm.mjs`). Falta ejecutarlo con la credencial real del fundador en el host elegido y decidir si Syndicate/Neon Drift quedan como catálogo de lanzamiento.
+- [ ] Registrar la copia periódica en el host real y elegir el destino externo: el mecanismo está cableado y verificado en seco (§235: `scripts/install-backup-task.ps1` con `-DryRun` para Windows, `deploy/backup.cron` para Linux, `BACKUP_REMOTE_DIR` con salida 1 si la copia falla; nunca guarda la contraseña). Falta registrar la tarea en el host de producción y que dj elija el destino fuera del host.
 
 ## 4. Datos y assets reales
 
