@@ -54,7 +54,8 @@
 
 ## 10. Testing y CI
 
-- [ ] Comportamiento GUI como job de CI (arrastre/instalación con display): el protocolo de verificación vive mantenido en `scripts/verify-flows.mjs` —15 checks contra MySQL real en verde (§229): niveles de cuenta, suplantación bloqueada y publicar→catálogo— y las sondas CDP de instalación/arrastre (§120-137, §213-218, §227). Falta correr eso como job con servicios (MySQL/display) en el workflow remoto; las suites de contrato en `tests/` no sustituyen la GUI.
+- [ ] GUI de escritorio como job de CI con display: el protocolo backend ya corre como job `flows` con MySQL real en cada push (verde en la corrida #9, §241: registro→activación, suplantación bloqueada, publicar→catálogo). Falta la parte GUI propiamente dicha —arrastre/instalación por CDP (§120-137, §213-218, §227)— como job remoto: los runners estándar de GitHub no dan sesión interactiva para Tauri/WebView2, así que requiere runner con display dedicado o self-hosted; hoy esas sondas siguen siendo verificación manual documentada.
+
 
 ## 12. Operación post-lanzamiento
 
