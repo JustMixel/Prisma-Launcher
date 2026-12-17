@@ -4,7 +4,7 @@
 > Estado al 16/12/2026: el launcher es funcional sobre el backend MySQL real (el mock
 > fue retirado a `server/mock/` en §223) y gran parte de lo que falta es de producción
 > (hosting, certificado de firma, arte final, revisión legal), no de código pendiente.
-> Última auditoría: 17/12/2026 (16 ítems vivos).
+> Última auditoría: 17/12/2026 (15 ítems vivos).
 >
 > **REGLA OPERATIVA (obligatoria, también en `AGENTS.md` y en el encabezado de `HANDOFF.md`):**
 > - Al terminar y verificar un ítem de esta lista, **eliminarlo** del archivo (no tacharlo
@@ -54,7 +54,6 @@
 
 ## 10. Testing y CI
 
-- [ ] Primera corrida remota de CI en verde: el workflow (`.github/workflows/ci.yml`: frontend con `npm ci` + test + build y Rust en Windows con `cargo check`) corrió con los pushes del 17/12 y el job frontend cayó en limpio por tres causas diagnosticadas en §240 (deps de `server/` no instaladas en CI, `server/data/instance-info.json` gitignoreado pero leído por una suite, y sensibilidad CRLF de los checks con `\n`). Corregidas en §240; criterio de aceptación: una corrida remota completa en verde (frontend + Rust).
 - [ ] Comportamiento GUI como job de CI (arrastre/instalación con display): el protocolo de verificación vive mantenido en `scripts/verify-flows.mjs` —15 checks contra MySQL real en verde (§229): niveles de cuenta, suplantación bloqueada y publicar→catálogo— y las sondas CDP de instalación/arrastre (§120-137, §213-218, §227). Falta correr eso como job con servicios (MySQL/display) en el workflow remoto; las suites de contrato en `tests/` no sustituyen la GUI.
 
 ## 12. Operación post-lanzamiento
