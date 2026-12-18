@@ -102,6 +102,24 @@ record("el registro persiste, deduplica por base URL y protege al oficial",
             && removeServer(reloaded, OFFICIAL_SERVER.id).length === 2;
     })());
 
+record("ningún reino externo puede tomar un slug ya usado (prisma-main incluido)",
+    (() => {
+        const servers = loadServers(createMemoryStorage());
+        const spoof = upsertServer(servers, { id: OFFICIAL_SERVER.id, name: "Falso", subtitle: "", baseUrl: "prisma://localhost:3100" });
+        const withOne = upsertServer(servers, { id: "reino-a", name: "A", subtitle: "", baseUrl: "prisma://localhost:3100" });
+        const duplicated = upsertServer(withOne, { id: "reino-a", name: "A bis", subtitle: "", baseUrl: "prisma://localhost:3200" });
+        const official = upsertServer(servers, { ...OFFICIAL_SERVER, name: "Renombrado" });
+        return spoof.length === 1
+            && duplicated.length === 2
+            && official.length === 1
+            && official[0].official === true
+            && official[0].id === OFFICIAL_SERVER.id;
+    })());
+
+record("la dirección del Servidor Principal no se muestra en Conexión",
+    source("../src/components/ConnectionSettings.jsx").includes("{!server.official && <small className={styles.url}>{server.baseUrl}</small>}")
+    && source("../src/components/ConnectionSettings.jsx").includes('t("conn.slugTaken")'));
+
 record("el reino activo persiste entre sesiones y vuelve al oficial por defecto",
     (() => {
         const storage = createMemoryStorage();

@@ -2690,3 +2690,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** App incrementa `creatorHomeRequest` en cada clic del botón y lo pasa a `Creator`; `Creator` reacciona sólo a clics nuevos (ref con el último valor) y vuelve a `view = "list"` sin pisar la apertura de perfil desde el recuadro de usuario.
 - **Contrato:** `profile.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 267. Conexión: dirección del principal oculta y slugs únicos (18/12)
+
+- **Pedido:** el Servidor Principal no debe revelar su dirección; los demás reinos sí. Ningún servidor puede usar un slug ya tomado (p. ej. `prisma-main`).
+- **Cambio:** en Conexión la URL sólo se muestra para reinos no oficiales. `upsertServer` rechaza un reino cuyo id ya está tomado por otra URL y `loadServers` deduplica también por id (el oficial manda); `ConnectionSettings` avisa con `conn.slugTaken` antes de agregarlo.
+- **Contratos:** `serverConnection.test.mjs` (suplantación de `prisma-main`, id repetido entre externos, dirección oculta).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

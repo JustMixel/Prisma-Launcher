@@ -63,8 +63,16 @@ export default function ConnectionSettings() {
         }
         setError("");
         const result = await probeServer(baseUrl);
+        const candidateId = result.info?.id || baseUrl;
+        // Un slug ya usado (sobre todo prisma-main) no se acepta: un reino
+        // externo no puede hacerse pasar por otro.
+        if (servers.some((server) => server.id === candidateId && server.baseUrl !== baseUrl)) {
+            setError(t("conn.slugTaken"));
+            setNotice("");
+            return null;
+        }
         const server = {
-            id: result.info?.id || baseUrl,
+            id: candidateId,
             name: result.info?.name || baseUrl,
             subtitle: result.info?.subtitle || "",
             baseUrl,
@@ -199,7 +207,7 @@ export default function ConnectionSettings() {
                                 <span className={styles.meta}>
                                     <strong>{status?.info?.name || server.name}</strong>
                                     <small>{status?.info?.subtitle || server.subtitle}</small>
-                                    <small className={styles.url}>{server.baseUrl}</small>
+                                    {!server.official && <small className={styles.url}>{server.baseUrl}</small>}
                                 </span>
                                 <span className={styles.state}>
                                     {!status

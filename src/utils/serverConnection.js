@@ -200,16 +200,19 @@ function parseStoredServers(text)
 }
 
 // La lista siempre incluye al Servidor Principal primero (preregistrado,
-// nunca eliminable) y deduplica por base URL.
+// nunca eliminable) y deduplica por base URL y por slug: ningún reino externo
+// puede usar un identificador ya tomado (p. ej. prisma-main).
 export function loadServers(storage)
 {
     const saved = parseStoredServers(storageOrDefault(storage).getItem(SERVERS_KEY));
     const seen = new Set([OFFICIAL_SERVER.baseUrl]);
+    const seenIds = new Set([OFFICIAL_SERVER.id]);
     const rest = saved.filter((server) => {
-        if (server.baseUrl === OFFICIAL_SERVER.baseUrl || seen.has(server.baseUrl)) {
+        if (server.baseUrl === OFFICIAL_SERVER.baseUrl || seen.has(server.baseUrl) || seenIds.has(server.id)) {
             return false;
         }
         seen.add(server.baseUrl);
+        seenIds.add(server.id);
         return true;
     });
     return [OFFICIAL_SERVER, ...rest];
@@ -240,13 +243,25 @@ export function upsertServer(servers, server)
     if (!baseUrl) {
         return servers;
     }
+    const list = servers || [];
     const entry = { ...server, baseUrl };
-    const index = servers.findIndex((item) => item.baseUrl === baseUrl);
-    if (index === -1) {
-        return [...servers, entry];
+    const incomingId = cleanText(entry.id, 80) || baseUrl;
+    // Ningún reino usa un slug ya tomado: el principal es prisma-main y un
+    // externo no puede suplantarlo (mismo id, otra URL).
+    if (list.some((item) => item.id === incomingId && item.baseUrl !== baseUrl)) {
+        return servers;
     }
-    const next = [...servers];
-    next[index] = { ...next[index], ...entry, official: next[index].official === true };
+    const index = list.findIndex((item) => item.baseUrl === baseUrl);
+    if (index === -1) {
+        return [...list, { ...entry, id: incomingId }];
+    }
+    const next = [...list];
+    next[index] = {
+        ...next[index],
+        ...entry,
+        id: next[index].official ? next[index].id : incomingId,
+        official: next[index].official === true
+    };
     return next;
 }
 

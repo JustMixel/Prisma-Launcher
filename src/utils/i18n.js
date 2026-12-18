@@ -25,6 +25,7 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "conn.slugTaken": "Ese servidor usa un identificador ya registrado (posible suplantación): no se agregó.",
         "profile.cropHint": "Arrastra la imagen y ajusta el zoom para elegir el área.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Usar esta imagen",
@@ -1573,6 +1574,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "conn.slugTaken": "That server uses an identifier that's already registered (possible impersonation): it wasn't added.",
         "profile.cropHint": "Drag the image and adjust the zoom to pick the area.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Use this image",
@@ -3121,6 +3123,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "conn.slugTaken": "Esse servidor usa um identificador já registado (possível usurpação): não foi adicionado.",
         "profile.cropHint": "Arrasta a imagem e ajusta o zoom para escolher a área.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Usar esta imagem",
@@ -4669,6 +4672,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "conn.slugTaken": "Ce serveur utilise un identifiant déjà enregistré (usurpation possible) : il n'a pas été ajouté.",
         "profile.cropHint": "Faites glisser l'image et ajustez le zoom pour choisir la zone.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Utiliser cette image",
@@ -6217,6 +6221,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "conn.slugTaken": "Dieser Server nutzt eine bereits vergebene Kennung (mögliche Vortäuschung): nicht hinzugefügt.",
         "profile.cropHint": "Ziehe das Bild und passe den Zoom an, um den Bereich zu wählen.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Dieses Bild verwenden",
@@ -7765,6 +7770,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "conn.slugTaken": "Quel server usa un identificatore già registrato (possibile impersonificazione): non aggiunto.",
         "profile.cropHint": "Trascina l'immagine e regola lo zoom per scegliere l'area.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Usa questa immagine",
@@ -9313,6 +9319,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "conn.slugTaken": "Этот сервер использует уже занятый идентификатор (возможная подмена): не добавлен.",
         "profile.cropHint": "Перетаскивайте изображение и меняйте масштаб, чтобы выбрать область.",
         "profile.cropZoom": "Масштаб",
         "profile.cropApply": "Использовать это изображение",
@@ -10861,6 +10868,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "conn.slugTaken": "このサーバーは登録済みの識別子を使っています（なりすましの可能性）: 追加しませんでした。",
         "profile.cropHint": "画像をドラッグし、ズームで範囲を選んでください。",
         "profile.cropZoom": "ズーム",
         "profile.cropApply": "この画像を使う",
@@ -12409,6 +12417,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "conn.slugTaken": "이 서버는 이미 등록된 식별자를 사용합니다(사칭 가능성): 추가하지 않았습니다.",
         "profile.cropHint": "이미지를 끌고 확대/축소해서 영역을 선택하세요.",
         "profile.cropZoom": "확대/축소",
         "profile.cropApply": "이 이미지 사용",
@@ -13957,6 +13966,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "conn.slugTaken": "该服务器使用了已注册的标识（可能是冒充）：未添加。",
         "profile.cropHint": "拖动图片并调整缩放，选择要保留的区域。",
         "profile.cropZoom": "缩放",
         "profile.cropApply": "使用此图片",
@@ -15505,6 +15515,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "conn.slugTaken": "該伺服器使用了已註冊的標識（可能是冒充）：未加入。",
         "profile.cropHint": "拖曳圖片並調整縮放，選擇要保留的區域。",
         "profile.cropZoom": "縮放",
         "profile.cropApply": "使用此圖片",
@@ -17053,6 +17064,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "conn.slugTaken": "Ten serwer używa już zajętego identyfikatora (możliwe podszycie): nie dodano.",
         "profile.cropHint": "Przeciągnij obraz i dopasuj powiększenie, aby wybrać obszar.",
         "profile.cropZoom": "Powiększenie",
         "profile.cropApply": "Użyj tego obrazu",
@@ -18601,6 +18613,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "conn.slugTaken": "Bu sunucu zaten kayıtlı bir kimlik kullanıyor (taklit olabilir): eklenmedi.",
         "profile.cropHint": "Görseli sürükle ve alanı seçmek için yakınlaştırmayı ayarla.",
         "profile.cropZoom": "Yakınlaştırma",
         "profile.cropApply": "Bu görseli kullan",
@@ -20149,6 +20162,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "conn.slugTaken": "Deze server gebruikt een al geregistreerde id (mogelijke nabootsing): niet toegevoegd.",
         "profile.cropHint": "Sleep de afbeelding en pas de zoom aan om het gebied te kiezen.",
         "profile.cropZoom": "Zoom",
         "profile.cropApply": "Deze afbeelding gebruiken",
@@ -21697,6 +21711,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "conn.slugTaken": "يستخدم هذا الخادم معرّفاً مسجَّلاً مسبقاً (احتمال انتحال): لم تتم إضافته.",
         "profile.cropHint": "اسحب الصورة واضبط التكبير لاختيار المنطقة.",
         "profile.cropZoom": "تكبير",
         "profile.cropApply": "استخدام هذه الصورة",
