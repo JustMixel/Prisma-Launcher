@@ -79,13 +79,22 @@
     line-height: 1.5;
 }
 
-.error,
-.loading {
+.error {
     margin: 0 0 16px;
     padding: 10px 14px;
     color: var(--c-boton-7, #ff5a5a);
     background-color: var(--c-recuadro-2, #101010);
     border: 1px solid var(--c-boton-7, #ff5a5a);
+    font-size: 13px;
+}
+
+/* Cargando no es un error: texto neutro, sin rojo. */
+.loading {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    color: var(--c-gris-12, #b0b0b0);
+    background-color: transparent;
+    border: 1px solid var(--c-gris-6, #3a3a3a);
     font-size: 13px;
 }
 

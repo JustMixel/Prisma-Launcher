@@ -2668,3 +2668,4 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **i18n:** 4 claves nuevas en los 15 idiomas.
 - **Contratos:** `accountPrivacy.test.mjs` cubre que el editor recorta antes de validar y las proporciones de salida.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+- **Ajuste posterior (18/12):** «Cargando perfil…» dejó de compartir el estilo rojo de los errores; ahora es texto neutro con borde gris.
