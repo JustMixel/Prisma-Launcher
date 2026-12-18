@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-iam": "^3.1193.0",
+    "imapflow": "^2.15.0",
     "playwright-core": "^1.65.1"
   }
 }

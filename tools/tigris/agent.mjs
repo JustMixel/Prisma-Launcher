@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { loadAccounts, markAccount, saveAccount } from "./credentialsStore.mjs";
 import { loginToConsole } from "./session.mjs";
+import { createAliasMailbox, loadImapConfig, waitForLinkInImap } from "./imapMailbox.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(new URL("../../package.json", import.meta.url));
@@ -69,6 +70,13 @@ async function createMailTmMailbox() {
 }
 
 async function newMailbox() {
+    // Gmail por IMAP manda si está configurado: sin pool externo ni IP limits.
+    const imapConfig = loadImapConfig();
+    if (imapConfig) {
+        const mailbox = createAliasMailbox(imapConfig);
+        log(`buzón gmail-imap: ${mailbox.email}`);
+        return mailbox;
+    }
     const order = config.tempMail?.order || ["temp.tf", "guerrillamail"];
     for (const provider of order) {
         const mailbox = provider === "guerrillamail"
@@ -130,6 +138,25 @@ async function messageBlob(mailbox, message) {
 }
 
 async function waitForVerificationLink(page, mailbox, timeoutMs = 300000) {
+    // Gmail IMAP: se espera el enlace en el INBOX compartido; si a los 2 min no
+    // llegó, se pide un reenvío y se espera el resto.
+    if (mailbox.provider === "gmail-imap") {
+        const imapConfig = loadImapConfig();
+        if (!imapConfig) {
+            throw new Error("falta %APPDATA%\\.prisma\\gmail-imap.json con user y appPassword");
+        }
+        const pattern = /https:\/\/[^"\s<>]*ticket=[^"\s<>&]+/i;
+        let link = await waitForLinkInImap(imapConfig, mailbox, pattern, { timeoutMs: Math.min(timeoutMs, 120000) });
+        if (!link) {
+            await page.getByRole("button", { name: /resend verification/i }).first().click({ timeout: 5000 }).catch(() => {});
+            log(`reenvío del correo de verificación solicitado para ${mailbox.email}`);
+            link = await waitForLinkInImap(imapConfig, mailbox, pattern, { timeoutMs: timeoutMs - 120000 });
+        }
+        if (!link) {
+            throw new Error("no llegó el correo de verificación");
+        }
+        return link;
+    }
     const deadline = Date.now() + timeoutMs;
     const started = Date.now();
     let resent = false;
