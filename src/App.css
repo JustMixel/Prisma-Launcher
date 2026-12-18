@@ -314,6 +314,29 @@ select:disabled {
   z-index: 0;
 }
 
+/* Controles nativos de fecha/hora (calendario y reloj): sobre la interfaz
+   oscura el esquema claro pinta los indicadores en negro. `color-scheme: dark`
+   los hace claros y oscurece el popup; el acento del tema colorea la selección. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  color-scheme: dark;
+  accent-color: var(--accent, #d9cd00);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
 .dashboard-error {
   margin: 18px 28px 0;
   padding: 12px 14px;
