@@ -100,7 +100,10 @@ export default function PrismaBucketsManager({ onDataChanged = () => {} }) {
     }
 
     async function handleReveal(entry) {
-        if (busy || !entry.itemId || !confirm[entry.key]?.trim()) return;
+        // Las cuentas de almacenamiento se revelan por su id; los items de
+        // aprovisionamiento, por su itemId.
+        const targetId = entry.linked ? entry.itemId : entry.id;
+        if (busy || !targetId || !confirm[entry.key]?.trim()) return;
         setBusy(true);
         setError("");
         try {
