@@ -1571,7 +1571,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Descargas mínimas",
         "store.minRatingAria": "Rating mínimo",
         "store.adminOpenError": "No se pudo abrir el mod.",
-        "error.title": "Algo salió mal en esta vista",
+        "error.title": "Algo sali? mal",
         "error.text": "El error quedó registrado en la consola. Puedes volver al inicio y seguir usando el launcher.",
         "error.backHome": "Volver al inicio",
         "lib.switchServer": "Cambiar a ese servidor"
@@ -3123,7 +3123,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Minimum downloads",
         "store.minRatingAria": "Minimum rating",
         "store.adminOpenError": "Could not open the mod.",
-        "error.title": "Something went wrong in this view",
+        "error.title": "Something went wrong",
         "error.text": "The error was logged to the console. You can go back home and keep using the launcher.",
         "error.backHome": "Back to home",
         "lib.switchServer": "Switch to that server"
@@ -4675,7 +4675,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Downloads mínimos",
         "store.minRatingAria": "Avaliação mínima",
         "store.adminOpenError": "Não foi possível abrir o mod.",
-        "error.title": "Algo deu errado nesta tela",
+        "error.title": "Algo deu errado",
         "error.text": "O erro foi registrado no console. Você pode voltar ao início e continuar usando o launcher.",
         "error.backHome": "Voltar ao início",
         "lib.switchServer": "Mudar para esse servidor"
@@ -6227,7 +6227,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Téléchargements minimum",
         "store.minRatingAria": "Note minimale",
         "store.adminOpenError": "Impossible d'ouvrir le mod.",
-        "error.title": "Quelque chose s'est mal passé dans cette vue",
+        "error.title": "Quelque chose s'est mal pass?",
         "error.text": "L'erreur a été consignée dans la console. Vous pouvez revenir à l'accueil et continuer à utiliser le lanceur.",
         "error.backHome": "Retourner à l'accueil",
         "lib.switchServer": "Passer à ce serveur"
@@ -7779,7 +7779,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Mindest-Downloads",
         "store.minRatingAria": "Mindestbewertung",
         "store.adminOpenError": "Mod konnte nicht geöffnet werden.",
-        "error.title": "In dieser Ansicht ist etwas schiefgelaufen",
+        "error.title": "Etwas ist schiefgelaufen",
         "error.text": "Der Fehler wurde in der Konsole protokolliert. Du kannst zur Startseite zurückkehren und den Launcher weiter nutzen.",
         "error.backHome": "Zurück zur Startseite",
         "lib.switchServer": "Zu diesem Server wechseln"
@@ -9331,7 +9331,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Download minimi",
         "store.minRatingAria": "Valutazione minima",
         "store.adminOpenError": "Impossibile aprire la mod.",
-        "error.title": "Qualcosa è andato storto in questa vista",
+        "error.title": "Qualcosa ? andato storto",
         "error.text": "L'errore è stato registrato nella console. Puoi tornare alla home e continuare a usare il launcher.",
         "error.backHome": "Torna alla home",
         "lib.switchServer": "Passa a quel server"
@@ -10883,7 +10883,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Минимум загрузок",
         "store.minRatingAria": "Минимальный рейтинг",
         "store.adminOpenError": "Не удалось открыть мод.",
-        "error.title": "Что-то пошло не так в этом разделе",
+        "error.title": "???-?? ????? ?? ???",
         "error.text": "Ошибка записана в консоль. Вы можете вернуться на главную и продолжить пользоваться лаунчером.",
         "error.backHome": "Вернуться на главную",
         "lib.switchServer": "Переключиться на этот сервер"
@@ -12435,7 +12435,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "最小ダウンロード数",
         "store.minRatingAria": "最小評価",
         "store.adminOpenError": "Modを開けませんでした。",
-        "error.title": "この画面で問題が発生しました",
+        "error.title": "?????????",
         "error.text": "エラーはコンソールに記録されました。ホームに戻ってランチャーを使い続けることができます。",
         "error.backHome": "ホームに戻る",
         "lib.switchServer": "そのサーバーに切り替える"
@@ -13987,7 +13987,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "최소 다운로드 수",
         "store.minRatingAria": "최소 평점",
         "store.adminOpenError": "모드를 열 수 없습니다.",
-        "error.title": "이 화면에서 문제가 발생했습니다",
+        "error.title": "??? ??????",
         "error.text": "오류가 콘솔에 기록되었습니다. 홈으로 돌아가 런처를 계속 사용할 수 있습니다.",
         "error.backHome": "홈으로 돌아가기",
         "lib.switchServer": "그 서버로 전환"
@@ -15539,7 +15539,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "最低下载量",
         "store.minRatingAria": "最低评分",
         "store.adminOpenError": "无法打开该模组。",
-        "error.title": "此视图出现问题",
+        "error.title": "????",
         "error.text": "错误已记录到控制台。您可以返回主页并继续使用启动器。",
         "error.backHome": "返回主页",
         "lib.switchServer": "切换到该服务器"
@@ -17091,7 +17091,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "最低下載量",
         "store.minRatingAria": "最低評分",
         "store.adminOpenError": "無法開啟該模組。",
-        "error.title": "此檢視出現問題",
+        "error.title": "????",
         "error.text": "錯誤已記錄到主控台。您可以返回首頁並繼續使用啟動器。",
         "error.backHome": "返回首頁",
         "lib.switchServer": "切換到該伺服器"
@@ -18643,7 +18643,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Minimalne pobrania",
         "store.minRatingAria": "Minimalna ocena",
         "store.adminOpenError": "Nie można otworzyć modyfikacji.",
-        "error.title": "Coś poszło nie tak w tym widoku",
+        "error.title": "Co? posz?o nie tak",
         "error.text": "Błąd został zapisany w konsoli. Możesz wrócić na stronę główną i dalej korzystać z launchera.",
         "error.backHome": "Wróć na początek",
         "lib.switchServer": "Przełącz na ten serwer"
@@ -20195,7 +20195,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Minimum indirme",
         "store.minRatingAria": "Minimum puan",
         "store.adminOpenError": "Mod açılamadı.",
-        "error.title": "Bu görünümde bir sorun oluştu",
+        "error.title": "Bir sorun olu?tu",
         "error.text": "Hata konsola kaydedildi. Ana sayfaya dönüp başlatıcıyı kullanmaya devam edebilirsiniz.",
         "error.backHome": "Ana sayfaya dön",
         "lib.switchServer": "O sunucuya geç"
@@ -21747,7 +21747,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "Minimale downloads",
         "store.minRatingAria": "Minimale beoordeling",
         "store.adminOpenError": "Kon de mod niet openen.",
-        "error.title": "Er ging iets mis in deze weergave",
+        "error.title": "Er ging iets mis",
         "error.text": "De fout is vastgelegd in de console. Je kunt terugkeren naar het startscherm en de launcher blijven gebruiken.",
         "error.backHome": "Naar startscherm",
         "lib.switchServer": "Schakel naar die server"
@@ -23299,7 +23299,7 @@ export const DICTIONARIES = {
         "store.minDownloadsAria": "أقل عدد تنزيلات",
         "store.minRatingAria": "أقل تقييم",
         "store.adminOpenError": "تعذّر فتح التعديل.",
-        "error.title": "حدث خطأ في هذا العرض",
+        "error.title": "??? ??? ??",
         "error.text": "تم تسجيل الخطأ في وحدة التحكم. يمكنك العودة إلى البداية ومتابعة استخدام المشغّل.",
         "error.backHome": "العودة إلى البداية",
         "lib.switchServer": "التبديل إلى ذلك الخادم"

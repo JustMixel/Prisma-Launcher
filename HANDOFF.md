@@ -2705,3 +2705,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **i18n:** 3 claves nuevas en los 15 idiomas (`config.supportTitle`, `config.supportHint`, `config.supportButton`).
 - **Ajuste de layout (18/12):** el bloque tiene altura mínima y el botón se alinea abajo a la izquierda (`margin-top: auto`), el texto de Ko-fi va debajo con separación y el título tiene su propia línea divisoria. Sin padding propio: usa el margen de la card como el resto de los elementos.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 269. Mensaje de error de vista sin jerga interna (18/12)
+
+- **Pedido:** no mencionar «vista» en el mensaje de error (es lenguaje interno); sólo decir que algo salió mal.
+- **Cambio:** `error.title` pasa a «Algo salió mal» y equivalentes en los 15 idiomas.
+- **Nota:** la caída de Tienda que lo motivó era un WebView2 huérfano que conservaba un módulo viejo de `Card.jsx` (`publisher is not defined`); se cerraron los procesos webview del launcher y se reinició. El código actual no referencia `publisher`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
