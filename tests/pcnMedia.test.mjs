@@ -393,6 +393,11 @@ record("el preview de media replica el arrastre y las tiles de alta de Subir Mod
     && source("../src/components/CreatorPreview.jsx").includes("data-preview-media")
     && (source("../src/components/CreatorPreview.jsx").match(/styles\["media-add"\]/g) || []).length === 2);
 
+record("Subir Mod sube el paquete al fileserver antes de guardar",
+    creator.includes("await uploadPackage(form.packagePath")
+    && creator.includes("packageDownloadUrl || form.downloadMain.trim()")
+    && creator.includes('t("creator.uploadError"'));
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);

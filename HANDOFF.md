@@ -2768,3 +2768,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Costos que se acumulaban:** cada miniatura traía el archivo COMPLETO como data URL (hasta 24 MB → ~32 MB de string por IPC) y el webview decodificaba la imagen entera para pintar 48 px; cada miniatura creaba su propio IntersectionObserver; una carpeta gigante dibujaba todas las entradas.
 - **Cambios (sin dependencias nuevas):** las lecturas van en cola de a 4; el data URL se reduce con `shrinkImageDataUrl` al tamaño mostrado antes de cachearse (clave `ruta@tamaño`); un único IntersectionObserver compartido; tope de 400 entradas dibujadas con aviso; cap de archivo bajado a 12 MB; la vista previa grande también se reduce (900 px).
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 277. Subir Mod sube el paquete de verdad (18/12)
+
+- **Hallazgo:** el flujo de publicación inicial sólo guardaba `packagePath` (ruta local) en el proyecto; la subida real al fileserver existía únicamente en el flujo de Actualizar Mod.
+- **Cambio:** `handleSubmit` ahora sube el paquete elegido con `uploadPackage` antes de guardar (con estado de guardado activo), copia el enlace permanente en «Descarga principal» y lo manda como `downloadMain`. Si el fileserver no está configurado o no hay sesión de almacenamiento, aborta mostrando `creator.uploadError`, sin guardar una ruta local como enlace.
+- **Contexto:** el Worker está configurado (`VITE_STORAGE_WORKER_URL` en `.env`), así que el camino es el mismo que ya usa Actualizar Mod.
+- **Contratos:** `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

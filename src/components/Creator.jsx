@@ -1422,6 +1422,26 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             return;
         }
 
+        // Subida real (§224, misma regla que Actualizar Mod): si se eligió un
+        // paquete, se sube al fileserver antes de guardar y la «Descarga
+        // principal» queda con su enlace permanente. Sin fileserver se aborta
+        // con el error a la vista, nunca se guarda una ruta local como enlace.
+        let packageDownloadUrl = null;
+        if (form.packagePath) {
+            setSaving(true);
+            try {
+                const uploaded = await uploadPackage(form.packagePath, { title: form.name });
+                packageDownloadUrl = uploaded?.downloadUrl || null;
+                if (packageDownloadUrl) {
+                    setForm((previous) => ({ ...previous, downloadMain: packageDownloadUrl }));
+                }
+            } catch (uploadError) {
+                setSaving(false);
+                setError(t("creator.uploadError", { error: String(uploadError?.message || uploadError) }));
+                return;
+            }
+        }
+
         setSaving(true);
         setError("");
         const payload = {
@@ -1441,7 +1461,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             links: form.links.split("\n").map((link) => link.trim()).filter(Boolean),
             requirements: form.requirements,
             languages: form.languages,
-            downloadMain: form.downloadMain.trim() || null,
+            downloadMain: packageDownloadUrl || form.downloadMain.trim() || null,
             downloadUpdate: form.downloadUpdate.trim() || null,
             packagePath: form.packagePath || null,
             videos: form.videos,
