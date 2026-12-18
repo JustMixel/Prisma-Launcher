@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import prismaIcon from "../assets/prisma-icon.png";
 import ResizeHandles from "./ResizeHandles.jsx";
 import useFloatingWindow from "../hooks/useFloatingWindow.js";
+import { shrinkImageDataUrl } from "../utils/imageResize.js";
 import styles from "./CustomFileDialog.module.css";
 
 const DEFAULT_FILTERS = [
@@ -32,10 +33,12 @@ const VIEW_MODES = [
 const THUMBNAIL_CACHE_LIMIT = 240;
 // Los data URLs viajan completos al webview; por encima de este tamaño la
 // miniatura cuesta más que el icono genérico.
-const MAX_THUMBNAIL_BYTES = 24 * 1024 * 1024;
+const MAX_THUMBNAIL_BYTES = 12 * 1024 * 1024;
+// Tope de entradas dibujadas: una carpeta gigante no debe congelar el diálogo.
+const RENDER_LIMIT = 400;
 const thumbnailCache = new Map();
 
-function rememberThumbnail(path, dataUrl)
+function rememberThumbnail(key, dataUrl)
 {
     if (thumbnailCache.size >= THUMBNAIL_CACHE_LIMIT) {
         const oldest = thumbnailCache.keys().next().value;
@@ -43,7 +46,64 @@ function rememberThumbnail(path, dataUrl)
             thumbnailCache.delete(oldest);
         }
     }
-    thumbnailCache.set(path, dataUrl);
+    thumbnailCache.set(key, dataUrl);
+}
+
+// Lecturas de disco acotadas: con muchas miniaturas visibles a la vez, no se
+// saturan los invokes del webview.
+let activeReads = 0;
+const readQueue = [];
+function queueRead(task)
+{
+    return new Promise((resolve, reject) => {
+        const run = () => {
+            activeReads += 1;
+            task()
+                .then(resolve, reject)
+                .finally(() => {
+                    activeReads -= 1;
+                    const next = readQueue.shift();
+                    if (next) {
+                        next();
+                    }
+                });
+        };
+        if (activeReads < 4) {
+            run();
+        } else {
+            readQueue.push(run);
+        }
+    });
+}
+
+// Un único IntersectionObserver compartido por todas las miniaturas, en vez
+// de uno por archivo.
+let sharedObserver = null;
+const visibilityCallbacks = new Map();
+function observeVisibility(node, callback)
+{
+    if (typeof IntersectionObserver === "undefined") {
+        callback();
+        return () => {};
+    }
+    if (!sharedObserver) {
+        sharedObserver = new IntersectionObserver((records) => {
+            for (const record of records) {
+                if (!record.isIntersecting) {
+                    continue;
+                }
+                visibilityCallbacks.get(record.target)?.();
+                visibilityCallbacks.delete(record.target);
+                sharedObserver.unobserve(record.target);
+            }
+        }, { rootMargin: "160px" });
+    }
+    visibilityCallbacks.set(node, callback);
+    sharedObserver.observe(node);
+    return () => {
+        visibilityCallbacks.delete(node);
+        sharedObserver?.unobserve(node);
+    };
 }
 
 function isImageEntry(entry)
@@ -62,21 +122,31 @@ function canPreviewEntry(entry)
     return !entry.size || entry.size <= MAX_THUMBNAIL_BYTES;
 }
 
-function useImageSource(path)
+// Lee la imagen y la guarda YA reducida al tamaño en que se muestra: el
+// webview nunca decodifica un archivo de 20 MB para una miniatura de 48 px.
+function useImageSource(path, maxSize = 0)
 {
-    const [src, setSrc] = useState(() => (path ? thumbnailCache.get(path) || null : null));
+    const cacheKey = path ? `${path}@${maxSize}` : null;
+    const [src, setSrc] = useState(() => (cacheKey ? thumbnailCache.get(cacheKey) || null : null));
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
-        if (!path || thumbnailCache.has(path)) {
+        if (!cacheKey || thumbnailCache.has(cacheKey)) {
             return undefined;
         }
         let cancelled = false;
-        invoke("read_file_as_data_url", { path })
-            .then((dataUrl) => {
-                rememberThumbnail(path, dataUrl);
+        queueRead(() => invoke("read_file_as_data_url", { path }))
+            .then(async (dataUrl) => {
+                const scaled = maxSize > 0
+                    ? await shrinkImageDataUrl(dataUrl, {
+                        max: maxSize,
+                        quality: 0.85,
+                        type: String(dataUrl).startsWith("data:image/png") ? "image/png" : "image/jpeg"
+                    }) || dataUrl
+                    : dataUrl;
+                rememberThumbnail(cacheKey, scaled);
                 if (!cancelled) {
-                    setSrc(dataUrl);
+                    setSrc(scaled);
                 }
             })
             .catch(() => {
@@ -85,7 +155,7 @@ function useImageSource(path)
                 }
             });
         return () => { cancelled = true; };
-    }, [path]);
+    }, [cacheKey, maxSize, path]);
 
     return { src, failed };
 }
@@ -131,25 +201,14 @@ function ImageThumbnail({ entry, size })
 {
     const hostRef = useRef(null);
     const [visible, setVisible] = useState(false);
-    const { src, failed } = useImageSource(visible ? entry.path : null);
+    const { src, failed } = useImageSource(visible ? entry.path : null, Math.max(64, Math.min(256, size * 2)));
 
     useEffect(() => {
         const node = hostRef.current;
         if (!node) {
             return undefined;
         }
-        if (typeof IntersectionObserver === "undefined") {
-            setVisible(true);
-            return undefined;
-        }
-        const observer = new IntersectionObserver((records) => {
-            if (records.some((record) => record.isIntersecting)) {
-                setVisible(true);
-                observer.disconnect();
-            }
-        }, { rootMargin: "160px" });
-        observer.observe(node);
-        return () => observer.disconnect();
+        return observeVisibility(node, () => setVisible(true));
     }, []);
 
     return (
@@ -168,7 +227,7 @@ function ImageThumbnail({ entry, size })
 // Vista previa grande del archivo seleccionado, con sus dimensiones reales.
 function ImagePreview({ entry })
 {
-    const { src, failed } = useImageSource(entry.path);
+    const { src, failed } = useImageSource(entry.path, 900);
     const [dimensions, setDimensions] = useState(null);
 
     if (failed) {
@@ -487,6 +546,8 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
     }
 
     const visibleEntries = entries.filter((entry) => isAllowed(entry) || entry.is_dir);
+    const shownEntries = visibleEntries.slice(0, RENDER_LIMIT);
+    const truncated = visibleEntries.length > RENDER_LIMIT;
     const isSelectedEntry = (entry) => (multiple
         ? selectedPaths.includes(entry.path)
         : selected?.path === entry.path);
@@ -604,7 +665,12 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         {!loading && !error && visibleEntries.length === 0 && (
                             <p className={styles["list-state"]}>Esta carpeta está vacía.</p>
                         )}
-                        {!loading && !error && !gridMode && visibleEntries.map((entry) => (
+                        {!loading && !error && truncated && (
+                            <p className={styles["list-state"]} style={{ gridColumn: "1 / -1" }}>
+                                Mostrando las primeras {RENDER_LIMIT} entradas de {visibleEntries.length}.
+                            </p>
+                        )}
+                        {!loading && !error && !gridMode && shownEntries.map((entry) => (
                             <button
                                 key={entry.path}
                                 className={`${styles["file-row"]} ${isSelectedEntry(entry) ? styles["file-selected"] : ""} ${!isAllowed(entry) ? styles["file-disabled"] : ""}`}
@@ -625,7 +691,7 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                                 )}
                             </button>
                         ))}
-                        {!loading && !error && gridMode && visibleEntries.map((entry) => (
+                        {!loading && !error && gridMode && shownEntries.map((entry) => (
                             <button
                                 key={entry.path}
                                 className={`${styles["file-tile"]} ${isSelectedEntry(entry) ? styles["file-selected"] : ""} ${!isAllowed(entry) ? styles["file-disabled"] : ""}`}

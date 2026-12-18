@@ -2762,3 +2762,9 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Tiles del preview (18/12):** capturas y videos del preview replican Subir Mod: índice, quita, arrastre para reordenar (llama a `onReorderScreenshots`/`onReorderVideos` del formulario) y tile «+» dentro de la grilla (el de video abre el input de URL). La del trailer también se quitó del preview.
 - **Ajuste (18/12):** la vista «Biblioteca» del preview pasa a llamarse «Vista de tarjeta»; su contenido queda centrado salvo el título y el subtítulo. La etiqueta del botón se corrigió también en su segundo ternario y el centrado se extendió a vertical.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 276. Diálogo de archivos propio más rápido (18/12)
+
+- **Costos que se acumulaban:** cada miniatura traía el archivo COMPLETO como data URL (hasta 24 MB → ~32 MB de string por IPC) y el webview decodificaba la imagen entera para pintar 48 px; cada miniatura creaba su propio IntersectionObserver; una carpeta gigante dibujaba todas las entradas.
+- **Cambios (sin dependencias nuevas):** las lecturas van en cola de a 4; el data URL se reduce con `shrinkImageDataUrl` al tamaño mostrado antes de cachearse (clave `ruta@tamaño`); un único IntersectionObserver compartido; tope de 400 entradas dibujadas con aviso; cap de archivo bajado a 12 MB; la vista previa grande también se reduce (900 px).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
