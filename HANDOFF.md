@@ -2712,3 +2712,8 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** `error.title` pasa a «Algo salió mal» y equivalentes en los 15 idiomas. Cuidado aprendido: los scripts con acentos que se pasan por stdin de PowerShell se corrompen a `?`; los scripts de i18n van como archivo o por las herramientas de inserción.
 - **Nota:** la caída de Tienda que lo motivó era un WebView2 huérfano que conservaba un módulo viejo de `Card.jsx` (`publisher is not defined`); se cerraron los procesos webview del launcher, se reinició Vite y la app. El código actual no referencia `publisher`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 270. Bienvenida del PCN centrada y más chica (18/12)
+
+- `Creator.module.css` → `.welcome`: `flex: 1` + `text-align: center` (queda centrada entre el botón Volver y los botones de la derecha) y `font-size` de 36px a 30px.
+- **Verificación:** `npm run build` ✅.
