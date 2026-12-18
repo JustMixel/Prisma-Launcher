@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import {
     hasFullChangelog,
+    versionBody,
     versionDetails,
     versionHeading,
     versionSummary
@@ -51,7 +52,14 @@ record("el resumen usa summary del creador o la primera línea del changelog",
 record("hasFullChangelog sólo si hay texto más allá del resumen",
     hasFullChangelog({ summary: "Breve.", changelog: "Breve.\n\n- detalle" }) === true
     && hasFullChangelog({ summary: "Breve.", changelog: "Breve." }) === false
-    && hasFullChangelog({ changelog: "" }) === false);
+    && hasFullChangelog({ changelog: "" }) === false
+    // El título repetido como primera línea no cuenta como cuerpo.
+    && hasFullChangelog({ name: "The November Update", version: "1.4.0", changelog: "The November Update" }) === false);
+
+record("versionBody quita el título repetido y conserva el cuerpo",
+    versionBody({ name: "The November Update", version: "1.4.0", changelog: "The November Update\n- arreglos\n- más" }) === "- arreglos\n- más"
+    && versionBody({ version: "1.4.0", changelog: "v1.4.0\n- arreglos" }) === "- arreglos"
+    && versionBody({ changelog: "Primera línea\n- detalle" }) === "Primera línea\n- detalle");
 
 record("versionHeading combina nombre y número sin duplicar",
     versionHeading({ name: "Neon Nights", version: "2.1.0" }) === "Neon Nights (2.1.0)"
@@ -218,7 +226,7 @@ record("las versiones del catálogo traen resumen y changelog completo",
 record("ModView contrae los changelogs y permite desplegarlos",
     modView.includes("versionSummary(version)")
     && modView.includes("Ver changelog completo")
-    && modView.includes("versionDetails(version)")
+    && modView.includes("versionBody(version)")
     && !modView.includes("<p>{version.changelog}</p>"));
 
 record("ModView conserva la portada personalizada al aplicar assets nuevos",

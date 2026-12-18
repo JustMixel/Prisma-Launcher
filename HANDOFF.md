@@ -2731,3 +2731,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Backend:** `POST /mods/:id/reviews` responde 403 `not_released` / `review_cooldown` (con `availableAt`) usando `mods.release_date`; no se puede saltear por API.
 - **Contratos:** `modView.test.mjs` y `modReviews.test.mjs`.
 - **Verificación:** ambas suites ✅ y `npm run build` ✅.
+
+## 273. small_notes §10: changelog completo sin título repetido (18/12)
+
+- `changelog.js` suma `versionBody(version)`: quita la primera línea si repite el título (`name`, `name (version)`, `name vX`, `vX`) y conserva el resto tal cual (párrafos, listas, saltos).
+- `hasFullChangelog` usa el cuerpo: una entrada que sólo repite el título no muestra el despliegue.
+- `ModView` muestra `versionBody(version)` al desplegar; el encabezado de la versión queda una sola vez.
+- **Contratos:** `storeDlcs.test.mjs` (versionBody + hasFullChangelog) y `modView.test.mjs`.
+- **Verificación:** suites ✅ y `npm run build` ✅.

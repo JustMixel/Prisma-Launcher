@@ -29,10 +29,30 @@ export function versionDetails(version) {
     return String(version?.changelog ?? "");
 }
 
+// Cuerpo del changelog sin la primera línea cuando repite el título de la
+// actualización: el encabezado ya lo muestra arriba y no debe duplicarse.
+export function versionBody(version) {
+    const lines = String(version?.changelog ?? "").split(/\r?\n/);
+    const title = cleanText(version?.name).toLowerCase();
+    const number = cleanText(version?.version).toLowerCase();
+    const firstIndex = lines.findIndex((line) => line.trim());
+    if (firstIndex === -1) {
+        return "";
+    }
+    const first = lines[firstIndex].trim().toLowerCase();
+    const repeatsTitle = Boolean(title) && (
+        first === title
+        || first === `${title} (${number})`
+        || first === `${title} v${number}`
+    );
+    const repeatsNumber = Boolean(number) && (first === number || first === `v${number}`);
+    const body = repeatsTitle || repeatsNumber ? lines.slice(firstIndex + 1) : lines;
+    return body.join("\n").trim();
+}
+
 export function hasFullChangelog(version) {
-    const details = versionDetails(version).trim();
-    const summary = versionSummary(version);
-    return details !== "" && details !== summary;
+    const body = versionBody(version);
+    return body !== "" && body !== versionSummary(version);
 }
 
 export function versionHeading(version) {

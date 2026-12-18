@@ -10,7 +10,7 @@ import { markDlcSeen, markDlcTabSeen } from "../utils/dlcSeenStore.js";
 import { hasUnseenTabUpdates, isNewUnseenDlc, isUpdateOriginDlc } from "../utils/dlc.js";
 import { useModAssets } from "../hooks/useModAssets.js";
 import { resolveUpdatedAssets } from "../utils/updateAssets.js";
-import { hasFullChangelog, versionDetails, versionHeading, versionSummary } from "../utils/changelog.js";
+import { hasFullChangelog, versionBody, versionDetails, versionHeading, versionSummary } from "../utils/changelog.js";
 import CustomFileDialog from "./CustomFileDialog.jsx";
 import { useDownloads } from "../context/DownloadsContext.jsx";
 import { useWorkshopFolders } from "../hooks/useWorkshopFolders.js";
@@ -846,7 +846,7 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
                                                     </div>
                                                     <p className={styles["version-summary"]}>{versionSummary(version)}</p>
                                                     {full && expanded && (
-                                                        <p className={styles["version-changelog"]}>{versionDetails(version)}</p>
+                                                        <p className={styles["version-changelog"]}>{versionBody(version)}</p>
                                                     )}
                                                     {full && (
                                                         <button
