@@ -25,6 +25,13 @@ record("backup-db soporta carpeta destino y copia fuera del host con fallo visib
     && backup.includes("copia externa ok")
     && backup.includes("process.exit(1)"));
 
+record("backup-db tiene modo TCP con TLS para BD administradas",
+    backup.includes("--mode=tcp")
+    && backup.includes("MYSQL_BACKUP_MODE")
+    && backup.includes('"mysqldump"')
+    && backup.includes("--ssl-mode=REQUIRED")
+    && backup.includes("MYSQL_PWD: password"));
+
 record("el instalador de la tarea diaria no incrusta la contraseña",
     task.includes("Register-ScheduledTask")
     && task.includes("-Daily")

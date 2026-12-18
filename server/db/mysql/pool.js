@@ -1,8 +1,10 @@
 import mysql from 'mysql2/promise';
+import { readFileSync } from 'node:fs';
 
 // Pool de conexiones MySQL (Etapa 5). La configuración vive sólo en el
 // servidor (variables MYSQL_*); el launcher jamás se conecta directo.
 export function mysqlConfig() {
+    const ssl = sslConfig();
     return {
         host: process.env.MYSQL_HOST || '127.0.0.1',
         port: Number(process.env.MYSQL_PORT || 3306),
@@ -11,9 +13,26 @@ export function mysqlConfig() {
         database: process.env.MYSQL_DATABASE || 'prisma_launcher',
         timezone: '+00:00',
         dateStrings: true,
+        connectTimeout: Number(process.env.MYSQL_CONNECT_TIMEOUT_MS || 10000),
         // Sólo desarrollo local sin TLS: en producción debe ir por TLS
         // (ssl) o con usuarios mysql_native_password, nunca esto activo.
-        allowPublicKeyRetrieval: process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === '1'
+        allowPublicKeyRetrieval: process.env.MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL === '1',
+        ...(ssl ? { ssl } : {})
+    };
+}
+
+// TLS para servidores administrados (TiDB Cloud, Azure, Railway…):
+// MYSQL_SSL=1 lo activa; MYSQL_SSL_CA apunta al certificado del proveedor y
+// MYSQL_SSL_VERIFY=0 desactiva la validación (sólo pruebas).
+function sslConfig() {
+    if (process.env.MYSQL_SSL !== '1') {
+        return null;
+    }
+    const caPath = process.env.MYSQL_SSL_CA;
+    const ca = caPath ? readFileSync(caPath, 'utf8') : undefined;
+    return {
+        rejectUnauthorized: process.env.MYSQL_SSL_VERIFY !== '0',
+        ...(ca ? { ca } : {})
     };
 }
 

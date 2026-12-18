@@ -2569,3 +2569,14 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Verificación:** `npm test` ✅ completo (exit 0, 40 suites), `npm run build` ✅. Sin español visible residual en `Creator.jsx` (sólo comentarios y los campos `label`/`hint` conservados como datos).
 - **Checklist §4:** el ítem de cobertura i18n se elimina. Al barrer aparecieron hijos aún sin traducir (`CreatorPreview.jsx`, `CustomFileDialog.jsx`): se agrega un ítem nuevo y acotado a `RELEASE_CHECKLIST.md` con evidencia y criterio de aceptación.
 - **Árbol de trabajo:** además de estos cambios había modificaciones previas sin commitear en `tools/yeap/` (README y package.json) y archivos untracked; no se tocaron ni se incluyeron en el commit.
+
+## 253. Compatibilidad con BD administrada: TiDB, TLS, reintentos y backups TCP (17/12)
+
+- **Decisión:** dj aceptó el tradeoff de TiDB Cloud Starter (5 GiB, 400 conexiones, TLS público, sin tarjeta) sabiendo que no soporta triggers: la protección de la cuenta fundadora queda en las verificaciones de la aplicación, los privilegios mínimos y los backups fuera del host, no en un trigger SQL.
+- **Motor y migraciones:** `server/db/mysql/engine.js` (`engineFromVersion()` detecta «TiDB» en `SELECT VERSION()`; `PRISMA_DB_ENGINE` fuerza el valor). `runMigrations.js` detecta el motor en la misma conexión y registra `019_protected_founder_triggers` como aplicada sin ejecutarla en TiDB. La 018 conserva columna y backfill; los triggers se movieron a `019_protected_founder_triggers.sql` (en MySQL se aplican igual que antes; una base que pase de TiDB a MySQL debe borrar esa fila de `schema_migrations`).
+- **Conexión:** `pool.js` suma TLS por entorno (`MYSQL_SSL=1`, `MYSQL_SSL_CA`, `MYSQL_SSL_VERIFY=0` sólo pruebas) y `MYSQL_CONNECT_TIMEOUT_MS`. `allowPublicKeyRetrieval` sigue siendo sólo para desarrollo local.
+- **Arranque:** `server/index.js` reintenta migraciones y tenant con backoff (2/4/8/15 s, 5 intentos) para tolerar el scale-to-zero de TiDB; el error final sigue siendo claro.
+- **Backups:** `scripts/backup-db.mjs` conserva el modo Docker y suma `--mode=tcp` (mysqldump local contra host/port/usuario, `MYSQL_PWD`, `--ssl-mode=REQUIRED` con TLS y `--ssl-ca`), con la misma poda y copia externa.
+- **Docs:** `server/.env.example` y `deploy/README.md` (Opción C) documentan la BD administrada.
+- **Contratos:** `tests/protectedFounder.test.mjs` lee ahora 018 + 019, verifica la omisión en TiDB y la detección de motor; `tests/backupSchedule.test.mjs` cubre el modo TCP. `node --check` en los cinco archivos tocados ✅; ambas suites ✅.
+- **Pendiente en vivo:** crear la instancia TiDB, correr las 19 migraciones reales y confirmar collation `utf8mb4_0900_ai_ci`, foreign keys (`tidb_enable_foreign_key`) y TLS con la CA del proveedor. `npm test` completo ✅ (exit 0) y `npm run build` ✅ (exit 0). Sin commit ni push de este tramo todavía.

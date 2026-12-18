@@ -92,6 +92,38 @@ Salud: `GET /health` → `{"ok":true,"service":"prisma-server",...}`
     (disco externo, SMB/UNC, mount de red); si la copia falla, el script
     sale con código 1. El destino concreto lo elige dj al provisionar.
 
+## Opción C — BD administrada (TiDB Cloud Starter, Azure, Railway…)
+
+El server usa `mysql2` contra cualquier servidor que hable el protocolo
+MySQL. Para un proveedor administrado:
+
+```env
+MYSQL_HOST=<host del proveedor>
+MYSQL_PORT=4000            # TiDB Cloud usa 4000; MySQL estándar, 3306
+MYSQL_USER=<usuario>
+MYSQL_PASSWORD=<password>
+MYSQL_DATABASE=prisma_launcher
+MYSQL_SSL=1                # obliga TLS (servidores administrados)
+MYSQL_SSL_CA=C:\ruta\ca.pem # CA del proveedor, si la valida
+MYSQL_POOL_LIMIT=10
+```
+
+- **TiDB Cloud Starter**: MySQL-compatible, 5 GiB gratis, endpoint
+  público TLS. No soporta triggers: `runMigrations` detecta TiDB y
+  registra `019_protected_founder_triggers` como aplicada sin ejecutarla.
+  La protección de la cuenta fundadora queda en las verificaciones de
+  la aplicación (sesión propia o aserción firmada) y en los privilegios
+  mínimos del usuario. Si esa base se migra luego a MySQL real, borrar
+  esa fila de `schema_migrations` para que los triggers se creen.
+- Las migraciones corren al arrancar; el arranque reintenta con backoff
+  si la BD está dormida (TiDB escala a cero).
+- Backups con modo TCP (requiere `mysqldump` local):
+
+```powershell
+$env:MYSQL_PASSWORD="..."; $env:MYSQL_SSL="1"; $env:MYSQL_SSL_CA="C:\ruta\ca.pem"
+node scripts/backup-db.mjs --mode=tcp --host=<host> --port=4000 --user=<usuario> --remote-dir=<destino externo>
+```
+
 ## Actualizar
 
 ```powershell

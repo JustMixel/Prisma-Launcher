@@ -1,11 +1,13 @@
 // Backup de la base del reino a un .sql.gz local (§231).
-// Usa mysqldump DENTRO del contenedor MySQL de desarrollo/despliegue
-// (docker exec), gzip en streaming y poda por antigüedad.
+// Modo docker (default): mysqldump DENTRO del contenedor MySQL de
+// desarrollo/despliegue (docker exec). Modo tcp: mysqldump local contra un
+// MySQL/TiDB remoto (host administrado), con TLS si MYSQL_SSL=1.
 //
 // Uso:
-//   $env:MYSQL_PASSWORD="..."   (la misma del server; va por MYSQL_PWD al contenedor)
+//   $env:MYSQL_PASSWORD="..."   (la misma del server; va por MYSQL_PWD)
 //   node scripts/backup-db.mjs [--keep-days=14] [--container=prisma-mysql-dev] [--db=prisma_launcher]
 //     [--dir=<carpeta>] [--remote-dir=<carpeta fuera del host>]
+//     [--mode=tcp --host=<host> --port=<port> --user=<user> --ssl-ca=<ca.pem>]
 // Salida: backups/prisma-YYYYMMDD-HHMMSS.sql.gz (gitignoreado).
 // Copia fuera del host (§1): BACKUP_REMOTE_DIR (o --remote-dir) copia el
 // dump verificado a esa carpeta (disco externo, recurso SMB/UNC, mount
@@ -29,19 +31,37 @@ if (!password) {
     process.exit(1);
 }
 
+// Modo TCP: para BD administradas (TiDB Cloud, Azure, Railway…) donde no
+// hay contenedor local. Requiere el cliente mysqldump instalado.
+const mode = (args.mode || process.env.MYSQL_BACKUP_MODE || "docker").toLowerCase();
+const host = args.host || process.env.MYSQL_HOST || "127.0.0.1";
+const port = String(args.port || process.env.MYSQL_PORT || 3306);
+const user = args.user || process.env.MYSQL_USER || "root";
+const sslCa = args["ssl-ca"] || process.env.MYSQL_SSL_CA || "";
+const useTls = process.env.MYSQL_SSL === "1" || Boolean(sslCa);
+
 const dir = args.dir || process.env.BACKUP_DIR || join(process.cwd(), "backups");
 const remoteDir = args["remote-dir"] || process.env.BACKUP_REMOTE_DIR || "";
 mkdirSync(dir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "-").slice(0, 19);
 const outFile = join(dir, `prisma-${stamp}.sql.gz`);
 
+const dumpArgs = ["--single-transaction", "--routines", "--triggers", "--events", database];
+const command = mode === "tcp"
+    ? {
+        file: "mysqldump",
+        args: [`-h${host}`, `-P${port}`, `-u${user}`, ...(useTls ? ["--ssl-mode=REQUIRED"] : []), ...(sslCa ? [`--ssl-ca=${sslCa}`] : []), ...dumpArgs]
+    }
+    : {
+        file: "docker",
+        args: ["exec", "-e", `MYSQL_PWD=${password}`, container, "mysqldump", "-uroot", ...dumpArgs]
+    };
+
 await new Promise((resolve, reject) => {
-    const dump = spawn("docker", [
-        "exec",
-        "-e", `MYSQL_PWD=${password}`,
-        container,
-        "mysqldump", "-uroot", "--single-transaction", "--routines", "--triggers", "--events", database
-    ], { stdio: ["ignore", "pipe", "pipe"] });
+    const dump = spawn(command.file, command.args, {
+        stdio: ["ignore", "pipe", "pipe"],
+        env: mode === "tcp" ? { ...process.env, MYSQL_PWD: password } : process.env
+    });
     let stderr = "";
     dump.stderr.on("data", (chunk) => { stderr += chunk; });
     const gzip = createGzip();

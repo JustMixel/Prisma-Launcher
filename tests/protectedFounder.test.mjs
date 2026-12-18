@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { engineFromVersion } from "../server/db/mysql/engine.js";
 
 let failed = false;
 
@@ -15,6 +16,8 @@ function source(relativePath) {
 }
 
 const migration = source("../server/db/mysql/migrations/018_protected_founder.sql");
+const triggers = source("../server/db/mysql/migrations/019_protected_founder_triggers.sql");
+const migrationsRunner = source("../server/db/mysql/runMigrations.js");
 const seed = source("../server/db/mysql/seedFromMock.mjs");
 const moderation = source("../server/Routes/mysqlModerationRoutes.js");
 const social = source("../server/Routes/mysqlSocialRoutes.js");
@@ -22,11 +25,26 @@ const founderUtil = source("../server/utils/globalFounder.js");
 
 record("la migración 018 marca la fila fundadora y bloquea UPDATE/DELETE por trigger",
     migration.includes("ADD COLUMN is_protected_founder")
-    && migration.includes("trg_users_protected_update")
-    && migration.includes("trg_users_protected_delete")
-    && migration.includes("SIGNAL SQLSTATE '45000'")
-    && migration.includes("@prisma_allow_protected_founder_change")
+    && triggers.includes("trg_users_protected_update")
+    && triggers.includes("trg_users_protected_delete")
+    && triggers.includes("SIGNAL SQLSTATE '45000'")
+    && triggers.includes("@prisma_allow_protected_founder_change")
     && migration.includes("TRUNCATE TABLE no dispara triggers"));
+
+record("en TiDB se omiten los triggers y la protección queda en la aplicación",
+    migrationsRunner.includes("SKIP_ON_TIDB")
+    && migrationsRunner.includes("019_protected_founder_triggers")
+    && migrationsRunner.includes("engineFromVersion")
+    && migrationsRunner.includes("migración omitida en TiDB")
+    && triggers.includes("Se omite en TiDB")
+    && moderation.includes("founderChangeBlocked(req, target)")
+    && social.includes("req.sessionUser.id !== target.id"));
+
+record("la detección de motor distingue TiDB de MySQL",
+    engineFromVersion("8.0.36") === "mysql"
+    && engineFromVersion("8.4.0") === "mysql"
+    && engineFromVersion("TiDB-v8.5.3-TiDB-server-8.5.3") === "tidb"
+    && engineFromVersion("") === "mysql");
 
 record("el rol no es único: la protección es de la fila marcada, no del rol Founder",
     migration.includes("username = 'dev' AND role = 'Founder'")

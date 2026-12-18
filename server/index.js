@@ -140,20 +140,39 @@ function validateEnvironment() {
     }
 }
 
+// Arranque contra una BD que puede despertar: TiDB Cloud Starter escala a
+// cero y el primer intento puede ser rechazado. Backoff acotado antes de
+// rendirse con el error real.
+async function withDatabaseRetry(step, attempts = 5) {
+    const delays = [2000, 4000, 8000, 15000];
+    for (let attempt = 1; ; attempt += 1) {
+        try {
+            return await step();
+        } catch (error) {
+            if (attempt >= attempts) {
+                throw error;
+            }
+            const delay = delays[Math.min(attempt - 1, delays.length - 1)];
+            console.warn(`[mysql] intento ${attempt}/${attempts} falló (${error.message}); reintento en ${delay} ms`);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+    }
+}
+
 async function startServer() {
     try {
         if (BACKEND_MODE === 'mock') {
             throw new Error('El backend mock fue retirado (§223): las copias byte-exactas viven en server/mock/. Para sembrar un reino nuevo: PRISMA_SERVER_SLUG=<slug> node db/mysql/seedFromMock.mjs');
         }
         validateEnvironment();
-        await runMigrations();
+        await withDatabaseRetry(() => runMigrations());
         if (BACKEND_MODE === 'mysql') {
             USE_MYSQL = true;
-            const tenant = await getTenant();
+            const tenant = await withDatabaseRetry(() => getTenant());
             console.log(`[mysql] backend activo · tenant ${tenant.slug} (id ${tenant.id})`);
         } else {
             const slug = instanceSlug();
-            const rows = await query('SELECT * FROM servers WHERE slug = ? LIMIT 1', [slug]);
+            const rows = await withDatabaseRetry(() => query('SELECT * FROM servers WHERE slug = ? LIMIT 1', [slug]));
             if (!rows.length) {
                 throw new Error(`Tenant ${slug} sin sembrar en MySQL. Sembrá con seedFromMock.mjs (PRISMA_SERVER_SLUG=${slug}) o forzá una vez con PRISMA_DATA_BACKEND=mysql.`);
             }
