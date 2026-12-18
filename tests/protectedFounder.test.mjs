@@ -21,7 +21,12 @@ const migrationsRunner = source("../server/db/mysql/runMigrations.js");
 const seed = source("../server/db/mysql/seedFromMock.mjs");
 const moderation = source("../server/Routes/mysqlModerationRoutes.js");
 const social = source("../server/Routes/mysqlSocialRoutes.js");
+const authRoutes = source("../server/Routes/mysqlAuthRoutes.js");
 const founderUtil = source("../server/utils/globalFounder.js");
+const provision = source("../scripts/provision-realm.mjs");
+const founderCli = source("../scripts/set-founder-password.mjs");
+const clientSession = source("../src/utils/session.js");
+const creatorClient = source("../src/components/Creator.jsx");
 
 record("la migración 018 marca la fila fundadora y bloquea UPDATE/DELETE por trigger",
     migration.includes("ADD COLUMN is_protected_founder")
@@ -83,6 +88,33 @@ record("la ruta de rol resuelve el actor desde la sesión, no desde el body (§2
 record("la cabecera de aserción se verifica server-side contra la pública del reino",
     founderUtil.includes("x-prisma-founder-assertion")
     && founderUtil.includes("verifyGlobalFounderAssertion(String(header).trim(), options)"));
+
+record("el fundador sin contraseña nace inactivo y el login pide activarlo",
+    seed.includes("FOUNDER_ACTIVATION_PENDING")
+    && seed.includes("pendingActivation")
+    && seed.includes("'inactive'")
+    && authRoutes.includes("founder_activation_required")
+    && authRoutes.includes("user.is_protected_founder && user.status === 'inactive' && !user.activated_at"));
+
+record("la activación del fundador exige la aserción firmada del reino principal",
+    authRoutes.includes("/auth/founder-activate")
+    && authRoutes.includes("validFounderAssertionFromRequest(req)")
+    && authRoutes.includes("claims.sub || '') !== user.username")
+    && authRoutes.includes("founder_assertion_required")
+    && authRoutes.includes("SET @prisma_allow_protected_founder_change = 1"));
+
+record("el reino principal arranca con la CLI y sembrar ya no exige contraseña",
+    !provision.includes("define PRISMA_FOUNDER_PASSWORD")
+    && founderCli.includes("askHidden")
+    && founderCli.includes("is_protected_founder = 1")
+    && founderCli.includes("SET @prisma_allow_protected_founder_change = 1")
+    && founderCli.includes("status = 'active'"));
+
+record("la aserción del fundador sobrevive al logout para activar otros reinos",
+    clientSession.includes("prisma-founder-assertion")
+    && clientSession.includes("export function getFounderAssertion")
+    && creatorClient.includes("founder_activation_required")
+    && creatorClient.includes("x-prisma-founder-assertion"));
 
 if (failed) {
     process.exit(1);

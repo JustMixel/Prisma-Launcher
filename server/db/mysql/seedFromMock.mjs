@@ -5,13 +5,18 @@
 // Perfiles (§231, PRISMA_SEED_PROFILE):
 // - dev (default fuera de producción): usuarios semilla con claves
 //   conocidas, grupos, prj-1 con código/tester y catálogo con métricas.
-// - prod: SOLO el fundador desde PRISMA_FOUNDER_USERNAME/PASSWORD
+// - prod: SOLO el fundador desde PRISMA_FOUNDER_USERNAME
 //   (sin usuarios semilla, sin grupos, sin prj-1) y el catálogo con
 //   descargas/ratings en cero. En NODE_ENV=production el perfil debe
 //   declararse explícito o el script se niega a correr.
+//   Sin PRISMA_FOUNDER_PASSWORD el fundador nace INACTIVO con una clave
+//   aleatoria que nadie conoce: se activa al entrar (POST
+//   /auth/founder-activate con la aserción firmada del reino principal) o
+//   desde el host con scripts/set-founder-password.mjs.
 //
 // Uso (con el MySQL de desarrollo levantado):
 //   $env:PRISMA_DATA_BACKEND="mysql"; node server/db/mysql/seedFromMock.mjs
+import { randomBytes } from 'node:crypto';
 import { query, getPool } from './pool.js';
 import { runMigrations } from './runMigrations.js';
 import { hashPassword } from '../../services/authService.js';
@@ -22,6 +27,8 @@ const PROFILE = (process.env.PRISMA_SEED_PROFILE
     || (process.env.NODE_ENV === 'production' ? '' : 'dev')).trim().toLowerCase();
 const FOUNDER_USERNAME = (process.env.PRISMA_FOUNDER_USERNAME || '').trim();
 const FOUNDER_PASSWORD = process.env.PRISMA_FOUNDER_PASSWORD || '';
+// Sin contraseña explícita el fundador queda pendiente de activación.
+const FOUNDER_ACTIVATION_PENDING = PROFILE === 'prod' && FOUNDER_PASSWORD.length < 8;
 
 // MySQL DATETIME no acepta el ISO con 'T'/'Z' tal cual: se formatea en UTC.
 function toSqlDateTime(value) {
@@ -35,8 +42,8 @@ function validateProfile() {
     if (PROFILE !== 'dev' && PROFILE !== 'prod') {
         throw new Error('PRISMA_SEED_PROFILE debe ser "dev" o "prod" (en producción es obligatorio declararlo).');
     }
-    if (PROFILE === 'prod' && (!FOUNDER_USERNAME || FOUNDER_PASSWORD.length < 8)) {
-        throw new Error('Perfil prod: define PRISMA_FOUNDER_USERNAME y PRISMA_FOUNDER_PASSWORD (mínimo 8 caracteres). Nada quedó sembrado.');
+    if (PROFILE === 'prod' && !FOUNDER_USERNAME) {
+        throw new Error('Perfil prod: define PRISMA_FOUNDER_USERNAME. Nada quedó sembrado.');
     }
 }
 
@@ -61,20 +68,34 @@ async function seedUsers(serverId, profile) {
     const seeds = profile === 'prod'
         ? [{
             username: FOUNDER_USERNAME,
-            password: FOUNDER_PASSWORD,
+            // Pendiente de activación: clave aleatoria imposible de adivinar
+            // (no se imprime ni se guarda en ningún lado).
+            password: FOUNDER_ACTIVATION_PENDING ? randomBytes(32).toString('base64url') : FOUNDER_PASSWORD,
             displayName: (process.env.PRISMA_FOUNDER_DISPLAY_NAME || '').trim() || FOUNDER_USERNAME,
-            role: 'Founder'
+            role: 'Founder',
+            pendingActivation: FOUNDER_ACTIVATION_PENDING
         }]
         : SEED_USERS;
     const ids = new Map();
     for (const seed of seeds) {
-        await query(
-            `INSERT IGNORE INTO users
-             (server_id, public_id, username, password_hash, display_name, role, email_verified_at, activated_at)
-             VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
-            [serverId, `pcn-user-${seed.username}`, seed.username,
-                await hashPassword(seed.password), seed.displayName, seed.role]
-        );
+        const passwordHash = await hashPassword(seed.password);
+        if (seed.pendingActivation) {
+            await query(
+                `INSERT IGNORE INTO users
+                 (server_id, public_id, username, password_hash, display_name, role, status)
+                 VALUES (?, ?, ?, ?, ?, ?, 'inactive')`,
+                [serverId, `pcn-user-${seed.username}`, seed.username,
+                    passwordHash, seed.displayName, seed.role]
+            );
+        } else {
+            await query(
+                `INSERT IGNORE INTO users
+                 (server_id, public_id, username, password_hash, display_name, role, email_verified_at, activated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
+                [serverId, `pcn-user-${seed.username}`, seed.username,
+                    passwordHash, seed.displayName, seed.role]
+            );
+        }
         const rows = await query(
             'SELECT id FROM users WHERE server_id = ? AND username = ? LIMIT 1',
             [serverId, seed.username]

@@ -25,6 +25,13 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "account.activateHint": "La cuenta «{username}» existe pero aún no tiene contraseña. Define una para activarla; tu identidad de fundador se comprueba con el servidor principal.",
+        "account.newPassword": "Contraseña nueva",
+        "account.confirmPassword": "Repite la contraseña",
+        "account.passwordMismatch": "Las contraseñas no coinciden.",
+        "account.activating": "Activando…",
+        "account.activateAccount": "Activar cuenta",
+        "account.activationNeedsMainServer": "No hay una prueba de fundador válida en este equipo: inicia sesión en el servidor principal primero.",
         "creator.projectNotFound": "Proyecto no encontrado.",
         "creator.visibility": "Visibilidad",
         "creator.visibilityHint": "Oculto: solo accesible por código. Publicado: aparecerá en la Store (integración pendiente F5).",
@@ -1534,6 +1541,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "account.activateHint": "The account “{username}” exists but has no password yet. Set one to activate it; your founder identity is checked against the main server.",
+        "account.newPassword": "New password",
+        "account.confirmPassword": "Repeat the password",
+        "account.passwordMismatch": "Passwords don't match.",
+        "account.activating": "Activating…",
+        "account.activateAccount": "Activate account",
+        "account.activationNeedsMainServer": "There is no valid founder proof on this device: sign in to the main server first.",
         "creator.projectNotFound": "Project not found.",
         "creator.visibility": "Visibility",
         "creator.visibilityHint": "Hidden: only reachable by code. Published: it will appear in the Store (F5 integration pending).",
@@ -3043,6 +3057,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "account.activateHint": "A conta «{username}» existe mas ainda não tem palavra-passe. Defina uma para a ativar; a sua identidade de fundador é confirmada com o servidor principal.",
+        "account.newPassword": "Nova palavra-passe",
+        "account.confirmPassword": "Repita a palavra-passe",
+        "account.passwordMismatch": "As palavras-passe não coincidem.",
+        "account.activating": "A ativar…",
+        "account.activateAccount": "Ativar conta",
+        "account.activationNeedsMainServer": "Não há uma prova de fundador válida neste dispositivo: inicie sessão no servidor principal primeiro.",
         "creator.projectNotFound": "Projeto não encontrado.",
         "creator.visibility": "Visibilidade",
         "creator.visibilityHint": "Oculto: acessível apenas por código. Publicado: aparecerá na Loja (integração F5 pendente).",
@@ -4552,6 +4573,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "account.activateHint": "Le compte « {username} » existe mais n'a pas encore de mot de passe. Définissez-en un pour l'activer ; votre identité de fondateur est vérifiée auprès du serveur principal.",
+        "account.newPassword": "Nouveau mot de passe",
+        "account.confirmPassword": "Répétez le mot de passe",
+        "account.passwordMismatch": "Les mots de passe ne correspondent pas.",
+        "account.activating": "Activation…",
+        "account.activateAccount": "Activer le compte",
+        "account.activationNeedsMainServer": "Aucune preuve de fondateur valide sur cet appareil : connectez-vous d'abord au serveur principal.",
         "creator.projectNotFound": "Projet introuvable.",
         "creator.visibility": "Visibilité",
         "creator.visibilityHint": "Masqué : accessible uniquement par code. Publié : apparaîtra dans la Boutique (intégration F5 en attente).",
@@ -6061,6 +6089,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "account.activateHint": "Das Konto „{username}“ existiert, hat aber noch kein Passwort. Lege eines fest, um es zu aktivieren; deine Gründer-Identität wird beim Hauptserver geprüft.",
+        "account.newPassword": "Neues Passwort",
+        "account.confirmPassword": "Passwort wiederholen",
+        "account.passwordMismatch": "Die Passwörter stimmen nicht überein.",
+        "account.activating": "Wird aktiviert…",
+        "account.activateAccount": "Konto aktivieren",
+        "account.activationNeedsMainServer": "Kein gültiger Gründer-Nachweis auf diesem Gerät: melde dich zuerst am Hauptserver an.",
         "creator.projectNotFound": "Projekt nicht gefunden.",
         "creator.visibility": "Sichtbarkeit",
         "creator.visibilityHint": "Verborgen: nur per Code erreichbar. Veröffentlicht: erscheint im Shop (F5-Integration ausstehend).",
@@ -7570,6 +7605,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "account.activateHint": "L'account «{username}» esiste ma non ha ancora una password. Impostane una per attivarlo; la tua identità di fondatore viene verificata con il server principale.",
+        "account.newPassword": "Nuova password",
+        "account.confirmPassword": "Ripeti la password",
+        "account.passwordMismatch": "Le password non coincidono.",
+        "account.activating": "Attivazione…",
+        "account.activateAccount": "Attiva account",
+        "account.activationNeedsMainServer": "Non c'è una prova di fondatore valida su questo dispositivo: accedi prima al server principale.",
         "creator.projectNotFound": "Progetto non trovato.",
         "creator.visibility": "Visibilità",
         "creator.visibilityHint": "Nascosto: accessibile solo tramite codice. Pubblicato: apparirà nel Negozio (integrazione F5 in sospeso).",
@@ -9079,6 +9121,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "account.activateHint": "Учётная запись «{username}» существует, но пароля ещё нет. Задайте его для активации; ваша личность основателя проверяется на главном сервере.",
+        "account.newPassword": "Новый пароль",
+        "account.confirmPassword": "Повторите пароль",
+        "account.passwordMismatch": "Пароли не совпадают.",
+        "account.activating": "Активация…",
+        "account.activateAccount": "Активировать учётную запись",
+        "account.activationNeedsMainServer": "На этом устройстве нет действительного подтверждения основателя: сначала войдите на главный сервер.",
         "creator.projectNotFound": "Проект не найден.",
         "creator.visibility": "Видимость",
         "creator.visibilityHint": "Скрытый: доступен только по коду. Опубликованный: появится в магазине (интеграция F5 в ожидании).",
@@ -10588,6 +10637,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "account.activateHint": "アカウント「{username}」は存在しますが、まだパスワードがありません。設定すると有効化されます。創設者の確認はメインサーバーで行われます。",
+        "account.newPassword": "新しいパスワード",
+        "account.confirmPassword": "パスワードを再入力",
+        "account.passwordMismatch": "パスワードが一致しません。",
+        "account.activating": "有効化中…",
+        "account.activateAccount": "アカウントを有効化",
+        "account.activationNeedsMainServer": "この端末に有効な創設者の証明がありません。先にメインサーバーへログインしてください。",
         "creator.projectNotFound": "プロジェクトが見つかりません。",
         "creator.visibility": "公開範囲",
         "creator.visibilityHint": "非公開: コードからのみアクセス可能。公開: ストアに表示されます（F5 連携は未対応）。",
@@ -12097,6 +12153,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "account.activateHint": "'{username}' 계정은 존재하지만 아직 비밀번호가 없습니다. 비밀번호를 설정하면 활성화됩니다. 창립자 신원은 메인 서버에서 확인합니다.",
+        "account.newPassword": "새 비밀번호",
+        "account.confirmPassword": "비밀번호 다시 입력",
+        "account.passwordMismatch": "비밀번호가 일치하지 않습니다.",
+        "account.activating": "활성화 중…",
+        "account.activateAccount": "계정 활성화",
+        "account.activationNeedsMainServer": "이 기기에 유효한 창립자 증명이 없습니다. 먼저 메인 서버에 로그인하세요.",
         "creator.projectNotFound": "프로젝트를 찾을 수 없습니다.",
         "creator.visibility": "공개 범위",
         "creator.visibilityHint": "숨김: 코드로만 접근 가능. 게시됨: 스토어에 표시됩니다 (F5 연동 대기 중).",
@@ -13606,6 +13669,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "account.activateHint": "账户「{username}」已存在，但还没有密码。设置密码即可激活；创始人身份由主服务器验证。",
+        "account.newPassword": "新密码",
+        "account.confirmPassword": "重复密码",
+        "account.passwordMismatch": "两次输入的密码不一致。",
+        "account.activating": "正在激活…",
+        "account.activateAccount": "激活账户",
+        "account.activationNeedsMainServer": "此设备上没有有效的创始人凭证：请先登录主服务器。",
         "creator.projectNotFound": "未找到项目。",
         "creator.visibility": "可见性",
         "creator.visibilityHint": "隐藏：仅能通过代码访问。已发布：会出现在商店中（F5 集成待定）。",
@@ -15115,6 +15185,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "account.activateHint": "帳號「{username}」已存在，但還沒有密碼。設定密碼即可啟用；創始人身份由主伺服器驗證。",
+        "account.newPassword": "新密碼",
+        "account.confirmPassword": "再次輸入密碼",
+        "account.passwordMismatch": "兩次輸入的密碼不一致。",
+        "account.activating": "啟用中…",
+        "account.activateAccount": "啟用帳號",
+        "account.activationNeedsMainServer": "此裝置上沒有有效的創始人憑證：請先登入主伺服器。",
         "creator.projectNotFound": "找不到專案。",
         "creator.visibility": "可見性",
         "creator.visibilityHint": "隱藏：僅能透過代碼存取。已發布：會出現在商店中（F5 整合待定）。",
@@ -16624,6 +16701,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "account.activateHint": "Konto „{username}” istnieje, ale nie ma jeszcze hasła. Ustaw je, aby je aktywować; tożsamość założyciela jest sprawdzana na serwerze głównym.",
+        "account.newPassword": "Nowe hasło",
+        "account.confirmPassword": "Powtórz hasło",
+        "account.passwordMismatch": "Hasła nie są zgodne.",
+        "account.activating": "Aktywowanie…",
+        "account.activateAccount": "Aktywuj konto",
+        "account.activationNeedsMainServer": "Brak ważnego dowodu założyciela na tym urządzeniu: najpierw zaloguj się na serwer główny.",
         "creator.projectNotFound": "Nie znaleziono projektu.",
         "creator.visibility": "Widoczność",
         "creator.visibilityHint": "Ukryty: dostępny tylko przez kod. Opublikowany: pojawi się w Sklepie (integracja F5 w toku).",
@@ -18133,6 +18217,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "account.activateHint": "«{username}» hesabı var ama henüz parolası yok. Etkinleştirmek için bir parola belirle; kurucu kimliğin ana sunucuda doğrulanır.",
+        "account.newPassword": "Yeni parola",
+        "account.confirmPassword": "Parolayı yinele",
+        "account.passwordMismatch": "Parolalar eşleşmiyor.",
+        "account.activating": "Etkinleştiriliyor…",
+        "account.activateAccount": "Hesabı etkinleştir",
+        "account.activationNeedsMainServer": "Bu cihazda geçerli bir kurucu kanıtı yok: önce ana sunucuya giriş yap.",
         "creator.projectNotFound": "Proje bulunamadı.",
         "creator.visibility": "Görünürlük",
         "creator.visibilityHint": "Gizli: yalnızca kodla erişilir. Yayımlandı: Mağaza'da görünür (F5 entegrasyonu bekliyor).",
@@ -19642,6 +19733,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "account.activateHint": "Het account „{username}” bestaat, maar heeft nog geen wachtwoord. Stel er een in om het te activeren; je oprichter-identiteit wordt bij de hoofdserver gecontroleerd.",
+        "account.newPassword": "Nieuw wachtwoord",
+        "account.confirmPassword": "Herhaal het wachtwoord",
+        "account.passwordMismatch": "De wachtwoorden komen niet overeen.",
+        "account.activating": "Activeren…",
+        "account.activateAccount": "Account activeren",
+        "account.activationNeedsMainServer": "Er is geen geldig oprichter-bewijs op dit apparaat: log eerst in op de hoofdserver.",
         "creator.projectNotFound": "Project niet gevonden.",
         "creator.visibility": "Zichtbaarheid",
         "creator.visibilityHint": "Verborgen: alleen bereikbaar via code. Gepubliceerd: verschijnt in de Shop (F5-integratie in afwachting).",
@@ -21151,6 +21249,13 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "account.activateHint": "الحساب «{username}» موجود لكنه لا يملك كلمة مرور بعد. عيّن واحدة لتفعيله؛ يُتحقق من هويتك كمؤسس عبر الخادم الرئيسي.",
+        "account.newPassword": "كلمة مرور جديدة",
+        "account.confirmPassword": "أعد كتابة كلمة المرور",
+        "account.passwordMismatch": "كلمتا المرور غير متطابقتين.",
+        "account.activating": "جارٍ التفعيل…",
+        "account.activateAccount": "تفعيل الحساب",
+        "account.activationNeedsMainServer": "لا يوجد إثبات مؤسس صالح على هذا الجهاز: سجّل الدخول إلى الخادم الرئيسي أولاً.",
         "creator.projectNotFound": "لم يُعثر على المشروع.",
         "creator.visibility": "الظهور",
         "creator.visibilityHint": "مخفي: يُتاح فقط عبر رمز. منشور: سيظهر في المتجر (تكامل F5 قيد الانتظار).",

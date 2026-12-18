@@ -1,12 +1,14 @@
 // Provisión guiada de un reino nuevo (§231): valida el slug y el
 // perfil y delega en server/db/mysql/seedFromMock.mjs (idempotente).
 // Uso:
-//   $env:MYSQL_PASSWORD="..."; $env:PRISMA_FOUNDER_PASSWORD="..."  (perfil prod)
-//   node scripts/provision-realm.mjs --slug=mi-reino --name="Mi Reino" [--profile=prod]
-// El fundador global lo prueba una aserción FIRMADA del emisor oficial
-// (server/utils/globalFounder.js, §235): este script sólo siembra la
-// cuenta local. Usa --founder=dev para que coincida con el sujeto
-// confiado que el emisor acuña (PRISMA_GLOBAL_FOUNDER_SUBJECT=dev).
+//   $env:MYSQL_PASSWORD="..."; node scripts/provision-realm.mjs --slug=mi-reino --name="Mi Reino" [--profile=prod]
+// El fundador nace INACTIVO (sin contraseña) salvo que definas
+// PRISMA_FOUNDER_PASSWORD (>=8): el reino principal lo arranca así desde el
+// host con scripts/set-founder-password.mjs, y los demás reinos lo activan
+// al entrar con la aserción firmada del reino principal
+// (server/utils/globalFounder.js, §235). Usa --founder=dev para que
+// coincida con el sujeto confiado que el emisor acuña
+// (PRISMA_GLOBAL_FOUNDER_SUBJECT=dev).
 import { spawn } from "node:child_process";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => {
@@ -33,8 +35,8 @@ if (!process.env.MYSQL_PASSWORD) {
     fail("Falta MYSQL_PASSWORD en el entorno (la misma del server).");
 }
 if (profile === "prod") {
-    if (!process.env.PRISMA_FOUNDER_PASSWORD || process.env.PRISMA_FOUNDER_PASSWORD.length < 8) {
-        fail("Perfil prod: define PRISMA_FOUNDER_PASSWORD (>=8 caracteres). Nada se sembró.");
+    if (!process.env.PRISMA_FOUNDER_PASSWORD) {
+        console.log("[provision-realm] sin PRISMA_FOUNDER_PASSWORD: el fundador nace inactivo; se activa al entrar con la aserción del reino principal o con scripts/set-founder-password.mjs.");
     }
     if (founder !== "dev") {
         console.log(`[provision-realm] aviso: el fundador local será "${founder}", pero el sujeto confiado del fundador GLOBAL firmado es "dev": si este reino va a ser el emisor oficial, la aserción no se acuñará para "${founder}" (define PRISMA_GLOBAL_FOUNDER_SUBJECT en el emisor).`);

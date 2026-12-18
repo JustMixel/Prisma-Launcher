@@ -1,10 +1,10 @@
 import express from 'express';
-import { query } from '../db/mysql/pool.js';
+import { getPool, query } from '../db/mysql/pool.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { createSession, hashPassword, resolveSession, revokeSession, toPublicUser, verifyPassword } from '../services/authService.js';
 import { sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
-import { mintGlobalFounderAssertion } from '../utils/globalFounder.js';
+import { mintGlobalFounderAssertion, validFounderAssertionFromRequest } from '../utils/globalFounder.js';
 
 // Rutas de autenticación y usuarios sobre MySQL (Etapa 5). Sólo se montan
 // con PRISMA_DATA_BACKEND=mysql; el resto de rutas siguen en el router
@@ -30,6 +30,7 @@ export default function createMysqlAuthRouter(getTenant) {
     // Límites por IP (§3): login y verificación cerrables por fuerza
     // bruta; registro y reenvío más estrictos contra alta masiva.
     const loginLimit = rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: 'auth-login' });
+    const founderActivateLimit = rateLimit({ limit: 5, windowMs: 600_000, keyPrefix: 'auth-founder-activate' });
     const registerLimit = rateLimit({ limit: 5, windowMs: 600_000, keyPrefix: 'auth-register' });
     const verifyLimit = rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: 'auth-verify' });
     const resendLimit = rateLimit({ limit: 3, windowMs: 600_000, keyPrefix: 'auth-resend' });
@@ -44,6 +45,12 @@ export default function createMysqlAuthRouter(getTenant) {
             [req.tenant.id, username.trim()]
         );
         const user = rows[0];
+        // Fundador sembrado sin contraseña: la cuenta existe pero todavía
+        // no puede usarse. El cliente pide activarla con
+        // POST /auth/founder-activate (aserción firmada del reino principal).
+        if (user && user.is_protected_founder && user.status === 'inactive' && !user.activated_at) {
+            return res.status(403).json({ error: 'founder_activation_required' });
+        }
         if (!user || !(await verifyPassword(password, user.password_hash))) {
             return res.status(401).json({ error: 'invalid' });
         }
@@ -65,6 +72,49 @@ export default function createMysqlAuthRouter(getTenant) {
             user: toPublicUser(user),
             ...(globalFounderAssertion ? { globalFounderAssertion } : {})
         });
+    });
+
+    // Activación del fundador local (§253): el reino principal ya inició
+    // sesión y su aserción firmada viaja en la cabecera; este reino sólo
+    // tiene la pública, así que no puede acuñarla. Sin aserción válida no
+    // se toca la cuenta protegida (nunca por "conozco el username").
+    router.post('/auth/founder-activate', founderActivateLimit, tenant, async (req, res) => {
+        const { username, newPassword } = req.body || {};
+        if (typeof username !== 'string' || typeof newPassword !== 'string') {
+            return res.status(400).json({ error: 'missing_fields' });
+        }
+        if (newPassword.length < 8) {
+            return res.status(400).json({ error: 'invalid_new_password' });
+        }
+        const rows = await query(
+            'SELECT * FROM users WHERE server_id = ? AND username = ? AND deleted_at IS NULL LIMIT 1',
+            [req.tenant.id, username.trim()]
+        );
+        const user = rows[0];
+        if (!user || !user.is_protected_founder || user.status !== 'inactive' || user.activated_at) {
+            return res.status(400).json({ error: 'invalid' });
+        }
+        const claims = validFounderAssertionFromRequest(req);
+        if (!claims || String(claims.sub || '') !== user.username) {
+            return res.status(403).json({ error: 'founder_assertion_required' });
+        }
+        const newHash = await hashPassword(newPassword);
+        const conn = await getPool().getConnection();
+        try {
+            // El trigger de MySQL exige la variable por conexión; aquí ya se
+            // verificó la aserción firmada del reino principal.
+            await conn.query('SET @prisma_allow_protected_founder_change = 1');
+            await conn.query(
+                `UPDATE users SET password_hash = ?, status = 'active',
+                 activated_at = UTC_TIMESTAMP(3),
+                 email_verified_at = COALESCE(email_verified_at, UTC_TIMESTAMP(3))
+                 WHERE id = ?`,
+                [newHash, user.id]
+            );
+        } finally {
+            conn.release();
+        }
+        return res.json({ ok: true });
     });
 
     // Registro de cuenta (modelo §156): nace pendiente (sin verificar,

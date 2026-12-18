@@ -1,4 +1,5 @@
 const SESSION_KEY = "prisma-session";
+const FOUNDER_ASSERTION_KEY = "prisma-founder-assertion";
 const SESSION_EVENT = "prisma-session-changed";
 
 function notifySessionChange()
@@ -55,6 +56,9 @@ export function saveSession(user, token)
             token: token ?? existing?.token ?? null
         };
         localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        if (session.globalFounderAssertion) {
+            saveFounderAssertion(session.globalFounderAssertion);
+        }
         notifySessionChange();
         return session;
     } catch {
@@ -65,6 +69,30 @@ export function saveSession(user, token)
 export function getSessionToken()
 {
     return getSession()?.token || null;
+}
+
+// Aserción de fundador global firmada (§1): se guarda APARTE de la sesión
+// para que sobreviva al logout y al cambio de reino. Es la prueba que
+// permite activar la cuenta fundadora en otro reino
+// (POST /auth/founder-activate); el emisor le pone vencimiento propio.
+export function saveFounderAssertion(assertion)
+{
+    try {
+        if (typeof assertion === "string" && assertion) {
+            localStorage.setItem(FOUNDER_ASSERTION_KEY, assertion);
+        }
+    } catch {
+        // almacenamiento no disponible
+    }
+}
+
+export function getFounderAssertion()
+{
+    try {
+        return localStorage.getItem(FOUNDER_ASSERTION_KEY) || null;
+    } catch {
+        return null;
+    }
 }
 
 export function clearSession()

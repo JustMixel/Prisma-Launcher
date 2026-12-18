@@ -12,7 +12,7 @@ import UpdateMod from "./UpdateMod/UpdateMod.jsx";
 import Testing from "./UpdateMod/Testing.jsx";
 import ProjectStats from "./ProjectStats.jsx";
 import { CATEGORIES } from "./AddLocalMod.jsx";
-import { clearSession, getSession, getSessionToken, saveSession } from "../utils/session.js";
+import { clearSession, getFounderAssertion, getSession, getSessionToken, saveSession } from "../utils/session.js";
 import { ARCHIVE_EXTENSIONS, isArchivePath } from "../utils/archiveFiles.js";
 import { uploadPackage } from "../utils/fileserver/storageManager.js";
 import {
@@ -258,6 +258,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
     const [visibilityConfirm, setVisibilityConfirm] = useState(null);
     const [accountUser, setAccountUser] = useState("");
     const [accountPass, setAccountPass] = useState("");
+    const [accountPassConfirm, setAccountPassConfirm] = useState("");
     const [accountMode, setAccountMode] = useState("login");
     const [regName, setRegName] = useState("");
     const [regEmail, setRegEmail] = useState("");
@@ -853,9 +854,60 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
             setView("list");
         } catch (loginError) {
             const message = String(loginError?.message || loginError);
+            // Fundador sembrado sin contraseña: se pide definirla y probar
+            // quién es con la aserción del reino principal.
+            if (message === "founder_activation_required") {
+                setAccountMode("activate");
+                setAccountPass("");
+                setAccountPassConfirm("");
+                setError("");
+                return;
+            }
             setError(message === "invalid"
                 ? t("creator.invalidCredentials")
                 : mapError(loginError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
+    async function handleActivate(event) {
+        event.preventDefault();
+        if (accountBusy || !accountUser.trim() || !accountPass) {
+            return;
+        }
+        if (accountPass !== accountPassConfirm) {
+            setError(t("account.passwordMismatch"));
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            const assertion = getFounderAssertion();
+            await fetchJson(`${API}/auth/founder-activate`, {
+                ...jsonOptions("POST", {
+                    username: accountUser.trim(),
+                    newPassword: accountPass
+                }),
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(assertion ? { "x-prisma-founder-assertion": assertion } : {})
+                }
+            });
+            const data = await fetchJson(`${API}/auth/login`, jsonOptions("POST", {
+                username: accountUser.trim(),
+                password: accountPass
+            }));
+            saveSession({ ...data.user, globalFounderAssertion: data.globalFounderAssertion || null, globalFounderVerified: data.globalFounderAssertion ? await verifyGlobalFounderAssertion(data.globalFounderAssertion) : false }, data.token);
+            setSession(data.user);
+            setAccountPass("");
+            setAccountPassConfirm("");
+            setView("list");
+        } catch (activationError) {
+            const message = String(activationError?.message || activationError);
+            setError(message === "founder_assertion_required"
+                ? t("account.activationNeedsMainServer")
+                : mapError(activationError));
         } finally {
             setAccountBusy(false);
         }
@@ -1770,6 +1822,48 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                     </form>
                     )}
 
+                    {accountMode === "activate" && (
+                    <form onSubmit={handleActivate} className={styles["login-form"]}>
+                        <p className={styles["hint"]}>
+                            {t("account.activateHint", { username: accountUser.trim() })}
+                        </p>
+
+                        <label className={styles["label"]}>
+                            {t("account.newPassword")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPass}
+                                onChange={(event) => setAccountPass(event.target.value)}
+                                autoComplete="new-password"
+                                placeholder={t("account.newPassword")}
+                            />
+                        </label>
+
+                        <label className={styles["label"]}>
+                            {t("account.confirmPassword")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPassConfirm}
+                                onChange={(event) => setAccountPassConfirm(event.target.value)}
+                                autoComplete="new-password"
+                                placeholder={t("account.confirmPassword")}
+                            />
+                        </label>
+
+                        {error && <p className={styles["error"]}>{error}</p>}
+
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !accountPass || !accountPassConfirm}
+                        >
+                            {accountBusy ? t("account.activating") : t("account.activateAccount")}
+                        </button>
+                    </form>
+                    )}
+
                     {accountMode === "login" && (
                         <>
                             <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("register")}>
@@ -1786,6 +1880,11 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         </button>
                     )}
                     {accountMode === "verify" && (
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.backToLogin")}
+                        </button>
+                    )}
+                    {accountMode === "activate" && (
                         <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
                             {t("account.backToLogin")}
                         </button>

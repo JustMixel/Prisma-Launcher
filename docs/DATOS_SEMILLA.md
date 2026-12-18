@@ -9,7 +9,7 @@ el envoltorio `scripts/provision-realm.mjs`.
 
 | | `dev` (default fuera de producción) | `prod` |
 |---|---|---|
-| Usuarios | Semilla con claves conocidas (`dev`, `tester`, `tester2`, `admin`) | **Sólo el fundador**, desde `PRISMA_FOUNDER_USERNAME`/`PRISMA_FOUNDER_PASSWORD` (≥8) |
+| Usuarios | Semilla con claves conocidas (`dev`, `tester`, `tester2`, `admin`) | **Sólo el fundador**, desde `PRISMA_FOUNDER_USERNAME`; con `PRISMA_FOUNDER_PASSWORD` (≥8) nace activo, sin ella queda **inactivo** y se activa al entrar |
 | Grupos semilla | Sí (Prisma Studios, Nebula Works) | No |
 | Proyecto `prj-1` + código `PRISMA-TEST` | Sí | No |
 | Catálogo (Syndicate, Neon Drift, assets) | Sí, con descargas y ratings de demostración | Sí, con descargas y ratings **en cero** |
@@ -17,8 +17,19 @@ el envoltorio `scripts/provision-realm.mjs`.
 
 Guardas: en `NODE_ENV=production` el perfil debe declararse
 explícito (`PRISMA_SEED_PROFILE`) o el script se niega a correr; en
-`prod` sin credencial de fundador también se niega, antes de escribir
-nada. Sembrar es idempotente: correrlo dos veces no duplica.
+`prod` sin `PRISMA_FOUNDER_USERNAME` también se niega, antes de
+escribir nada. Sembrar es idempotente: correrlo dos veces no duplica.
+
+> **Activación del fundador (§254):** sin `PRISMA_FOUNDER_PASSWORD` la
+> cuenta fundadora nace inactiva con una clave aleatoria que nadie
+> conoce. En el reino principal (el que no puede recibir su propia
+> aserción) se arranca desde el host con
+> `node --env-file=server/.env scripts/set-founder-password.mjs`, que
+> pide la contraseña sin mostrarla. En los demás reinos, al intentar
+> entrar con la cuenta fundadora la app pide definir la contraseña y
+> exige la aserción firmada del reino principal
+> (`x-prisma-founder-assertion`), guardada en el equipo aparte de la
+> sesión para que sobreviva al logout y al cambio de reino.
 
 > **Fundador global (§235):** la autoridad ya no es el username: es una
 > aserción firmada por el emisor oficial (`server/utils/globalFounder.js`).
@@ -42,8 +53,10 @@ nada. Sembrar es idempotente: correrlo dos veces no duplica.
 
 ```powershell
 $env:MYSQL_PASSWORD = "<la del MySQL>"
-$env:PRISMA_FOUNDER_PASSWORD = "<clave real del fundador>"
 node scripts/provision-realm.mjs --slug=mi-reino --name="Mi Reino" --profile=prod
+# El fundador queda inactivo; actívalo al entrar desde la app (con la
+# aserción del reino principal) o en este host:
+node --env-file=server/.env scripts/set-founder-password.mjs --slug=mi-reino
 ```
 
 (`--founder=dev` es el default; ver la nota de arriba.)
