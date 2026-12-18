@@ -25,6 +25,8 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "notifications.testProgress": "Probar aviso con progreso",
+        "notifications.testRunning": "Probando…",
         "pcn.uploadPaused": "Subida en pausa",
         "pcn.pauseUpload": "Pausar subida",
         "pcn.resumeUpload": "Reanudar subida",
@@ -1603,6 +1605,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "notifications.testProgress": "Test a progress toast",
+        "notifications.testRunning": "Testing…",
         "pcn.uploadPaused": "Upload paused",
         "pcn.pauseUpload": "Pause upload",
         "pcn.resumeUpload": "Resume upload",
@@ -3181,6 +3185,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "notifications.testProgress": "Testar aviso com progresso",
+        "notifications.testRunning": "A testar…",
         "pcn.uploadPaused": "Envio em pausa",
         "pcn.pauseUpload": "Pausar envio",
         "pcn.resumeUpload": "Retomar envio",
@@ -4759,6 +4765,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "notifications.testProgress": "Tester un avis avec progression",
+        "notifications.testRunning": "Test en cours…",
         "pcn.uploadPaused": "Envoi en pause",
         "pcn.pauseUpload": "Mettre l'envoi en pause",
         "pcn.resumeUpload": "Reprendre l'envoi",
@@ -6337,6 +6345,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "notifications.testProgress": "Fortschritts-Hinweis testen",
+        "notifications.testRunning": "Wird getestet…",
         "pcn.uploadPaused": "Upload pausiert",
         "pcn.pauseUpload": "Upload pausieren",
         "pcn.resumeUpload": "Upload fortsetzen",
@@ -7915,6 +7925,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "notifications.testProgress": "Prova avviso con progresso",
+        "notifications.testRunning": "Prova in corso…",
         "pcn.uploadPaused": "Caricamento in pausa",
         "pcn.pauseUpload": "Metti in pausa il caricamento",
         "pcn.resumeUpload": "Riprendi il caricamento",
@@ -9493,6 +9505,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "notifications.testProgress": "Проверить уведомление с прогрессом",
+        "notifications.testRunning": "Проверка…",
         "pcn.uploadPaused": "Загрузка на паузе",
         "pcn.pauseUpload": "Приостановить загрузку",
         "pcn.resumeUpload": "Продолжить загрузку",
@@ -11071,6 +11085,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "notifications.testProgress": "進捗付き通知を試す",
+        "notifications.testRunning": "テスト中…",
         "pcn.uploadPaused": "アップロード一時停止中",
         "pcn.pauseUpload": "アップロードを一時停止",
         "pcn.resumeUpload": "アップロードを再開",
@@ -12649,6 +12665,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "notifications.testProgress": "진행률 알림 테스트",
+        "notifications.testRunning": "테스트 중…",
         "pcn.uploadPaused": "업로드 일시정지됨",
         "pcn.pauseUpload": "업로드 일시정지",
         "pcn.resumeUpload": "업로드 재개",
@@ -14227,6 +14245,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "notifications.testProgress": "测试进度提醒",
+        "notifications.testRunning": "测试中…",
         "pcn.uploadPaused": "上传已暂停",
         "pcn.pauseUpload": "暂停上传",
         "pcn.resumeUpload": "继续上传",
@@ -15805,6 +15825,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "notifications.testProgress": "測試進度提醒",
+        "notifications.testRunning": "測試中…",
         "pcn.uploadPaused": "上傳已暫停",
         "pcn.pauseUpload": "暫停上傳",
         "pcn.resumeUpload": "繼續上傳",
@@ -17383,6 +17405,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "notifications.testProgress": "Przetestuj powiadomienie z postępem",
+        "notifications.testRunning": "Testowanie…",
         "pcn.uploadPaused": "Wysyłka wstrzymana",
         "pcn.pauseUpload": "Wstrzymaj wysyłkę",
         "pcn.resumeUpload": "Wznów wysyłkę",
@@ -18961,6 +18985,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "notifications.testProgress": "İlerlemeli bildirimi dene",
+        "notifications.testRunning": "Deneniyor…",
         "pcn.uploadPaused": "Yükleme duraklatıldı",
         "pcn.pauseUpload": "Yüklemeyi duraklat",
         "pcn.resumeUpload": "Yüklemeyi sürdür",
@@ -20539,6 +20565,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "notifications.testProgress": "Melding met voortgang testen",
+        "notifications.testRunning": "Aan het testen…",
         "pcn.uploadPaused": "Upload gepauzeerd",
         "pcn.pauseUpload": "Upload pauzeren",
         "pcn.resumeUpload": "Upload hervatten",
@@ -22117,6 +22145,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "notifications.testProgress": "تجربة تنبيه مع تقدم",
+        "notifications.testRunning": "جارٍ الاختبار…",
         "pcn.uploadPaused": "الرفع متوقف مؤقتاً",
         "pcn.pauseUpload": "إيقاف الرفع مؤقتاً",
         "pcn.resumeUpload": "استئناف الرفع",

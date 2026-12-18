@@ -1,4 +1,5 @@
 import { useNotifications } from "../context/NotificationsContext.jsx";
+import { useState } from "react";
 import {
     NOTIFICATION_CATEGORIES,
     NOTIFICATION_EVENTS,
@@ -29,7 +30,33 @@ function SwitchRow({ label, hint, checked, onChange }) {
 
 function NotificationSettings() {
     const { t } = useLanguage();
-    const { settings, updateSettings } = useNotifications();
+    const { settings, updateSettings, notify, updateNotification } = useNotifications();
+    const [testingProgress, setTestingProgress] = useState(false);
+
+    // Aviso de prueba con progreso real: usa el mismo camino que las subidas
+    // y descargas (notify + updateNotification), respetando la configuración.
+    async function runProgressTest() {
+        if (testingProgress) {
+            return;
+        }
+        setTestingProgress(true);
+        const id = notify({
+            type: "progress",
+            title: t("notifications.previewDownloading"),
+            description: "0%",
+            progress: 0
+        });
+        if (!id) {
+            setTestingProgress(false);
+            return;
+        }
+        for (let percent = 0; percent <= 100; percent += 4) {
+            await new Promise((resolve) => setTimeout(resolve, 120));
+            updateNotification(id, { progress: percent, description: `${percent}%` });
+        }
+        updateNotification(id, { type: "success", progress: null, description: t("notifications.previewSuccessDesc") });
+        setTestingProgress(false);
+    }
 
     const eventsByCategory = NOTIFICATION_CATEGORIES.map((category) => ({
         ...category,
@@ -154,6 +181,14 @@ function NotificationSettings() {
                         />
                     ))}
                 </div>
+                <button
+                    type="button"
+                    className={styles["test-button"]}
+                    onClick={runProgressTest}
+                    disabled={testingProgress}
+                >
+                    {testingProgress ? t("notifications.testRunning") : t("notifications.testProgress")}
+                </button>
             </section>
         </div>
     );

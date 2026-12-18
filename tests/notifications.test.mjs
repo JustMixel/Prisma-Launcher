@@ -212,6 +212,13 @@ record("Toasts soporta progreso, acción contextual y descarte",
     && toasts.includes("toast-action")
     && notificationsCtx.includes("runAction"));
 
+record("el panel permite probar un aviso con progreso real", (() => {
+    const panel = readFileSync(new URL("../src/components/NotificationSettings.jsx", import.meta.url), "utf8");
+    return panel.includes("runProgressTest")
+        && panel.includes("updateNotification(id, { progress: percent")
+        && panel.includes('t("notifications.testProgress")');
+})());
+
 if (failed) {
     console.log("\nfallaron checks de toasts/workshop");
     process.exit(1);

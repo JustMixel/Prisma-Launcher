@@ -149,3 +149,25 @@
     background-color: var(--c-caja-texto-1, #0d0d0d);
     border: 1px dashed var(--c-cuadro-2, #3a3a3a);
 }
+
+.test-button {
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 8px 14px;
+    background-color: transparent;
+    border: 1px solid var(--c-cuadro-2, #3a3a3a);
+    color: var(--c-gris-14, #d0d0d0);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.test-button:hover:not(:disabled) {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.test-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
