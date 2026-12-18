@@ -203,7 +203,7 @@ function buildOrderedScreenshots(kept, edits, orderKeys, newImages) {
     return result.filter(Boolean);
 }
 
-function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
+function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequest = 0 })
 {
     const [session, setSession] = useState(getSession);
     const { t } = useLanguage();
@@ -661,6 +661,19 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         openProfile(requestedUserId);
         onProfileRequestHandled?.();
     }, [profileRequest?.token, profileRequest?.userId]);
+
+    // El botón PCN del sidebar vuelve a la vista principal aunque ya estés
+    // dentro del PCN (perfil, edición, configuración…). Se reacciona sólo a
+    // clics nuevos, no al valor inicial, para no pisar la apertura de perfil.
+    const lastHomeRequest = useRef(homeRequest);
+    useEffect(() => {
+        if (homeRequest === lastHomeRequest.current) {
+            return;
+        }
+        lastHomeRequest.current = homeRequest;
+        setError("");
+        setView("list");
+    }, [homeRequest]);
 
     function appendTestLog(stream, line, timestamp) {
         const time = typeof timestamp === "number" ? new Date(timestamp) : new Date();

@@ -2683,3 +2683,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Pedido:** la foto del recuadro del sidebar está conectada al perfil PCN; la foto local aplica sólo mientras no hay cuenta PCN.
 - **Cambio:** `profileImage` usa `session.avatar` cuando hay sesión (con la silueta por defecto si la cuenta no tiene foto) y la foto guardada localmente cuando no la hay. Al actualizar la foto desde el diálogo del sidebar con sesión, además del PATCH se guarda en la sesión para que el sidebar se refresque al instante.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 266. El botón PCN del sidebar vuelve a la vista principal (18/12)
+
+- **Pedido:** estando en la vista de perfil (u otra vista interna del PCN), el botón PCN del sidebar debe llevar a la vista principal.
+- **Cambio:** App incrementa `creatorHomeRequest` en cada clic del botón y lo pasa a `Creator`; `Creator` reacciona sólo a clics nuevos (ref con el último valor) y vuelve a `view = "list"` sin pisar la apertura de perfil desde el recuadro de usuario.
+- **Contrato:** `profile.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

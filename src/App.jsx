@@ -198,6 +198,8 @@ function AppContent({ userName, onNameChange })
   const [dashboardUser, setDashboardUser] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
   const [profileRequest, setProfileRequest] = useState(null);
+  // Cada clic en PCN del sidebar pide volver a la vista principal del PCN.
+  const [creatorHomeRequest, setCreatorHomeRequest] = useState(0);
   const [profilePicture, setProfilePicture] = useState(readStoredPicture);
   const [session, setSession] = useState(getSession);
   const [pictureDialogOpen, setPictureDialogOpen] = useState(false);
@@ -496,7 +498,7 @@ function AppContent({ userName, onNameChange })
     <div className="sidebar-footer">
       <button
         className={activeTab === "creator" ? "creator-btn active" : "creator-btn"}
-        onClick={() => setActiveTab("creator")}
+        onClick={() => { setActiveTab("creator"); setCreatorHomeRequest((count) => count + 1); }}
       >
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="10" />
@@ -537,6 +539,7 @@ function AppContent({ userName, onNameChange })
           onOpenDashboard={openDashboard}
           profileRequest={profileRequest}
           onProfileRequestHandled={() => setProfileRequest(null)}
+          homeRequest={creatorHomeRequest}
         />
       )}
       {activeTab === "configuration" && (

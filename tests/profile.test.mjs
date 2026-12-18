@@ -265,6 +265,12 @@ record("El recuadro de usuario abre el perfil propio y cambia la foto desde el d
     && sessionSource.includes('const SESSION_EVENT = "prisma-session-changed";')
     && sessionSource.includes("export function onSessionChange(handler)"));
 
+record("El botón PCN del sidebar vuelve a la vista principal del PCN",
+    appSource.includes("setCreatorHomeRequest((count) => count + 1)")
+    && appSource.includes("homeRequest={creatorHomeRequest}")
+    && creator.includes("const lastHomeRequest = useRef(homeRequest);")
+    && creator.includes("lastHomeRequest.current = homeRequest;"));
+
 
 const profileBranchIndex = creator.search(/if \(view === "profile"\) \{[\s\S]*?<UserProfile/);
 const editorBranchIndex = creator.search(/if \(view === "profileEdit"\) \{[\s\S]*?<ProfileEditor/);
