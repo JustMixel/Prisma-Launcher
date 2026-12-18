@@ -25,6 +25,8 @@
   },
   "proxy": {
     "enabled": true,
-    "file": "proxies.txt"
+    "file": "proxies.txt",
+    "autoHarvest": true,
+    "harvestLimit": 10
   }
 }

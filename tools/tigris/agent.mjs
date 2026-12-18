@@ -14,6 +14,7 @@ import { loadAccounts, markAccount, saveAccount } from "./credentialsStore.mjs";
 import { loginToConsole } from "./session.mjs";
 import { createAliasMailbox, loadImapConfig, waitForLinkInImap } from "./imapMailbox.mjs";
 import { loadProxies, proxyFor, proxySettings } from "./proxyPool.mjs";
+import { harvestProxies, writeProxyFile } from "./proxyHarvest.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(new URL("../../package.json", import.meta.url));
@@ -40,14 +41,27 @@ const workerEnabled = args["no-worker"] !== "true" && Boolean(config.worker?.ena
 const proxyFile = config.proxy?.file
     ? String(config.proxy.file).replace(/%([A-Za-z_]+)%/g, (_, name) => process.env[name] || "")
     : join(here, "proxies.txt");
-const proxies = loadProxies(proxyFile);
+let proxies = loadProxies(proxyFile);
+if (proxies.length === 0 && config.proxy?.autoHarvest !== false) {
+    console.log("[agent] sin proxies cargados: recolectando y validando automáticamente…");
+    const found = await harvestProxies({ require, limit: Number(config.proxy?.harvestLimit || 10) });
+    if (found.length) {
+        writeProxyFile(proxyFile, found.map((entry) => entry.proxy));
+        proxies = loadProxies(proxyFile);
+    }
+}
 if (proxies.length) {
-    console.log(`[agent] proxies cargados: ${proxies.length}`);
+    console.log(`[agent] proxies disponibles: ${proxies.length}`);
 }
 
-// Dispatcher HTTP para que el buzón también salga por el proxy de la cuenta.
+// Dispatcher HTTP y agente AWS para que todo salga por el proxy de la cuenta.
+let activeProxyUrl = null;
 let activeDispatcher = null;
 function useProxyForHttp(proxyUrl) {
+    if (activeDispatcher?.close) {
+        activeDispatcher.close().catch(() => {});
+    }
+    activeProxyUrl = proxyUrl || null;
     activeDispatcher = null;
     if (!proxyUrl) {
         return;
@@ -62,6 +76,20 @@ function useProxyForHttp(proxyUrl) {
 
 function proxyFetch(url, options = {}) {
     return fetch(url, activeDispatcher ? { ...options, dispatcher: activeDispatcher } : options);
+}
+
+function awsRequestHandler() {
+    if (!activeProxyUrl) {
+        return undefined;
+    }
+    try {
+        const { NodeHttpHandler } = localRequire("@smithy/node-http-handler");
+        const { HttpsProxyAgent } = localRequire("https-proxy-agent");
+        const agent = new HttpsProxyAgent(activeProxyUrl);
+        return new NodeHttpHandler({ httpAgent: agent, httpsAgent: agent });
+    } catch {
+        return undefined;
+    }
 }
 
 const log = (line) => console.log(`[agent] ${line}`);
@@ -230,10 +258,12 @@ async function confirmButton(page, names) {
 }
 
 function s3ClientFor(account) {
+    const requestHandler = awsRequestHandler();
     return new S3Client({
         endpoint: "https://t3.storage.dev",
         region: "auto",
-        credentials: { accessKeyId: account.accessKeyId, secretAccessKey: account.secretAccessKey }
+        credentials: { accessKeyId: account.accessKeyId, secretAccessKey: account.secretAccessKey },
+        ...(requestHandler ? { requestHandler } : {})
     });
 }
 
@@ -391,10 +421,12 @@ async function provisionAccount(index) {
         // una segunda key de trabajo, y le adjunta la policy (Tigris sólo deja
         // adjuntar a keys que la propia key creó).
         const policyName = `prisma-${bucket}-${Math.floor(Date.now() / 1000)}`;
+        const iamRequestHandler = awsRequestHandler();
         const iamBootstrap = new IAMClient({
             endpoint: "https://iam.storage.dev",
             region: "auto",
-            credentials: { accessKeyId, secretAccessKey }
+            credentials: { accessKeyId, secretAccessKey },
+            ...(iamRequestHandler ? { requestHandler: iamRequestHandler } : {})
         });
         const policyDocument = JSON.stringify({
             Version: "2012-10-17",
