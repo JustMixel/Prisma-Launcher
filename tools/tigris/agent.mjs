@@ -1,0 +1,283 @@
+// Agente de aprovisionamiento Tigris guiado por configuración.
+// Flujo probado por cuenta: buzón temp.tf → alta Auth0 (Turnstile con ventana)
+// → verificación por correo → bucket → access key → IAM policy vinculada →
+// verificación S3 real → guardado legible → alta en el pool del Worker.
+//
+// Uso: node agent.mjs [--accounts=N] [--no-worker]
+// Config: config.json (o config.example.json si todavía no existe).
+import { chromium } from "playwright-core";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { loadAccounts, markAccount, saveAccount } from "./credentialsStore.mjs";
+import { loginToConsole } from "./session.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const require = createRequire(new URL("../../package.json", import.meta.url));
+const { S3Client, PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, CreateBucketCommand } = require("@aws-sdk/client-s3");
+const localRequire = createRequire(import.meta.url);
+const { IAMClient, CreatePolicyCommand, AttachUserPolicyCommand, CreateAccessKeyCommand } = localRequire("@aws-sdk/client-iam");
+
+const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const MAIL_QUERY = "providers=outlook%2Chotmail%2Cgmail%2Chigh.edu.pl&dot=1&plus=1";
+const MAIL_API = "https://temp.tf/api";
+const CONSOLE = "https://console.storage.dev";
+
+const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
+    const [key, value] = arg.replace(/^--/, "").split("=");
+    return [key, value ?? "true"];
+}));
+
+const configPath = join(here, existsSync(join(here, "config.json")) ? "config.json" : "config.example.json");
+const config = JSON.parse(readFileSync(configPath, "utf8"));
+const targetAccounts = Math.max(1, Number(args.accounts || config.targetAccounts || 1));
+const workerEnabled = args["no-worker"] !== "true" && Boolean(config.worker?.enabled !== false);
+
+const log = (line) => console.log(`[agent] ${line}`);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function newMailbox() {
+    const response = await fetch(`${MAIL_API}/account?${MAIL_QUERY}`);
+    const data = await response.json();
+    if (!data.email) throw new Error("temp.tf no devolvió un buzón");
+    return data.email;
+}
+
+async function fetchMessages(email) {
+    const response = await fetch(`${MAIL_API}/check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, wait: false })
+    });
+    if (!response.ok) throw new Error(`buzón: HTTP ${response.status}`);
+    return response.json();
+}
+
+async function waitForVerificationLink(email, timeoutMs = 180000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const inbox = await fetchMessages(email).catch(() => ({ data: [] }));
+        for (const message of Array.isArray(inbox.data) ? inbox.data : []) {
+            const blob = JSON.stringify(message);
+            const match = blob.match(/https:\/\/[^"\\\s<>]*ticket=[^"\\\s<>&]+/i);
+            if (match) return match[0].replace(/\\u0026/g, "&").replace(/&amp;/g, "&");
+        }
+        await wait(4000);
+    }
+    throw new Error("no llegó el correo de verificación");
+}
+
+async function waitTurnstile(page, timeoutMs = 45000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const token = await page.evaluate(() => document.querySelector('input[name="captcha"], input[name="cf-turnstile-response"]')?.value || "").catch(() => "");
+        if (token) return token;
+        await page.waitForTimeout(1000);
+    }
+    return "";
+}
+
+async function confirmButton(page, names) {
+    for (const name of names) {
+        const button = page.getByRole("button", { name }).last();
+        if (await button.count().catch(() => 0)) {
+            await button.click({ timeout: 10000 });
+            return true;
+        }
+    }
+    return false;
+}
+
+function s3ClientFor(account) {
+    return new S3Client({
+        endpoint: "https://t3.storage.dev",
+        region: "auto",
+        credentials: { accessKeyId: account.accessKeyId, secretAccessKey: account.secretAccessKey }
+    });
+}
+
+async function verifyStorage(account) {
+    const client = s3ClientFor(account);
+    const Key = `prisma-check-${Date.now()}.txt`;
+    await client.send(new PutObjectCommand({ Bucket: account.bucket, Key, Body: Buffer.from("prisma tigris check") }));
+    await client.send(new HeadObjectCommand({ Bucket: account.bucket, Key }));
+    await client.send(new DeleteObjectCommand({ Bucket: account.bucket, Key }));
+}
+
+async function registerInWorker(account, cfg) {
+    const workerUrl = String(cfg.worker?.baseUrl || "https://prisma-launcher-storage.erickcj2014.workers.dev").replace(/\/+$/, "");
+    const expand = (value) => String(value).replace(/%([A-Za-z_]+)%/g, (_, name) => process.env[name] || "");
+    const passwordFile = expand(cfg.worker?.founderPasswordFile || "%APPDATA%\\.prisma\\storage-founder.txt");
+    const text = readFileSync(passwordFile, "utf8");
+    const password = (text.match(/^Clave:\s*(.+)$/m)?.[1] || "").trim();
+    if (!password) throw new Error("no encontré la clave del fundador en el archivo configurado");
+    const loginResponse = await fetch(`${workerUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: cfg.worker?.founderUsername || "founder", password })
+    });
+    if (!loginResponse.ok) throw new Error(`login del storage: HTTP ${loginResponse.status}`);
+    const { token } = await loginResponse.json();
+    const response = await fetch(`${workerUrl}/api/admin/storage-accounts`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+            name: `Tigris · ${account.bucket}`,
+            provider: "tigris",
+            email: account.email,
+            bucket: account.bucket,
+            capacityBytes: Number(cfg.bucket?.capacityBytes || 5000000000),
+            accessKeyId: account.accessKeyId,
+            secretAccessKey: account.secretAccessKey
+        })
+    });
+    const body = await response.text();
+    if (!response.ok) throw new Error(`alta en el pool: HTTP ${response.status} ${body.slice(0, 200)}`);
+    return JSON.parse(body || "{}");
+}
+
+async function provisionAccount(index) {
+    const browser = await chromium.launch({
+        executablePath: EDGE,
+        headless: false,
+        args: ["--disable-blink-features=AutomationControlled"]
+    });
+    const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, locale: "es-DO" });
+    const page = await context.newPage();
+    let account = null;
+    let storageReady = false;
+    try {
+        const email = await newMailbox();
+        const password = `Px${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}!9`;
+        account = { email, password, status: "pending-signup", createdAt: new Date().toISOString() };
+        saveAccount(account);
+        log(`cuenta ${index}: ${email}`);
+
+        await page.goto(CONSOLE, { waitUntil: "domcontentloaded", timeout: 60000 });
+        await page.waitForTimeout(3500);
+        await page.getByRole("link", { name: /sign up/i }).first().click({ timeout: 15000 });
+        await page.waitForTimeout(2500);
+        await page.getByRole("button", { name: /sign up with email/i }).first().click({ timeout: 15000 });
+        await page.waitForTimeout(2000);
+        await page.locator("#email").fill(email);
+        await page.locator("#password").fill(password);
+        if (!(await waitTurnstile(page))) throw new Error("Turnstile no emitió token");
+        await page.getByRole("button", { name: /create account/i }).first().click({ timeout: 15000 });
+        await page.waitForTimeout(5000);
+        markAccount(email, { status: "pending-verification" });
+        log(`cuenta ${index}: registrada, esperando verificación`);
+
+        const verifyLink = await waitForVerificationLink(email);
+        await page.goto(verifyLink, { waitUntil: "domcontentloaded", timeout: 60000 });
+        await page.waitForTimeout(6000);
+        if (!/console\.storage\.dev/.test(page.url())) {
+            await loginToConsole(page, account);
+        }
+        markAccount(email, { status: "verified" });
+        log(`cuenta ${index}: verificada`);
+        const base = new URL(page.url()).pathname.split("/").slice(0, 2).join("/");
+        const bucket = `${config.bucket?.prefix || "prisma-mods-"}${Math.floor(Date.now() / 1000)}`;
+
+        // Access key (con re-login si la sesión de la consola se perdió)
+        await page.goto(`${CONSOLE}${base}/accesskeys`, { waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(2500);
+        if (/auth\./.test(page.url())) {
+            log(`cuenta ${index}: sesión de consola perdida, re-login`);
+            await loginToConsole(page, account);
+            await page.goto(`${CONSOLE}${base}/accesskeys`, { waitUntil: "domcontentloaded" });
+            await page.waitForTimeout(2500);
+        }
+        const createKeyButton = page.getByRole("button", { name: /create new access key/i }).first();
+        await createKeyButton.waitFor({ timeout: 20000 });
+        await createKeyButton.click();
+        await page.waitForTimeout(2500);
+        await page.locator("input[name='name']").first().fill(`prisma-${bucket}`);
+        await confirmButton(page, [/^create key$/i]);
+        await page.waitForTimeout(5000);
+        const blob = `${await page.locator("body").innerText()}\n${(await page.locator("input").evaluateAll((nodes) => nodes.map((node) => String(node.value || "")))).join("\n")}`;
+        const accessKeyId = blob.match(/tid_[A-Za-z0-9_-]+/)?.[0] || "";
+        const secretAccessKey = blob.match(/tsec_[A-Za-z0-9_+/=-]+/)?.[0] || "";
+        if (!accessKeyId || !secretAccessKey) throw new Error("no se capturó la access key");
+        account = markAccount(email, { accessKeyId, secretAccessKey });
+        log(`cuenta ${index}: access key ${accessKeyId.slice(0, 12)}…`);
+
+        // Bucket creado por la propia key: así es su dueña y puede cubrirlo con
+        // una policy (Tigris rechaza policies sobre buckets ajenos a la key).
+        await s3ClientFor(account).send(new CreateBucketCommand({ Bucket: bucket }));
+        markAccount(email, { bucket });
+        log(`cuenta ${index}: bucket ${bucket}`);
+
+        // IAM: la key del console es la "bootstrap". Crea el bucket, la policy y
+        // una segunda key de trabajo, y le adjunta la policy (Tigris sólo deja
+        // adjuntar a keys que la propia key creó).
+        const policyName = `prisma-${bucket}-${Math.floor(Date.now() / 1000)}`;
+        const iamBootstrap = new IAMClient({
+            endpoint: "https://iam.storage.dev",
+            region: "auto",
+            credentials: { accessKeyId, secretAccessKey }
+        });
+        const policyDocument = JSON.stringify({
+            Version: "2012-10-17",
+            Statement: [{
+                Effect: "Allow",
+                Action: "s3:*",
+                Resource: [`arn:aws:s3:::${bucket}`, `arn:aws:s3:::${bucket}/*`]
+            }]
+        });
+        const createdPolicy = await iamBootstrap.send(new CreatePolicyCommand({
+            PolicyName: policyName,
+            PolicyDocument: policyDocument
+        }));
+        const policyArn = createdPolicy.Policy?.Arn;
+        if (!policyArn) throw new Error("IAM no devolvió el ARN de la policy");
+        const workingKey = await iamBootstrap.send(new CreateAccessKeyCommand({}));
+        const working = workingKey.AccessKey || {};
+        if (!working.AccessKeyId || !working.SecretAccessKey) throw new Error("IAM no devolvió la key de trabajo");
+        await iamBootstrap.send(new AttachUserPolicyCommand({ PolicyArn: policyArn, UserName: working.AccessKeyId }));
+        account = markAccount(email, {
+            accessKeyId: working.AccessKeyId,
+            secretAccessKey: working.SecretAccessKey,
+            bootstrapAccessKeyId: accessKeyId,
+            iamPolicy: policyName,
+            iamPolicyArn: policyArn
+        });
+        log(`cuenta ${index}: policy ${policyName} vinculada a la key de trabajo`);
+
+        // Verificación S3 real
+        account = loadAccounts().find((entry) => entry.email === email);
+        await verifyStorage(account);
+        account = markAccount(email, { status: "ready", storageVerifiedAt: new Date().toISOString(), lastError: null });
+        storageReady = true;
+        log(`cuenta ${index}: verificación S3 OK`);
+
+        if (workerEnabled) {
+            await registerInWorker(account, config);
+            markAccount(email, { workerRegisteredAt: new Date().toISOString() });
+            log(`cuenta ${index}: registrada en el pool del Worker`);
+        }
+        return { ok: true, account };
+    } catch (error) {
+        if (account) {
+            markAccount(account.email, storageReady
+                ? { workerError: error.message, lastError: error.message }
+                : { status: "failed", lastError: error.message });
+        }
+        log(`cuenta ${index}: ERROR ${error.message}`);
+        return { ok: false, error };
+    } finally {
+        await browser.close().catch(() => {});
+    }
+}
+
+const results = [];
+for (let index = 1; index <= targetAccounts; index += 1) {
+    const result = await provisionAccount(index);
+    results.push(result);
+    if (!result.ok && index < targetAccounts) {
+        await wait(15000);
+    }
+}
+const done = results.filter((result) => result.ok).length;
+console.log(`\n[agent] resumen: ${done}/${targetAccounts} cuentas aprovisionadas`);
+process.exitCode = done === targetAccounts ? 0 : 1;

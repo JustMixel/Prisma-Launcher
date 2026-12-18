@@ -47,8 +47,23 @@ Salidas en `out/` (`*-probe.json`, capturas). `node_modules` y `out` no se commi
 
 ## Configuración
 
-`config.example.json` es la plantilla que el usuario completa una vez; el
-agente corre desde ahí sin intervención (`agent.mjs`).
+`config.example.json` es la plantilla: cópiala como `config.json` (gitignoreado) y
+ajústala una vez. El agente corre desde ahí sin intervención:
+
+```powershell
+cd tools/tigris
+npm install
+node agent.mjs --accounts=2        # --no-worker para no registrar en el pool
+```
+
+Flujo por cuenta (todo automático): buzón temp.tf → alta Auth0 → verificación por
+correo → access key → bucket creado por la key → IAM policy creada y vinculada a
+una key de trabajo → verificación S3 real → guardado legible → alta en el pool
+del Worker. Cada paso se anota en el almacén; si algo falla queda `failed` con
+`lastError` y se puede reintentar la cuenta.
+
+Corrida de referencia (18/12): `[agent] resumen: 1/1 cuentas aprovisionadas`
+con `verificación S3 OK` y `registrada en el pool del Worker`.
 
 ## Credenciales
 

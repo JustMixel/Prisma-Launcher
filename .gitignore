@@ -72,3 +72,5 @@ server/.secrets/
 # Sondas históricas con password fijo; no versionar
 tools/yeap/solve-and-register8.mjs
 tools/yeap/register-yeap-final.mjs
+
+tools/tigris/config.json
