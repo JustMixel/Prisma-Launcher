@@ -25,6 +25,7 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "config.aboutContact": "Correo de contacto",
         "account.activateHint": "La cuenta «{username}» existe pero aún no tiene contraseña. Define una para activarla; tu identidad de fundador se comprueba con el servidor principal.",
         "account.newPassword": "Contraseña nueva",
         "account.confirmPassword": "Repite la contraseña",
@@ -1541,6 +1542,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "config.aboutContact": "Contact email",
         "account.activateHint": "The account “{username}” exists but has no password yet. Set one to activate it; your founder identity is checked against the main server.",
         "account.newPassword": "New password",
         "account.confirmPassword": "Repeat the password",
@@ -3057,6 +3059,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "config.aboutContact": "E-mail de contacto",
         "account.activateHint": "A conta «{username}» existe mas ainda não tem palavra-passe. Defina uma para a ativar; a sua identidade de fundador é confirmada com o servidor principal.",
         "account.newPassword": "Nova palavra-passe",
         "account.confirmPassword": "Repita a palavra-passe",
@@ -4573,6 +4576,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "config.aboutContact": "E-mail de contact",
         "account.activateHint": "Le compte « {username} » existe mais n'a pas encore de mot de passe. Définissez-en un pour l'activer ; votre identité de fondateur est vérifiée auprès du serveur principal.",
         "account.newPassword": "Nouveau mot de passe",
         "account.confirmPassword": "Répétez le mot de passe",
@@ -6089,6 +6093,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "config.aboutContact": "Kontakt-E-Mail",
         "account.activateHint": "Das Konto „{username}“ existiert, hat aber noch kein Passwort. Lege eines fest, um es zu aktivieren; deine Gründer-Identität wird beim Hauptserver geprüft.",
         "account.newPassword": "Neues Passwort",
         "account.confirmPassword": "Passwort wiederholen",
@@ -7605,6 +7610,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "config.aboutContact": "Email di contatto",
         "account.activateHint": "L'account «{username}» esiste ma non ha ancora una password. Impostane una per attivarlo; la tua identità di fondatore viene verificata con il server principale.",
         "account.newPassword": "Nuova password",
         "account.confirmPassword": "Ripeti la password",
@@ -9121,6 +9127,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "config.aboutContact": "Контактный e-mail",
         "account.activateHint": "Учётная запись «{username}» существует, но пароля ещё нет. Задайте его для активации; ваша личность основателя проверяется на главном сервере.",
         "account.newPassword": "Новый пароль",
         "account.confirmPassword": "Повторите пароль",
@@ -10637,6 +10644,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "config.aboutContact": "連絡先メール",
         "account.activateHint": "アカウント「{username}」は存在しますが、まだパスワードがありません。設定すると有効化されます。創設者の確認はメインサーバーで行われます。",
         "account.newPassword": "新しいパスワード",
         "account.confirmPassword": "パスワードを再入力",
@@ -12153,6 +12161,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "config.aboutContact": "연락처 이메일",
         "account.activateHint": "'{username}' 계정은 존재하지만 아직 비밀번호가 없습니다. 비밀번호를 설정하면 활성화됩니다. 창립자 신원은 메인 서버에서 확인합니다.",
         "account.newPassword": "새 비밀번호",
         "account.confirmPassword": "비밀번호 다시 입력",
@@ -13669,6 +13678,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "config.aboutContact": "联系邮箱",
         "account.activateHint": "账户「{username}」已存在，但还没有密码。设置密码即可激活；创始人身份由主服务器验证。",
         "account.newPassword": "新密码",
         "account.confirmPassword": "重复密码",
@@ -15185,6 +15195,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "config.aboutContact": "聯絡信箱",
         "account.activateHint": "帳號「{username}」已存在，但還沒有密碼。設定密碼即可啟用；創始人身份由主伺服器驗證。",
         "account.newPassword": "新密碼",
         "account.confirmPassword": "再次輸入密碼",
@@ -16701,6 +16712,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "config.aboutContact": "E-mail kontaktowy",
         "account.activateHint": "Konto „{username}” istnieje, ale nie ma jeszcze hasła. Ustaw je, aby je aktywować; tożsamość założyciela jest sprawdzana na serwerze głównym.",
         "account.newPassword": "Nowe hasło",
         "account.confirmPassword": "Powtórz hasło",
@@ -18217,6 +18229,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "config.aboutContact": "İletişim e-postası",
         "account.activateHint": "«{username}» hesabı var ama henüz parolası yok. Etkinleştirmek için bir parola belirle; kurucu kimliğin ana sunucuda doğrulanır.",
         "account.newPassword": "Yeni parola",
         "account.confirmPassword": "Parolayı yinele",
@@ -19733,6 +19746,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "config.aboutContact": "Contact-e-mail",
         "account.activateHint": "Het account „{username}” bestaat, maar heeft nog geen wachtwoord. Stel er een in om het te activeren; je oprichter-identiteit wordt bij de hoofdserver gecontroleerd.",
         "account.newPassword": "Nieuw wachtwoord",
         "account.confirmPassword": "Herhaal het wachtwoord",
@@ -21249,6 +21263,7 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "config.aboutContact": "بريد التواصل",
         "account.activateHint": "الحساب «{username}» موجود لكنه لا يملك كلمة مرور بعد. عيّن واحدة لتفعيله؛ يُتحقق من هويتك كمؤسس عبر الخادم الرئيسي.",
         "account.newPassword": "كلمة مرور جديدة",
         "account.confirmPassword": "أعد كتابة كلمة المرور",

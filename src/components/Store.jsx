@@ -14,6 +14,14 @@ import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./Store.module.css";
 import funnel from "../assets/funnel.png";
 
+// Autoría única en la card (§3 de small_notes): el nombre con el que el autor
+// eligió publicar. En representación de un grupo manda el grupo; personal, el
+// productor. La decisión es por identificador (m_devgroupid), no por nombre.
+function authorLabel(mod) {
+    const hasGroup = mod.m_devgroupid !== null && mod.m_devgroupid !== undefined;
+    return (hasGroup ? mod.m_devgroupname : null) || mod.m_producername || "";
+}
+
 const SORT_OPTIONS = [
     { value: "alpha", label: "Alfabético" },
     { value: "downloads", label: "Descargas" },
@@ -778,8 +786,7 @@ function Store()
                                     key={mod.ID}
                                     cover={mod.m_cover}
                                     title={mod.m_name}
-                                    publisher={mod.m_devgroupname}
-                                    producer={mod.m_producername}
+                                    author={authorLabel(mod)}
                                     downloads={mod.m_downloads}
                                     rating={mod.m_ratingAverage}
                                     releasedate={mod.m_releasedate}
@@ -810,8 +817,7 @@ function Store()
                                 key={mod.ID}
                                 cover={mod.m_cover}
                                 title={mod.m_name}
-                                publisher={mod.m_devgroupname}
-                                producer={mod.m_producername}
+                                author={authorLabel(mod)}
                                 downloads={mod.m_downloads}
                                 rating={mod.m_ratingAverage}
                                 releasedate={mod.m_releasedate}

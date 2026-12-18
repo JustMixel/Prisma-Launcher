@@ -1277,10 +1277,8 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 <div className={styles["about-grid"]}>
                     <div><span>{t("config.aboutApp")}</span><strong>Prisma Launcher</strong></div>
                     <div><span>{t("config.aboutVersion")}</span><strong>0.1.0</strong></div>
-                    <div><span>{t("config.aboutStack")}</span><strong>Tauri v2 · React 19</strong></div>
-                    <div><span>{t("config.aboutCatalog")}</span><strong>{t("config.aboutCatalogValue")}</strong></div>
+                    <div><span>{t("config.aboutContact")}</span><strong>support@prismalauncher.com</strong></div>
                 </div>
-                <p className={styles["hint"]}>{t("config.aboutMadeFor")}</p>
             </section>
             )}
 

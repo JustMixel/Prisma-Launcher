@@ -2611,3 +2611,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Regresión:** `tests/moduleScopeI18n.test.mjs` suma el chequeo del mismo patrón (hijo JSX con `t(...)` como texto).
 - **Verificación:** `npm test` completo ✅ (exit 0, 41 suites) y `npm run build` ✅.
 - **Nota (sin cambio):** el primer clic a Configuración tarda en dev porque es un chunk `React.lazy` que Vite compila bajo demanda; el build de producción lo sirve precompilado. «Sin Conexión» en la tab Conexión era el API apagado, no un bug del launcher.
+
+## 257. small_notes §1, §3 y §5: Notificaciones, autoría en Store y Acerca de (17/12)
+
+- **§1 Notificaciones:** el recuadro `.block` usaba `--c-boton-5`/`--c-cuadro-2`; pasa al mismo tratamiento que los bloques de Configuración (`--c-caja-texto-1`/`--c-caja-texto-2`), coherente también con el preview interno de la sección.
+- **§3 Store:** `Card` recibe un único `author` y muestra una sola línea. `Store.jsx` decide por identificador: si hay grupo (`m_devgroupid`) muestra el nombre del grupo; si es personal, el productor. Nunca los dos nombres.
+- **§5 Acerca de:** fuera Stack, Catálogo y «Hecho para Prisma Studios»; entra «Correo de contacto: support@prismalauncher.com» (clave nueva `config.aboutContact` en los 15 idiomas).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

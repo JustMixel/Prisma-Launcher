@@ -5,7 +5,7 @@ import { getUpdateLabel } from "../utils/update.js";
 import { useCountdown } from "../utils/countdown.js";
 import styles from "./Card.module.css";
 
-function Card({title, cover, publisher, producer, downloads, rating, releasedate, countdownBadge, update, accentcolor, onClick, onContextMenu, tokens = []})
+function Card({title, cover, author, downloads, rating, releasedate, countdownBadge, update, accentcolor, onClick, onContextMenu, tokens = []})
 {
     const [badgeGlow, setBadgeGlow] = useState(false);
     const countdown = useCountdown(releasedate, countdownBadge);
@@ -54,8 +54,7 @@ function Card({title, cover, publisher, producer, downloads, rating, releasedate
             )}
             <div className={styles["t-layer"]}>
                 <h2 className={styles["mname"]}><Highlight text={title} tokens={tokens} /></h2>
-                {publisher && <p className={styles["studio"]}><Highlight text={publisher} tokens={tokens} /></p>}
-                <p><Highlight text={producer} tokens={tokens} /></p>
+                {author && <p className={styles["studio"]}><Highlight text={author} tokens={tokens} /></p>}
                 <div className={styles["stats"]}>
                     <span className={styles["stat"]}>↓ {downloads ?? 0}</span>
                     <span className={styles["stat"]}>★ {rating ?? 0}</span>
