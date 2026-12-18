@@ -20,6 +20,8 @@ const browser = await chromium.launch({ executablePath: EDGE, headless: false, a
 const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
 const page = await context.newPage();
 const report = { email: account.email, bucketName, at: new Date().toISOString(), steps: [] };
+let bucketCreated = false;
+let keyCreated = false;
 const step = (name, detail = "") => {
     report.steps.push({ name, detail });
     console.log(`- ${name}${detail ? `: ${detail}` : ""}`);
@@ -95,7 +97,10 @@ try {
     } else {
         step("access key", "no encontré botón de creación");
     }
-    markAccount(account.email, { bucket: bucketName, status: "console-tested" });
+    markAccount(account.email, {
+        ...(bucketCreated ? { bucket: bucketName } : {}),
+        status: keyCreated ? "ready" : "verified"
+    });
 } catch (error) {
     step("error", error.message);
     const bodyText = await page.locator("body").innerText().catch(() => "");
