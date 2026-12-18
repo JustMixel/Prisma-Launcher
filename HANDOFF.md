@@ -2751,9 +2751,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Ajuste (18/12):** el selector de zona se quita del formulario; la zona se elige dentro del panel de horarios mundiales, que ya la sincroniza con el formulario.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅; migración 025 aplicada en TiDB.
 
-## 275. Media de Subir Mod con el orden de Actualizar Mod (18/12)
+## 275. Media de Subir Mod con el orden y el comportamiento de Actualizar Mod (18/12)
 
-- **Pedido:** la sección de videos e imágenes de Subir Mod debe verse como la de Actualizar Mod: imágenes arriba, videos abajo.
-- **Cambio:** la galería de capturas (con alta, arrastre, edición y quita) queda arriba; debajo va el bloque de videos con tiles y miniatura de YouTube, alta por URL, quita individual y el campo del trailer al final. Reusa las clases de las tiles de capturas y suma `video-input-row`.
+- **Pedido:** la sección de videos e imágenes de Subir Mod debe verse y comportarse como la de Actualizar Mod: imágenes arriba, videos abajo, ambas arrastrables y con tile de alta junto a la última.
+- **Cambio:** la galería de capturas queda arriba y el bloque de videos debajo; el arrastre por puntero se generalizó (`beginMediaDrag`) para capturas y videos, reordenando la lista correspondiente; el alta es una tile «+» dentro de cada grilla (abre el diálogo de capturas o el input de URL del video) y el trailer queda al final del bloque de videos. Tiles de video con miniatura, índice y quita.
 - **i18n:** 3 claves nuevas en los 15 idiomas (`creator.videos`, `creator.addVideo`, `creator.removeVideo`).
+- **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

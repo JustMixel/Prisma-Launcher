@@ -1579,3 +1579,21 @@
 .video-input-row .input {
     flex: 1;
 }
+
+.shot-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 90px;
+    background-color: transparent;
+    border: 1px dashed var(--c-cuadro-2, #3a3a3a);
+    color: var(--c-gris-12, #9a9a9a);
+    font-family: inherit;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.shot-add:hover {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}

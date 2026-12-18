@@ -378,6 +378,13 @@ record("ModView muestra el aviso de media programada",
     && modView.includes("mediaScheduleTime")
     && modView.includes("Nuevas imágenes y videos estarán disponibles en"));
 
+record("Subir Mod arrastra capturas y videos con el mismo mecanismo y tile de alta",
+    creator.includes("function beginMediaDrag(event, kind, index)")
+    && creator.includes('onPointerDown={(event) => beginMediaDrag(event, "shot", index)}')
+    && creator.includes('onPointerDown={(event) => beginMediaDrag(event, "video", index)}')
+    && creator.includes("data-video-index={index}")
+    && (creator.match(/styles\["shot-add"\]/g) || []).length === 2);
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);

@@ -274,6 +274,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [languageOptions, setLanguageOptions] = useState([]);
     const [shotEditIndex, setShotEditIndex] = useState(null);
     const [shotDragIndex, setShotDragIndex] = useState(null);
+    const [videoDragIndex, setVideoDragIndex] = useState(null);
     const [tileGhost, setTileGhost] = useState(null);
     const shotDragRef = useRef(null);
     const suppressShotClickRef = useRef(0);
@@ -1156,23 +1157,35 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     // Arrastre por puntero estilo Escritorio/Actualizar Mod: listeners en
     // window, umbral de 6px y fantasma. El DnD HTML5 no inicia en esta
     // WebView2 con el drag-drop de Tauri desactivado (§9 checklist).
-    function handleShotPointerDown(event, index) {
+    // Sirve para capturas y videos; cada tile declara su índice.
+    function beginMediaDrag(event, kind, index) {
         if (event.button !== 0 || event.target.closest("button")) {
             return;
         }
         event.preventDefault();
+        const src = kind === "video"
+            ? videoThumbnail(form.videos[index])
+            : (screenshots[index]?.src || "");
         shotDragRef.current = {
+            kind,
             index,
             startX: event.clientX,
             startY: event.clientY,
             active: false,
-            src: screenshots[index]?.src || ""
+            src
         };
-        window.addEventListener("pointermove", handleShotPointerMove);
-        window.addEventListener("pointerup", handleShotPointerUp);
+        window.addEventListener("pointermove", handleMediaPointerMove);
+        window.addEventListener("pointerup", handleMediaPointerUp);
     }
 
-    function handleShotPointerMove(event) {
+    function reorderList(list, fromIndex, toIndex) {
+        const next = [...list];
+        const [moved] = next.splice(fromIndex, 1);
+        next.splice(toIndex, 0, moved);
+        return next;
+    }
+
+    function handleMediaPointerMove(event) {
         const drag = shotDragRef.current;
         if (!drag) {
             return;
@@ -1183,50 +1196,52 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             }
             drag.active = true;
         }
-        setTileGhost({ index: drag.index, x: event.clientX, y: event.clientY, src: drag.src });
-        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-shot-index]");
+        setTileGhost({ kind: drag.kind, index: drag.index, x: event.clientX, y: event.clientY, src: drag.src });
+        const attribute = drag.kind === "video" ? "data-video-index" : "data-shot-index";
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(`[${attribute}]`);
         if (!target) {
             return;
         }
-        const overIndex = Number(target.dataset.shotIndex);
+        const overIndex = Number(target.getAttribute(attribute));
         if (!Number.isInteger(overIndex) || overIndex === drag.index) {
             return;
         }
         const fromIndex = drag.index;
-        setScreenshots((previous) => {
-            const next = [...previous];
-            const [moved] = next.splice(fromIndex, 1);
-            next.splice(overIndex, 0, moved);
-            return next;
-        });
-        setShotEditIndex((previous) => {
-            if (previous === null) {
+        if (drag.kind === "video") {
+            setForm((previous) => ({ ...previous, videos: reorderList(previous.videos, fromIndex, overIndex) }));
+            setVideoDragIndex(overIndex);
+        } else {
+            setScreenshots((previous) => reorderList(previous, fromIndex, overIndex));
+            setShotEditIndex((previous) => {
+                if (previous === null) {
+                    return previous;
+                }
+                if (previous === fromIndex) {
+                    return overIndex;
+                }
+                if (fromIndex < previous && previous <= overIndex) {
+                    return previous - 1;
+                }
+                if (overIndex <= previous && previous < fromIndex) {
+                    return previous + 1;
+                }
                 return previous;
-            }
-            if (previous === fromIndex) {
-                return overIndex;
-            }
-            if (fromIndex < previous && previous <= overIndex) {
-                return previous - 1;
-            }
-            if (overIndex <= previous && previous < fromIndex) {
-                return previous + 1;
-            }
-            return previous;
-        });
+            });
+            setShotDragIndex(overIndex);
+        }
         drag.index = overIndex;
-        setShotDragIndex(overIndex);
         setTileGhost((previous) => (previous ? { ...previous, index: overIndex } : previous));
     }
 
-    function handleShotPointerUp() {
-        window.removeEventListener("pointermove", handleShotPointerMove);
-        window.removeEventListener("pointerup", handleShotPointerUp);
+    function handleMediaPointerUp() {
+        window.removeEventListener("pointermove", handleMediaPointerMove);
+        window.removeEventListener("pointerup", handleMediaPointerUp);
         if (shotDragRef.current?.active) {
             suppressShotClickRef.current = Date.now();
         }
         shotDragRef.current = null;
         setShotDragIndex(null);
+        setVideoDragIndex(null);
         setTileGhost(null);
     }
 
@@ -2552,21 +2567,17 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     <div className={styles["label"]}>
                         <div className={styles["label-head"]}>
                             {t("creator.gallery")}
-                            <button type="button" className={styles["preview-toggle"]} onClick={() => setShotsDialog(true)}>
-                                {t("creator.addImage")}
-                            </button>
                         </div>
                         <p className={styles["field-hint"]}>
                             {t("creator.galleryHint")}
                         </p>
-                        {screenshots.length > 0 && (
-                            <div className={styles["shots-grid"]}>
+                        <div className={styles["shots-grid"]}>
                                 {screenshots.map((shot, index) => (
                                     <div
                                         className={`${styles["shot-item"]} ${shotEditIndex === index ? styles["shot-active"] : ""} ${shotDragIndex === index ? styles["shot-dragging"] : ""}`}
                                         key={`${shot.src.slice(-24)}-${index}`}
                                         data-shot-index={index}
-                                        onPointerDown={(event) => handleShotPointerDown(event, index)}
+                                        onPointerDown={(event) => beginMediaDrag(event, "shot", index)}
                                         onClick={() => {
                                             if (Date.now() - suppressShotClickRef.current < 300) {
                                                 return;
@@ -2587,8 +2598,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                         </button>
                                     </div>
                                 ))}
+                                <button type="button" className={styles["shot-add"]} onClick={() => setShotsDialog(true)} title={t("creator.addImage")}>
+                                    +
+                                </button>
                             </div>
-                        )}
                         {tileGhost && (
                             <img
                                 className={styles["shot-drag-ghost"]}
@@ -2627,16 +2640,18 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     <div className={styles["label"]}>
                         <div className={styles["label-head"]}>
                             {t("creator.videos")}
-                            <button type="button" className={styles["preview-toggle"]} onClick={() => setVideoInputOpen(true)}>
-                                {t("creator.addVideo")}
-                            </button>
                         </div>
-                        {form.videos.length > 0 && (
-                            <div className={styles["shots-grid"]}>
+                        <div className={styles["shots-grid"]}>
                                 {form.videos.map((url, index) => {
                                     const thumb = videoThumbnail(url);
                                     return (
-                                        <div className={styles["shot-item"]} key={`${url}-${index}`} title={url}>
+                                        <div
+                                            className={`${styles["shot-item"]} ${videoDragIndex === index ? styles["shot-dragging"] : ""}`}
+                                            key={`${url}-${index}`}
+                                            title={url}
+                                            data-video-index={index}
+                                            onPointerDown={(event) => beginMediaDrag(event, "video", index)}
+                                        >
                                             {thumb && <img src={thumb} alt="" draggable={false} />}
                                             <span className={styles["shot-index"]}>{index + 1}</span>
                                             <button
@@ -2650,8 +2665,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                         </div>
                                     );
                                 })}
+                                <button type="button" className={styles["shot-add"]} onClick={() => setVideoInputOpen(true)} title={t("creator.addVideo")}>
+                                    +
+                                </button>
                             </div>
-                        )}
                         {videoInputOpen && (
                             <div className={styles["video-input-row"]}>
                                 <input
