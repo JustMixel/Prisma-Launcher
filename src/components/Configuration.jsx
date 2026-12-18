@@ -1298,7 +1298,7 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                 </div>
                 {/* Donaciones: un solo lugar canónico; si crece, se mueve a su propia tab. */}
                 <div className={`${styles["setting-block"]} ${styles["support-block"]}`}>
-                    <span className={styles["label"]}>{t("config.supportTitle")}</span>
+                    <span className={`${styles["label"]} ${styles["support-title"]}`}>{t("config.supportTitle")}</span>
                     <button
                         type="button"
                         className={`${styles["btn"]} ${styles["support-btn"]}`}
