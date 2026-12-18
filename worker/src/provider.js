@@ -183,6 +183,12 @@ export class TigrisStorageProvider {
             if (!response.UploadId) throw new Error("Tigris no devolvió UploadId.");
             return String(response.UploadId);
         } catch (error) {
+            const status = Number(error?.$metadata?.httpStatusCode || 0);
+            // 410/404 al crear el multipart = el bucket ya no existe del lado
+            // del proveedor (la cuenta en la base puede seguir "active").
+            if (status === 410 || status === 404) {
+                wrapError("El bucket de almacenamiento no existe o fue eliminado: revísalo en la consola de Tigris", error);
+            }
             wrapError("No se pudo iniciar la subida multipart", error);
         }
     }
