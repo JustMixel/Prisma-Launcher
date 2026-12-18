@@ -1600,3 +1600,22 @@
     border-color: var(--accent, #d9cd00);
     color: var(--accent, #d9cd00);
 }
+
+/* Card de subida pendiente en el PCN. */
+.upload-bar {
+    height: 4px;
+    margin-top: 6px;
+    overflow: hidden;
+    background-color: var(--c-cuadro-1, #262626);
+}
+
+.upload-bar-fill {
+    height: 100%;
+    background-color: var(--accent, #d9cd00);
+    transition: width 160ms linear;
+}
+
+.badge-pending {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}

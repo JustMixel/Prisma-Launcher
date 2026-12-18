@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useDownloads } from "./context/DownloadsContext.jsx";
 import { DownloadsProvider } from "./context/DownloadsContext.jsx";
 import { NotificationsProvider } from "./context/NotificationsContext.jsx";
+import { UploadsProvider, useUploads } from "./context/UploadsContext.jsx";
 import Toasts from "./components/Toasts.jsx";
 import appBase from "./assets/app-base.png";
 import defaultAvatar from "./assets/default-avatar.svg";
@@ -25,7 +26,7 @@ import { getSession, onSessionChange, saveSession } from "./utils/session.js";
 import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, normalizedRole, resolveEffectiveRole, roleLabel } from "./utils/roles.js";
 import { readStoredPicture, writeStoredPicture } from "./utils/profilePicture.js";
 import { validateProfileImage } from "./utils/profileAssets.js";
-import { mapApiError, updateProfile } from "./utils/creatorApi.js";
+import { CREATOR_API, mapApiError, updateProfile } from "./utils/creatorApi.js";
 import { selectStorageRole, storageSession } from "./utils/fileserver/storageManager.js";
 import { parseColorOverrides, parseGradient, lightenHex } from "./utils/colors.js";
 import { parseSavedThemes } from "./utils/themeLibrary.js";
@@ -54,7 +55,8 @@ const SETTINGS_STATE_KEYS = {
   [SETTINGS_KEYS.desktopFolderIconSize]: "desktopFolderIconSize",
   [SETTINGS_KEYS.hoverImageEnabled]: "hoverImageEnabled",
   [SETTINGS_KEYS.hoverMusicEnabled]: "hoverMusicEnabled",
-  [SETTINGS_KEYS.backgroundParallax]: "backgroundParallax"
+  [SETTINGS_KEYS.backgroundParallax]: "backgroundParallax",
+  [SETTINGS_KEYS.pcnBadgeNotifications]: "pcnBadgeNotifications"
 };
 
 // Memoria de scroll por vista: la posición dentro de cada tab (y de cada
@@ -104,7 +106,8 @@ function AppContent({ userName, onNameChange })
     desktopFolderIconSize: Number(readSetting(SETTINGS_KEYS.desktopFolderIconSize)) || 64,
     hoverImageEnabled: readSetting(SETTINGS_KEYS.hoverImageEnabled) === "true",
     hoverMusicEnabled: readSetting(SETTINGS_KEYS.hoverMusicEnabled) === "true",
-    backgroundParallax: readSetting(SETTINGS_KEYS.backgroundParallax) === "true"
+    backgroundParallax: readSetting(SETTINGS_KEYS.backgroundParallax) === "true",
+    pcnBadgeNotifications: readSetting(SETTINGS_KEYS.pcnBadgeNotifications) !== "false"
   }));
   const { t } = useLanguage();
   const activeRole = resolveEffectiveRole(settings.activeRole, getSession()?.role);
@@ -205,8 +208,42 @@ function AppContent({ userName, onNameChange })
   const [pictureDialogOpen, setPictureDialogOpen] = useState(false);
   const [pictureError, setPictureError] = useState("");
   const { unseenCount } = useDownloads();
+  const { uploads } = useUploads();
+  const [pendingRequests, setPendingRequests] = useState(0);
 
   useEffect(() => onSessionChange(() => setSession(getSession())), []);
+
+  // Badge del botón PCN: solicitudes pendientes del reino (las subidas salen
+  // del contexto de subidas). Se refresca solo, sin bloquear la vista.
+  useEffect(() => {
+    if (!session?.token || !session?.username) {
+      setPendingRequests(0);
+      return undefined;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetch(`${CREATOR_API}/creator/requests?creator=${encodeURIComponent(session.username)}`, {
+        headers: { Authorization: `Bearer ${session.token}` }
+      })
+        .then((response) => (response.ok ? response.json() : []))
+        .then((rows) => {
+          if (!cancelled && Array.isArray(rows)) {
+            setPendingRequests(rows.filter((row) => row.status === "pending").length);
+          }
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [session?.token, session?.username]);
+
+  // El interruptor de avisos del PCN vive en Configuración de la cuenta.
+  useEffect(() => {
+    const onBadgeSetting = (event) => setSettings((current) => ({ ...current, pcnBadgeNotifications: event.detail === true }));
+    window.addEventListener("prisma-pcn-badge-setting", onBadgeSetting);
+    return () => window.removeEventListener("prisma-pcn-badge-setting", onBadgeSetting);
+  }, []);
 
   // Carga la fuente elegida desde su ruta real y la registra; si falla, la
   // interfaz cae al stack por defecto sin romper nada.
@@ -506,6 +543,11 @@ function AppContent({ userName, onNameChange })
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10z" />
         </svg>
         {t("nav.creator")}
+        {settings.pcnBadgeNotifications && (uploads.filter((entry) => entry.status === "uploading" || entry.status === "saving").length + pendingRequests) > 0 && (
+          <span className="download-badge">
+            {uploads.filter((entry) => entry.status === "uploading" || entry.status === "saving").length + pendingRequests}
+          </span>
+        )}
       </button>
     </div>
     </aside>
@@ -686,10 +728,12 @@ function App()
     return (
         <NotificationsProvider>
             <DownloadsProvider>
-                <AppContent
-                    userName={launchState.user_name}
-                    onNameChange={(name) => setLaunchState((current) => current ? { ...current, user_name: name } : current)}
-                />
+                <UploadsProvider>
+                    <AppContent
+                        userName={launchState.user_name}
+                        onNameChange={(name) => setLaunchState((current) => current ? { ...current, user_name: name } : current)}
+                    />
+                </UploadsProvider>
                 <Toasts />
             </DownloadsProvider>
         </NotificationsProvider>

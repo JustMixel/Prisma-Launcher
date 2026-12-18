@@ -398,6 +398,17 @@ record("Subir Mod sube el paquete al fileserver antes de guardar",
     && creator.includes("packageDownloadUrl || form.downloadMain.trim()")
     && creator.includes('t("creator.uploadError"'));
 
+record("la subida nueva sigue en segundo plano con card de progreso y badge PCN",
+    source("../src/context/UploadsContext.jsx").includes("startProjectUpload")
+    && source("../src/context/UploadsContext.jsx").includes("uploadPackage(filePath")
+    && source("../src/context/UploadsContext.jsx").includes('jsonOptions("POST"')
+    && creator.includes("startProjectUpload({")
+    && creator.includes('t("pcn.uploadingPercent"')
+    && creator.includes("upload-bar-fill")
+    && source("../src/App.jsx").includes("pcnBadgeNotifications")
+    && source("../src/App.jsx").includes("download-badge")
+    && source("../src/components/AccountSettings.jsx").includes("prisma-pcn-badge-setting"));
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);

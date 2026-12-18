@@ -2776,3 +2776,13 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contexto:** el Worker está configurado (`VITE_STORAGE_WORKER_URL` en `.env`), así que el camino es el mismo que ya usa Actualizar Mod.
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 278. Subida de mods en segundo plano con card y badge (18/12)
+
+- **`UploadsContext`** (nuevo, dentro de `NotificationsProvider`): corre `uploadPackage` en segundo plano, actualiza progreso/estado y crea el proyecto al terminar; sobrevive a cambiar de vista. Cancelable por `AbortController`.
+- **Toasts:** uno de progreso por subida (inicio → % en vivo → «Guardando en el servidor…» → éxito / error / cancelada), con la categoría y el evento de mods existentes.
+- **Card pendiente en PCN:** fila propia en «Tus mods» con nombre, «Subiendo… XX%», barra de progreso y badge; sin botones de testing ni de actualizar, sólo cancelar mientras sube. Al terminar se retira y la card real aparece con `reload()`.
+- **Badge del botón PCN:** subidas activas + solicitudes pendientes (consulta cada 60 s con la sesión). El interruptor «Avisos en el botón PCN» vive en PCN › Configuración › Privacidad y persiste (`prisma-pcn-badge-notifications`).
+- **Pendiente:** las «novedades de mods en testing» necesitan una fuente de eventos (o un mapa de vistos por proyecto) para pingear; no se inventó.
+- **Contratos:** `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

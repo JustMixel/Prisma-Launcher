@@ -3,6 +3,7 @@ import { useLanguage } from "../hooks/useLanguage.js";
 import { fetchProfile, mapApiError, updateProfile } from "../utils/creatorApi.js";
 import { resolveDynamicRole, roleLabel } from "../utils/roles.js";
 import { normalizedPrivacy } from "../utils/profile.js";
+import { readSetting, writeSetting, SETTINGS_KEYS } from "../utils/settings.js";
 import styles from "./AccountSettings.module.css";
 
 const STATUS_LABELS = {
@@ -42,6 +43,10 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
     const [privacyBusy, setPrivacyBusy] = useState(false);
     const [privacyError, setPrivacyError] = useState("");
     const [privacyNotice, setPrivacyNotice] = useState("");
+    // Preferencia local del badge del botón PCN (§ notificaciones).
+    const [badgeNotifications, setBadgeNotifications] = useState(
+        () => readSetting(SETTINGS_KEYS.pcnBadgeNotifications) !== "false"
+    );
 
     useEffect(() => {
         if (targetId == null) {
@@ -85,6 +90,12 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
         } finally {
             setPrivacyBusy(false);
         }
+    }
+
+    function toggleBadgeNotifications(next) {
+        writeSetting(SETTINGS_KEYS.pcnBadgeNotifications, String(next));
+        setBadgeNotifications(next);
+        window.dispatchEvent(new CustomEvent("prisma-pcn-badge-setting", { detail: next }));
     }
 
     function renderPrivacyToggle(key, label, hint) {
@@ -163,6 +174,17 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
                     {renderPrivacyToggle("allowComments", t("profile.allowComments"), t("profile.allowCommentsHint"))}
                     {renderPrivacyToggle("allowGroupInvites", t("profile.allowGroupInvites"), t("profile.allowGroupInvitesHint"))}
                     {renderPrivacyToggle("allowTestingInvites", t("profile.allowTestingInvites"), t("profile.allowTestingInvitesHint"))}
+                    <label className={styles["privacy-row"]}>
+                        <input
+                            type="checkbox"
+                            checked={badgeNotifications}
+                            onChange={(event) => toggleBadgeNotifications(event.target.checked)}
+                        />
+                        <span>
+                            <strong>{t("accountSettings.badgeNotifications")}</strong>
+                            <small>{t("accountSettings.badgeNotificationsHint")}</small>
+                        </span>
+                    </label>
                     {privacyError && <p className={styles.error} role="alert">{privacyError}</p>}
                     {privacyNotice && <p className={styles.notice} role="status">{privacyNotice}</p>}
                     <div className={styles.formActions}>

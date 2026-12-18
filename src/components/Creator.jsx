@@ -37,6 +37,7 @@ import { zonedTimeToInstant } from "../utils/timezones.js";
 import { videoThumbnail } from "../utils/video.js";
 import { hasAdminPrivileges, hasFounderPrivileges, verifyGlobalFounderAssertion } from "../utils/roles.js";
 import { useNotifications } from "../context/NotificationsContext.jsx";
+import { useUploads } from "../context/UploadsContext.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { DEFAULT_SHADOW_COLOR, normalizeShadowColor } from "../utils/shadowColor.js";
 import CreateGroup from "./CreateGroup.jsx";
@@ -261,6 +262,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [coverPath, setCoverPath] = useState("");
     const [assets, setAssets] = useState({ ...EMPTY_ASSETS });
     const [screenshots, setScreenshots] = useState([]);
+    const { uploads, startProjectUpload, cancelUpload } = useUploads();
     const [formDlcs, setFormDlcs] = useState([]);
     const [assetDialog, setAssetDialog] = useState(null);
     const [shotsDialog, setShotsDialog] = useState(false);
@@ -1427,7 +1429,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         // principal» queda con su enlace permanente. Sin fileserver se aborta
         // con el error a la vista, nunca se guarda una ruta local como enlace.
         let packageDownloadUrl = null;
-        if (form.packagePath) {
+        if (editingId && form.packagePath) {
             setSaving(true);
             try {
                 const uploaded = await uploadPackage(form.packagePath, { title: form.name });
@@ -1480,6 +1482,21 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             screenshots,
             dlcs: formDlcs
         };
+
+        // Publicación nueva con paquete: la subida sigue en segundo plano y el
+        // proyecto se crea al terminar; el PCN muestra la card con progreso.
+        if (!editingId && form.packagePath) {
+            startProjectUpload({
+                id: `upload-${Date.now()}`,
+                title: form.name,
+                filePath: form.packagePath,
+                payload: { ...payload, creator: session.username, generateCodeMaxUses: 100 },
+                onFinished: () => reload()
+            });
+            setSaving(false);
+            setView("list");
+            return;
+        }
 
         try {
             if (editingId) {
@@ -3279,6 +3296,42 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
                 {!collapsedSections.ownMods && (<>
                 {error && <p className={styles["error"]}>{error}</p>}
+
+                {uploads.length > 0 && (
+                    <div className={styles["project-list"]}>
+                        {uploads.map((upload) => (
+                            <div key={upload.id} className={styles["project-row"]}>
+                                <div className={styles["row-info"]}>
+                                    <p className={styles["row-name"]}>{upload.title}</p>
+                                    <p className={styles["row-meta"]}>
+                                        {upload.status === "uploading"
+                                            ? t("pcn.uploadingPercent", { percent: upload.progress })
+                                            : upload.status === "saving"
+                                                ? t("pcn.savingProject")
+                                                : upload.status === "done"
+                                                    ? t("pcn.uploadDone")
+                                                    : upload.status === "cancelled"
+                                                        ? t("pcn.uploadCancelled")
+                                                        : t("pcn.uploadFailed")}
+                                    </p>
+                                    <div className={styles["upload-bar"]}>
+                                        <div className={styles["upload-bar-fill"]} style={{ width: `${upload.progress}%` }} />
+                                    </div>
+                                </div>
+                                <span className={`${styles["badge"]} ${styles["badge-pending"]}`}>
+                                    {upload.status === "uploading" ? t("pcn.uploading") : upload.status}
+                                </span>
+                                {upload.status === "uploading" && (
+                                    <div className={styles["row-actions"]}>
+                                        <button type="button" className={styles["row-action-btn"]} onClick={() => cancelUpload(upload.id)}>
+                                            {t("pcn.cancelUpload")}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
 
                 {filteredOwnMods.length > 0 ? (
                     <div className={styles["project-list"]}>
