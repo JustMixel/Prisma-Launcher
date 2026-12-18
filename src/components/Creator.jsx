@@ -160,6 +160,13 @@ function nowLocalInput() {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// Miniatura de un video para las tiles de media (YouTube o la propia imagen).
+function videoThumbnail(url) {
+    const raw = String(url || "");
+    const match = raw.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{6,})/);
+    return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : "";
+}
+
 // Secuencia final de capturas: mezcla publicadas y nuevas según el orden
 // unificado de la sección (`pub:<src>` / `new:<dataUrl>`), aplicando las
 // ediciones de las publicadas. Sin orden manual conserva el comportamiento
@@ -290,6 +297,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [archiveDialog, setArchiveDialog] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [worldTimesOpen, setWorldTimesOpen] = useState(false);
+    const [videoInputOpen, setVideoInputOpen] = useState(false);
+    const [videoDraft, setVideoDraft] = useState("");
     const [groups, setGroups] = useState([]);
     const [requests, setRequests] = useState([]);
     const seenRequestIdsRef = useRef(new Set());
@@ -1117,8 +1126,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     }
 
     function removeShot(index) {
-        setScreenshots((previous) => previous.filter((_, shotIndex) => shotIndex !== index));
-        setShotEditIndex((previous) => {
+        setScreenshots((previous) => previous.filter((_, shotIndex) => shotIndex !== index));        setShotEditIndex((previous) => {
             if (previous === null || previous < index) {
                 return previous;
             }
@@ -1127,6 +1135,22 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             }
             return previous - 1;
         });
+    }
+
+    // Videos de la publicación (§ media): misma mecánica de tiles que las
+    // capturas en Actualizar Mod, con alta por URL y quita individual.
+    function addFormVideo() {
+        const url = videoDraft.trim();
+        if (!url) {
+            return;
+        }
+        setForm((previous) => ({ ...previous, videos: [...previous.videos, url] }));
+        setVideoDraft("");
+        setVideoInputOpen(false);
+    }
+
+    function removeFormVideo(index) {
+        setForm((previous) => ({ ...previous, videos: previous.videos.filter((_, videoIndex) => videoIndex !== index) }));
     }
 
     // Arrastre por puntero estilo Escritorio/Actualizar Mod: listeners en
@@ -2525,17 +2549,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
                     <span className={styles["group-title"]}>{t("creator.videosAndImages")}</span>
 
-                    <label className={styles["label"]}>
-                        {t("creator.trailer")}
-                        <input
-                            className={styles["input"]}
-                            type="url"
-                            value={assets.trailer || ""}
-                            onChange={(event) => setAssets((previous) => ({ ...previous, trailer: event.target.value }))}
-                            placeholder="https://youtube.com/..."
-                        />
-                    </label>
-
                     <div className={styles["label"]}>
                         <div className={styles["label-head"]}>
                             {t("creator.gallery")}
@@ -2609,6 +2622,69 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                 </label>
                             </div>
                         )}
+                    </div>
+
+                    <div className={styles["label"]}>
+                        <div className={styles["label-head"]}>
+                            {t("creator.videos")}
+                            <button type="button" className={styles["preview-toggle"]} onClick={() => setVideoInputOpen(true)}>
+                                {t("creator.addVideo")}
+                            </button>
+                        </div>
+                        {form.videos.length > 0 && (
+                            <div className={styles["shots-grid"]}>
+                                {form.videos.map((url, index) => {
+                                    const thumb = videoThumbnail(url);
+                                    return (
+                                        <div className={styles["shot-item"]} key={`${url}-${index}`} title={url}>
+                                            {thumb && <img src={thumb} alt="" draggable={false} />}
+                                            <span className={styles["shot-index"]}>{index + 1}</span>
+                                            <button
+                                                type="button"
+                                                className={styles["shot-remove"]}
+                                                title={t("creator.removeVideo")}
+                                                onClick={() => removeFormVideo(index)}
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                        {videoInputOpen && (
+                            <div className={styles["video-input-row"]}>
+                                <input
+                                    className={styles["input"]}
+                                    type="url"
+                                    value={videoDraft}
+                                    placeholder="https://youtube.com/..."
+                                    onChange={(event) => setVideoDraft(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                            event.preventDefault();
+                                            addFormVideo();
+                                        }
+                                    }}
+                                />
+                                <button type="button" className={styles["preview-toggle"]} onClick={addFormVideo}>
+                                    {t("dlcPublish.add")}
+                                </button>
+                                <button type="button" className={styles["preview-toggle"]} onClick={() => { setVideoInputOpen(false); setVideoDraft(""); }}>
+                                    {t("common.cancel")}
+                                </button>
+                            </div>
+                        )}
+                        <label className={styles["label"]}>
+                            {t("creator.trailer")}
+                            <input
+                                className={styles["input"]}
+                                type="url"
+                                value={assets.trailer || ""}
+                                onChange={(event) => setAssets((previous) => ({ ...previous, trailer: event.target.value }))}
+                                placeholder="https://youtube.com/..."
+                            />
+                        </label>
                     </div>
 
                     <span className={styles["group-title"]}>{t("creator.dlcs")}</span>

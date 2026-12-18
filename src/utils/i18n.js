@@ -25,6 +25,9 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "creator.videos": "Videos",
+        "creator.addVideo": "Agregar video",
+        "creator.removeVideo": "Quitar video",
         "creator.releaseTimezone": "Zona horaria del lanzamiento",
         "creator.invalidReleaseDate": "Elige una fecha y hora de lanzamiento válidas.",
         "timezones.worldTimes": "Ver horarios mundiales",
@@ -1588,6 +1591,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "creator.videos": "Videos",
+        "creator.addVideo": "Add video",
+        "creator.removeVideo": "Remove video",
         "creator.releaseTimezone": "Release time zone",
         "creator.invalidReleaseDate": "Pick a valid release date and time.",
         "timezones.worldTimes": "View world times",
@@ -3151,6 +3157,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "creator.videos": "Vídeos",
+        "creator.addVideo": "Adicionar vídeo",
+        "creator.removeVideo": "Remover vídeo",
         "creator.releaseTimezone": "Fuso horário do lançamento",
         "creator.invalidReleaseDate": "Escolhe uma data e hora de lançamento válidas.",
         "timezones.worldTimes": "Ver horários mundiais",
@@ -4714,6 +4723,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "creator.videos": "Vidéos",
+        "creator.addVideo": "Ajouter une vidéo",
+        "creator.removeVideo": "Retirer la vidéo",
         "creator.releaseTimezone": "Fuseau horaire du lancement",
         "creator.invalidReleaseDate": "Choisissez une date et une heure de lancement valides.",
         "timezones.worldTimes": "Voir les horaires mondiaux",
@@ -6277,6 +6289,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "creator.videos": "Videos",
+        "creator.addVideo": "Video hinzufügen",
+        "creator.removeVideo": "Video entfernen",
         "creator.releaseTimezone": "Zeitzone der Veröffentlichung",
         "creator.invalidReleaseDate": "Wähle ein gültiges Veröffentlichungsdatum und eine Uhrzeit.",
         "timezones.worldTimes": "Weltzeiten ansehen",
@@ -7840,6 +7855,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "creator.videos": "Video",
+        "creator.addVideo": "Aggiungi video",
+        "creator.removeVideo": "Rimuovi video",
         "creator.releaseTimezone": "Fuso orario del lancio",
         "creator.invalidReleaseDate": "Scegli una data e un'ora di lancio valide.",
         "timezones.worldTimes": "Vedi orari nel mondo",
@@ -9403,6 +9421,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "creator.videos": "Видео",
+        "creator.addVideo": "Добавить видео",
+        "creator.removeVideo": "Удалить видео",
         "creator.releaseTimezone": "Часовой пояс публикации",
         "creator.invalidReleaseDate": "Выберите корректные дату и время публикации.",
         "timezones.worldTimes": "Мировые часы",
@@ -10966,6 +10987,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "creator.videos": "動画",
+        "creator.addVideo": "動画を追加",
+        "creator.removeVideo": "動画を削除",
         "creator.releaseTimezone": "公開のタイムゾーン",
         "creator.invalidReleaseDate": "有効な公開日時を選んでください。",
         "timezones.worldTimes": "世界の時刻を見る",
@@ -12529,6 +12553,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "creator.videos": "동영상",
+        "creator.addVideo": "동영상 추가",
+        "creator.removeVideo": "동영상 제거",
         "creator.releaseTimezone": "공개 시간대",
         "creator.invalidReleaseDate": "유효한 공개 날짜와 시간을 선택하세요.",
         "timezones.worldTimes": "세계 시간 보기",
@@ -14092,6 +14119,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "creator.videos": "视频",
+        "creator.addVideo": "添加视频",
+        "creator.removeVideo": "移除视频",
         "creator.releaseTimezone": "发布时间时区",
         "creator.invalidReleaseDate": "请选择有效的发布日期和时间。",
         "timezones.worldTimes": "查看世界时间",
@@ -15655,6 +15685,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "creator.videos": "影片",
+        "creator.addVideo": "新增影片",
+        "creator.removeVideo": "移除影片",
         "creator.releaseTimezone": "發佈時間時區",
         "creator.invalidReleaseDate": "請選擇有效的發佈日期與時間。",
         "timezones.worldTimes": "查看世界時間",
@@ -17218,6 +17251,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "creator.videos": "Filmy",
+        "creator.addVideo": "Dodaj film",
+        "creator.removeVideo": "Usuń film",
         "creator.releaseTimezone": "Strefa czasowa publikacji",
         "creator.invalidReleaseDate": "Wybierz prawidłową datę i godzinę publikacji.",
         "timezones.worldTimes": "Zobacz godziny na świecie",
@@ -18781,6 +18817,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "creator.videos": "Videolar",
+        "creator.addVideo": "Video ekle",
+        "creator.removeVideo": "Videoyu kaldır",
         "creator.releaseTimezone": "Yayın saat dilimi",
         "creator.invalidReleaseDate": "Geçerli bir yayın tarihi ve saati seç.",
         "timezones.worldTimes": "Dünya saatlerini gör",
@@ -20344,6 +20383,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "creator.videos": "Video's",
+        "creator.addVideo": "Video toevoegen",
+        "creator.removeVideo": "Video verwijderen",
         "creator.releaseTimezone": "Tijdzone van de release",
         "creator.invalidReleaseDate": "Kies een geldige releasedatum en -tijd.",
         "timezones.worldTimes": "Wereldtijden bekijken",
@@ -21907,6 +21949,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "creator.videos": "فيديوهات",
+        "creator.addVideo": "إضافة فيديو",
+        "creator.removeVideo": "إزالة الفيديو",
         "creator.releaseTimezone": "المنطقة الزمنية للنشر",
         "creator.invalidReleaseDate": "اختر تاريخ ووقت نشر صالحين.",
         "timezones.worldTimes": "عرض التوقيت العالمي",

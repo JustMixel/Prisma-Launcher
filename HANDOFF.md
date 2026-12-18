@@ -2750,3 +2750,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Ajuste (18/12):** los indicadores nativos de calendario/reloj se veían negros sobre la interfaz oscura; ahora los inputs de fecha/hora usan `color-scheme: dark` (indicador claro y popup oscuro) y `accent-color` con el acento del tema.
 - **Ajuste (18/12):** el selector de zona se quita del formulario; la zona se elige dentro del panel de horarios mundiales, que ya la sincroniza con el formulario.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅; migración 025 aplicada en TiDB.
+
+## 275. Media de Subir Mod con el orden de Actualizar Mod (18/12)
+
+- **Pedido:** la sección de videos e imágenes de Subir Mod debe verse como la de Actualizar Mod: imágenes arriba, videos abajo.
+- **Cambio:** la galería de capturas (con alta, arrastre, edición y quita) queda arriba; debajo va el bloque de videos con tiles y miniatura de YouTube, alta por URL, quita individual y el campo del trailer al final. Reusa las clases de las tiles de capturas y suma `video-input-row`.
+- **i18n:** 3 claves nuevas en los 15 idiomas (`creator.videos`, `creator.addVideo`, `creator.removeVideo`).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
