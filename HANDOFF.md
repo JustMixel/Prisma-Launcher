@@ -2677,3 +2677,9 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Arreglo:** migración `024_profile_image_columns.sql` → `MEDIUMTEXT` en ambas. Verificado en vivo: PATCH con avatar de 18.822 caracteres responde 200 y lo devuelve completo (fila de prueba borrada después).
 - **Public ID:** no hubo reseteo: `mixelz` es el Public ID real (cambiado el 18/12 a las 04:38) y el bloqueo hasta el 17/01 es la regla mensual pedida. Lo que se veía como «dev» era el username interno: el GET del perfil no exponía `publicId` y el editor caía a `profile.username`. Ahora la respuesta incluye `publicId` y la UI muestra ese, no el handle de login (que sigue siendo el de las rutas y el sujeto del fundador global).
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 265. La foto del sidebar sigue a la cuenta PCN (18/12)
+
+- **Pedido:** la foto del recuadro del sidebar está conectada al perfil PCN; la foto local aplica sólo mientras no hay cuenta PCN.
+- **Cambio:** `profileImage` usa `session.avatar` cuando hay sesión (con la silueta por defecto si la cuenta no tiene foto) y la foto guardada localmente cuando no la hay. Al actualizar la foto desde el diálogo del sidebar con sesión, además del PATCH se guarda en la sesión para que el sidebar se refresque al instante.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
