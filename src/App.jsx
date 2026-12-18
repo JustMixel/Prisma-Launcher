@@ -21,7 +21,7 @@ const PrismaDashboardManager = lazy(() => import("./components/PrismaDashboardMa
 import FirstRunSetup from "./components/FirstRunSetup.jsx";
 import TermsOfService from "./components/TermsOfService.jsx";
 import { SETTINGS_KEYS, TABS, readSetting, writeSetting } from "./utils/settings.js";
-import { getSession, onSessionChange } from "./utils/session.js";
+import { getSession, onSessionChange, saveSession } from "./utils/session.js";
 import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, normalizedRole, resolveEffectiveRole, roleLabel } from "./utils/roles.js";
 import { readStoredPicture, writeStoredPicture } from "./utils/profilePicture.js";
 import { validateProfileImage } from "./utils/profileAssets.js";
@@ -263,7 +263,11 @@ function AppContent({ userName, onNameChange })
   }, []);
 
   const displayName = session?.displayName || userName || "User Name";
-  const profileImage = profilePicture || defaultAvatar;
+  // Con cuenta PCN manda la foto de la cuenta (se refresca por onSessionChange);
+  // la foto local sólo aplica mientras no hay registro en PCN.
+  const profileImage = session
+    ? (session.avatar || defaultAvatar)
+    : (profilePicture || defaultAvatar);
   const roleText = roleLabel(activeRole);
 
   const authorizeDashboard = useCallback(async () => {
@@ -384,6 +388,8 @@ function AppContent({ userName, onNameChange })
       if (current?.id != null && current.username) {
         try {
           await updateProfile(current.id, current.username, { avatar: dataUrl });
+          // Refleja la foto nueva en el sidebar al instante.
+          saveSession({ ...current, avatar: dataUrl });
         } catch (profileError) {
           setProfilePicture(previousPicture);
           writeStoredPicture(previousPicture || "");
