@@ -2805,6 +2805,14 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
+## 282. Reporte antes de borrar un mod (18/12)
+
+- **Qué hace:** antes de marcar un mod como eliminado, la ruta de moderación junta su data viva (fila del mod, proyecto, versiones, assets, DLCs, media y resumen de reseñas con su servidor) y la guarda como JSON en `mod_deletion_reports` (migración 026) con quién lo borró y cuándo. Recién después hace el borrado lógico y anota el `reportId` en la auditoría.
+- **Consulta:** `GET /creator/store-mods/:id/report` devuelve el último reporte (sólo administración/fundador).
+- **Verificado contra TiDB:** la tabla acepta y devuelve el JSON (insert/select/delete de prueba). No se borró ningún mod real.
+- **Pendiente (bucket):** el paquete sigue en Tigris; borrarlo requiere un endpoint nuevo en el Worker y su redeploy, más la guarda de objetos compartidos por dedupe.
+- **Contratos:** `pcnMedia.test.mjs`.
+
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).
