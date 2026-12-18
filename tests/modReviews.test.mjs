@@ -266,6 +266,12 @@ record("la suite queda registrada en npm test",
 
 rmSync(tempRoot, { recursive: true, force: true });
 
+record("el backend bloquea reseñas antes del lanzamiento y en las 24 h siguientes",
+    source("../server/Routes/mysqlCatalogRoutes.js").includes("REVIEW_COOLDOWN_MS")
+    && source("../server/Routes/mysqlCatalogRoutes.js").includes("error: 'not_released'")
+    && source("../server/Routes/mysqlCatalogRoutes.js").includes("error: 'review_cooldown'")
+    && source("../server/Routes/mysqlCatalogRoutes.js").includes("modReleaseAt = Date.parse(toIsoDateTime(mod.release_date) || \"\")"));
+
 if (failed) {
     process.exitCode = 1;
 }

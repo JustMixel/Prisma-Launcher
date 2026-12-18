@@ -198,11 +198,17 @@ export function ReviewAvatar({ review, fallback })
     );
 }
 
-function DownloadBtn({ download, isInLibrary, onStart, onPause, onResume, onCancel })
+function DownloadBtn({ download, isInLibrary, onStart, onPause, onResume, onCancel, disabled = false })
 {
     if (!download && !isInLibrary) {
         return (
-            <button className={styles["download-btn"]} onClick={onStart} aria-label="Descargar">
+            <button
+                className={styles["download-btn"]}
+                onClick={onStart}
+                aria-label="Descargar"
+                disabled={disabled}
+                title={disabled ? "Disponible cuando el mod se publique" : undefined}
+            >
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                     <path d="M7 10l5 5 5-5" />
@@ -322,6 +328,10 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
     // no se intenta usar: se pide una carpeta nueva. Sin ninguno, igual.
     async function handleStartDownload(target)
     {
+        if (releasePending) {
+            setWorkshopError("Espera a que el mod se publique para descargarlo.");
+            return;
+        }
         setWorkshopError("");
         setPendingDownload(target);
         if (activeWorkshop) {
@@ -437,6 +447,15 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
     });
     const coverSource = effectiveAssets.cover || testCrop;
     const releaseYear = view.m_releasedate ? new Date(view.m_releasedate).getFullYear() : null;
+    // Lanzamiento pendiente / enfriamiento de reseñas (anti bombing): la
+    // misma regla vive en el backend, esto sólo la hace visible.
+    const releaseTime = Date.parse(view.m_releasedate || mod.m_releasedate || "");
+    const releasePending = Number.isFinite(releaseTime) && releaseTime > Date.now();
+    const reviewCooldownUntil = Number.isFinite(releaseTime) ? releaseTime + 24 * 60 * 60 * 1000 : null;
+    const reviewsLocked = reviewCooldownUntil !== null && reviewCooldownUntil > Date.now();
+    const reviewsLockMessage = releasePending
+        ? "Espera a que el mod se publique para reseñar."
+        : "Espera 1 día desde la publicación para escribir tu reseña.";
     const countdown = useCountdown(mod.m_releasedate, mod.m_countdownbadge);
     const installedItem = library.find((item) => String(item.id) === String(mod.ID));
     const playSeconds = Number(installedItem?.playSeconds) || 0;
@@ -589,7 +608,12 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
             setReviewStatus("ready");
             setReviewNotice(wasEditing ? "Reseña actualizada." : "Reseña publicada.");
         } catch (error) {
-            setReviewError(String(error?.message || error));
+            const code = String(error?.message || error);
+            setReviewError(code === "not_released"
+                ? "Espera a que el mod se publique para reseñar."
+                : code === "review_cooldown"
+                    ? "Espera 1 día desde la publicación para escribir tu reseña."
+                    : code);
         } finally {
             setReviewSubmitting(false);
         }
@@ -721,6 +745,7 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
                                     <DownloadBtn
                                         download={download}
                                         isInLibrary={inLibrary}
+                                        disabled={releasePending}
                                         onStart={() => handleStartDownload(mod)}
                                         onPause={() => pauseDownload(mod.ID)}
                                         onResume={() => resumeDownload(mod.ID)}
@@ -893,7 +918,11 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
                                     </div>
                                 )}
 
-                                {reviewStatus !== "loading" && (
+                                {reviewStatus !== "loading" && reviewsLocked && (
+                                    <p className={styles["empty-text"]}>{reviewsLockMessage}</p>
+                                )}
+
+                                {reviewStatus !== "loading" && !reviewsLocked && (
                                     <form className={styles["review-form"]} onSubmit={handleReviewSubmit}>
                                         <h3 className={styles["review-form-title"]}>Tu reseña</h3>
                                         {session ? (

@@ -281,6 +281,14 @@ record("La sección del medidor se llama Puntaje",
     modView.includes(">Puntaje</h2>"));
 
 const packageJson = JSON.parse(source("../package.json"));
+record("con lanzamiento pendiente no se descarga ni se reseña (anti bombing)",
+    modView.includes("const releasePending = Number.isFinite(releaseTime) && releaseTime > Date.now();")
+    && modView.includes("disabled={releasePending}")
+    && modView.includes("Espera a que el mod se publique para reseñar.")
+    && modView.includes("Espera 1 día desde la publicación para escribir tu reseña.")
+    && modView.includes('code === "review_cooldown"')
+    && modView.includes("!reviewsLocked"));
+
 record("la suite queda registrada en npm test",
     packageJson.scripts.test.includes("node tests/modView.test.mjs"));
 

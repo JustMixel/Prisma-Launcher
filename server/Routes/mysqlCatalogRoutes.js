@@ -447,8 +447,10 @@ const authenticate = sessionAuth(getTenant);
 
     async function handleReviews(req, res, productType) {
         const isDlc = productType === 'dlc';
+        const REVIEW_COOLDOWN_MS = 24 * 60 * 60 * 1000;
         let productDbId = null;
         let productLegacyId = null;
+        let modReleaseAt = Number.NaN;
         if (isDlc) {
             const rows = await query(
                 'SELECT id FROM dlcs WHERE server_id = ? AND id = ? AND deleted_at IS NULL LIMIT 1',
@@ -471,6 +473,7 @@ const authenticate = sessionAuth(getTenant);
             if (!mod) return res.status(404).json({ error: 'mod_not_found' });
             productDbId = mod.id;
             productLegacyId = mod.legacy_id ?? mod.id;
+            modReleaseAt = Date.parse(toIsoDateTime(mod.release_date) || "");
         }
 
         if (req.method === 'GET') {
@@ -478,6 +481,20 @@ const authenticate = sessionAuth(getTenant);
                 summary: await reviewsSummary(productType, productDbId),
                 items: await listReviews(productType, productDbId, productLegacyId)
             });
+        }
+
+        // Anti review-bombing (§): sin reseñas antes del lanzamiento ni en
+        // las primeras 24 h. La UI muestra el mismo mensaje.
+        if (productType === 'mod' && Number.isFinite(modReleaseAt)) {
+            if (modReleaseAt > Date.now()) {
+                return res.status(403).json({ error: 'not_released' });
+            }
+            if (modReleaseAt + REVIEW_COOLDOWN_MS > Date.now()) {
+                return res.status(403).json({
+                    error: 'review_cooldown',
+                    availableAt: new Date(modReleaseAt + REVIEW_COOLDOWN_MS).toISOString()
+                });
+            }
         }
 
         const validation = validateReviewInput(req.body || {});

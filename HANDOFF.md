@@ -2723,3 +2723,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - `ReviewGauge` (ModView): con 0 reseñas ya no muestra 0.0/10 ni «Not there yet»; muestra explícitamente «Este mod todavía no tiene reseñas.».
 - **Ajuste (18/12):** el aviso tiene clase propia (`review-gauge-empty`, 24px, gris) en vez del rótulo de calidad de 56px.
 - **Verificación:** `modReviews` y `modView` ✅; `npm run build` ✅.
+
+## 272. Lanzamiento pendiente: descarga y reseñas bloqueadas, con enfriamiento de 24 h (18/12)
+
+- **Con `release_date` futuro** (badge de release): el botón de Descargar queda deshabilitado y `handleStartDownload` lo rechaza igual; la reseña muestra «Espera a que el mod se publique para reseñar.».
+- **Publicado hace menos de 24 h:** la reseña muestra «Espera 1 día desde la publicación para escribir tu reseña.» (anti review-bombing).
+- **Backend:** `POST /mods/:id/reviews` responde 403 `not_released` / `review_cooldown` (con `availableAt`) usando `mods.release_date`; no se puede saltear por API.
+- **Contratos:** `modView.test.mjs` y `modReviews.test.mjs`.
+- **Verificación:** ambas suites ✅ y `npm run build` ✅.
