@@ -40,12 +40,13 @@ function progressOf(checkpoint) {
 }
 
 function interruptedEntry(record) {
+    const error = String(record.lastError || "");
     return {
         id: record.id,
         title: record.title,
-        status: "interrupted",
+        status: error ? "error" : "interrupted",
         progress: progressOf(record.checkpoint),
-        error: ""
+        error
     };
 }
 
@@ -57,6 +58,7 @@ function createPauseControl() {
     const waiters = [];
     return {
         pause: () => { paused = true; },
+        isPaused: () => paused,
         resume: () => {
             paused = false;
             waiters.splice(0).forEach((resolve) => resolve());
@@ -116,7 +118,11 @@ function UploadsProvider({ children }) {
                     }
                 },
                 onProgress: (percent) => {
-                    patchUpload(id, { progress: percent, status: "uploading" });
+                    // Una parte que termina no debe sacar la card de «pausada».
+                    patchUpload(id, {
+                        progress: percent,
+                        ...(pauseControl.isPaused() ? {} : { status: "uploading" })
+                    });
                     updateNotification(toastId, { progress: percent, description: `Subiendo… ${percent}%` });
                 },
                 onStep: (step) => patchUpload(id, { step })

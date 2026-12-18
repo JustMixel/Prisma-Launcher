@@ -427,7 +427,7 @@ record("una subida cerrada con el launcher se reanuda al abrir",
     && source("../src/context/UploadsContext.jsx").includes("onCheckpoint")
     && source("../src/context/UploadsContext.jsx").includes("resume: record.checkpoint")
     && source("../src/context/UploadsContext.jsx").includes("pcnAutoResumeUploads")
-    && source("../src/context/UploadsContext.jsx").includes('status: "interrupted"')
+    && source("../src/context/UploadsContext.jsx").includes('status: error ? "error" : "interrupted"')
     && source("../src/utils/fileserver/storageManager.js").includes("const resumed = resume && resume.uploadId")
     && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint?.({")
     && source("../src/utils/fileserver/storageManager.js").includes("completedNumbers.has(part.partNumber)"));
