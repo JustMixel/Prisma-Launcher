@@ -806,3 +806,22 @@
 .media-video-row input {
     flex: 1;
 }
+
+/* Vista de tarjeta: contenido centrado; el título/subtítulo conservan su ubicación. */
+.library-stage {
+    justify-content: center;
+}
+
+.library-fields {
+    align-items: center;
+    text-align: center;
+}
+
+.library-fields > div {
+    justify-content: center;
+    gap: 8px;
+}
+
+.library-fields > div strong {
+    text-align: center;
+}

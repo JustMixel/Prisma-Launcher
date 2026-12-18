@@ -12,7 +12,7 @@ import { zonedTimeToInstant } from "../utils/timezones.js";
 import { videoThumbnail } from "../utils/video.js";
 import styles from "./CreatorPreview.module.css";
 
-const PREVIEW_TABS = ["Store", "Escritorio", "Biblioteca"];
+const PREVIEW_TABS = ["Store", "Escritorio", "Vista de tarjeta"];
 const STORE_TABS = ["Info", "Media", "Updates", "Reviews"];
 
 // Reglas del escritorio: espera antes de mostrar la preview y fundido al salir.
@@ -760,7 +760,7 @@ function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onA
     return (
         <div className={styles["library"]}>
             <header className={styles["desktop-header"]}>
-                <h1>BIBLIOTECA</h1>
+                <h1>VISTA DE TARJETA</h1>
                 <p>Así se verá la card del mod entre tus juegos instalados.</p>
             </header>
 
@@ -851,7 +851,7 @@ function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entit
                         onShadowColorChange={onShadowColorChange}
                     />
                 )}
-                {tab === "Biblioteca" && (
+                {tab === "Vista de tarjeta" && (
                     <LibraryPreview form={form} assets={assets} coverDataUrl={coverDataUrl} countdown={countdown} entityName={entityName} onAssetClick={onAssetClick} />
                 )}
             </div>
