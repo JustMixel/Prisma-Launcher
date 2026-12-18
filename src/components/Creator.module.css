@@ -880,7 +880,7 @@
 
 .shots-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
 }
 
@@ -1584,10 +1584,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 90px;
-    background-color: transparent;
-    border: 1px dashed var(--c-cuadro-2, #3a3a3a);
-    color: var(--c-gris-12, #9a9a9a);
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    align-self: start;
+    background: none;
+    border: 1px dashed var(--c-gris-9, #3a3a3a);
+    color: var(--c-gris-13, #d8d8d8);
     font-family: inherit;
     font-size: 22px;
     cursor: pointer;

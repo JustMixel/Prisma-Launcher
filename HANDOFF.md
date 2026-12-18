@@ -2757,4 +2757,5 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** la galería de capturas queda arriba y el bloque de videos debajo; el arrastre por puntero se generalizó (`beginMediaDrag`) para capturas y videos, reordenando la lista correspondiente; el alta es una tile «+» dentro de cada grilla (abre el diálogo de capturas o el input de URL del video) y el trailer queda al final del bloque de videos. Tiles de video con miniatura, índice y quita.
 - **i18n:** 3 claves nuevas en los 15 idiomas (`creator.videos`, `creator.addVideo`, `creator.removeVideo`).
 - **Contratos:** `pcnMedia.test.mjs`.
+- **Ajuste (18/12):** las tiles usan el tamaño de las gemelas de Actualizar Mod (`minmax(150px, 1fr)` en la grilla y tile «+» 16:9 con borde punteado), y se quita el campo Trailer (URL): la lista de videos ya lo cubre.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

@@ -2692,16 +2692,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                 </button>
                             </div>
                         )}
-                        <label className={styles["label"]}>
-                            {t("creator.trailer")}
-                            <input
-                                className={styles["input"]}
-                                type="url"
-                                value={assets.trailer || ""}
-                                onChange={(event) => setAssets((previous) => ({ ...previous, trailer: event.target.value }))}
-                                placeholder="https://youtube.com/..."
-                            />
-                        </label>
                     </div>
 
                     <span className={styles["group-title"]}>{t("creator.dlcs")}</span>
