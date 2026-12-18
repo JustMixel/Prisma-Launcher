@@ -58,7 +58,7 @@ export function clientIp(request) {
     ).split(",")[0].trim();
 }
 
-export function rateLimit(request, scope) {
+export function rateLimit(request, scope, max = RATE_LIMIT_MAX) {
     const now = Date.now();
     const key = `${scope}:${clientIp(request)}`;
     const current = buckets.get(key) || { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
@@ -68,7 +68,7 @@ export function rateLimit(request, scope) {
     }
     current.count += 1;
     buckets.set(key, current);
-    if (current.count > RATE_LIMIT_MAX) throw tooMany();
+    if (current.count > max) throw tooMany();
     if (buckets.size > 10000) {
         for (const [entry, value] of buckets) {
             if (now >= value.resetAt) buckets.delete(entry);

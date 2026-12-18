@@ -20,14 +20,21 @@ export function useStorageWatch(load, {
         const hasWindow = typeof window !== "undefined";
         let disposed = false;
         const pollMs = Math.max(500, Number(intervalMs) || 2000);
+        // Si el Worker responde 429, se frena el sondeo en vez de insistir.
+        let backoffUntil = 0;
 
         async function run() {
             if (disposed || runningRef.current) return;
+            if (Date.now() < backoffUntil) return;
             if (hasDocument && document.visibilityState === "hidden") return;
             runningRef.current = true;
             try {
                 await loadRef.current();
-            } catch {}
+            } catch (error) {
+                if (Number(error?.status) === 429) {
+                    backoffUntil = Date.now() + Math.min(30000, pollMs * 5);
+                }
+            }
             finally {
                 runningRef.current = false;
             }

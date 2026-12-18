@@ -176,7 +176,7 @@ export default function PrismaStorageManager({
         () => load({ syncConfig: false, notify: false }),
         [load]
     );
-    useStorageWatch(pollHistory, { intervalMs: 2000, immediate: false });
+    useStorageWatch(pollHistory, { intervalMs: 4000, immediate: false });
 
     // La barra de rate limit muestra una cuenta regresiva: sin este tick sólo
     // se refrescaría con el sondeo del historial cada 2 s.

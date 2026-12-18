@@ -18,6 +18,9 @@ export const SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const UPLOAD_TTL_SECONDS = 24 * 60 * 60;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_MAX = 180;
+// El panel de administración y el aprovisionamiento exigen sesión de fundador:
+// el sondeo legítimo de la UI no debe chocar con el límite de tráfico anónimo.
+export const AUTHENTICATED_RATE_LIMIT_MAX = 900;
 
 // CLEANUP: FEATURE_ROLE_COMBO_ENABLED=false desactiva /api/auth/select-role.
 // Para borrar la feature, eliminar el endpoint y AUTH_ROLES queda sin uso.

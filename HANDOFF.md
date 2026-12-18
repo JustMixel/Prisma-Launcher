@@ -2861,3 +2861,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).
 - 2 claves nuevas en los 15 idiomas; contrato en `notifications.test.mjs`.
 - **Verificación:** `npm run build` ✅ y `notifications` ✅.
+
+## 289. 429 en el panel de aprovisionamiento (18/12)
+
+- **Causa:** el panel sondea cada 2 s (buckets, stats e historial) y cada sondeo dispara varias peticiones; con varias vistas montadas supera el límite de 180 req/min por IP y el Worker responde 429 («DEMASIADAS SOLICITUDES»), los botones parpadean porque cada carga falla.
+- **Cambios:** sondeo a 4 s; `useStorageWatch` frena 25 s al recibir 429 en vez de insistir; los scopes `admin` y `provision` (que exigen sesión de fundador) pasan a 900 req/min (`AUTHENTICATED_RATE_LIMIT_MAX`).
+- **Secuencial:** `provision_config.batch_size = 1` en la D1: las cuentas se trabajan de a una y cada creación entra al historial.
+- **Pendiente:** desplegar el Worker con el límite nuevo (`wrangler deploy`).
+- **Verificación:** checks de sintaxis ✅, `npm run build` ✅ y `worker.test.mjs` ✅.

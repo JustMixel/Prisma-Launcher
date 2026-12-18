@@ -1,4 +1,4 @@
-import { DEFAULT_ACCOUNT_CAPACITY_BYTES } from "../config.js";
+import { DEFAULT_ACCOUNT_CAPACITY_BYTES, AUTHENTICATED_RATE_LIMIT_MAX } from "../config.js";
 import { verifyUserPassword } from "./auth.js";
 import { decryptSecret, encryptSecret } from "./crypto.js";
 import { badRequest, conflict, notFound } from "./errors.js";
@@ -74,7 +74,7 @@ async function getAccountOrThrow(repository, accountId) {
 
 export async function handleAdmin(request, env, repository, provider, pathname, user) {
     if (!pathname.startsWith("/api/admin/")) return null;
-    rateLimit(request, "admin");
+    rateLimit(request, "admin", AUTHENTICATED_RATE_LIMIT_MAX);
 
     // Borrado definitivo de un paquete publicado (§): elimina el objeto de
     // Tigris y libera la capacidad. El launcher sólo lo pide cuando ningún

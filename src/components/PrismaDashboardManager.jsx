@@ -111,7 +111,7 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
 
     const refresh = useCallback(() => runLoad(), [runLoad]);
     const pollStats = useCallback(() => load().catch(() => {}), [load]);
-    useStorageWatch(pollStats, { enabled: tab === "stats", intervalMs: 2000, immediate: false });
+    useStorageWatch(pollStats, { enabled: tab === "stats", intervalMs: 4000, immediate: false });
 
     // El formulario del Worker vive en el dashboard: cambiar de tab desmonta
     // el panel, pero no debe descartar lo que el usuario está editando.

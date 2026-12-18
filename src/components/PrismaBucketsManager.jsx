@@ -85,7 +85,7 @@ export default function PrismaBucketsManager({ onDataChanged = () => {} }) {
         () => load({ notify: false }),
         [load]
     );
-    useStorageWatch(pollBuckets, { intervalMs: 2000, immediate: false });
+    useStorageWatch(pollBuckets, { intervalMs: 4000, immediate: false });
 
     async function refresh() {
         setBusy(true);

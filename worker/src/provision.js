@@ -1,4 +1,5 @@
 import {
+    AUTHENTICATED_RATE_LIMIT_MAX,
     PROVISION_AGENT_LOST_DISCARD_ERROR,
     PROVISION_AGENT_LOST_ERROR,
     PROVISION_BUCKET_NAME_UNAVAILABLE_ERROR,
@@ -433,7 +434,7 @@ async function ensureEmailIsFree(repository, email, currentItemId) {
 
 export async function handleProvision(request, env, repository, provider, pathname, user) {
     if (!pathname.startsWith("/api/admin/provision/")) return null;
-    rateLimit(request, "provision");
+    rateLimit(request, "provision", AUTHENTICATED_RATE_LIMIT_MAX);
 
     if (pathname === "/api/admin/provision/config" && request.method === "GET") {
         return json(request, env, { config: await repository.getProvisionConfig() });
