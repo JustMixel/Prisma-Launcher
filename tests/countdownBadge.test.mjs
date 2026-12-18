@@ -87,7 +87,10 @@ record("la semilla de Syndicate usa una fecha fija de countdown (no el 3h34m ete
 
 record("CreatorPreview calcula el conteo una sola vez",
     preview.includes('import { useCountdown } from "../utils/countdown.js";')
-    && preview.includes("const countdown = useCountdown(form.releaseDate, countdownVisible);")
+    && preview.includes("const previewReleaseIso = (() => {")
+    && preview.includes("zonedTimeToInstant(form.releaseDate, form.releaseTimezone)")
+    && preview.includes("const countdown = useCountdown(previewReleaseIso, countdownVisible);")
+    && (preview.match(/useCountdown\(/g) || []).length === 1
     && /form\.releaseMode !== "scheduled"[\s\S]*\? false[\s\S]*: form\.countdownBadge/.test(preview)
     && (preview.match(/countdown=\{countdown\}/g) || []).length >= 3);
 

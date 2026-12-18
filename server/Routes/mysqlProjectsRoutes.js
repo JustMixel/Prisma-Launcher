@@ -162,6 +162,7 @@ async function serializeProjects(rows) {
             downloadMain: row.download_main_url || null,
             downloadUpdate: row.download_update_url || null,
             releasedate: toIsoDateTime(row.release_date),
+            releaseTimezone: row.release_timezone || null,
             countdownBadge: Boolean(row.countdown_badge),
             credits: row.credits || '',
             links: parseJson(row.links, []),
@@ -397,9 +398,9 @@ const authenticate = sessionAuth(getTenant);
                 `INSERT INTO projects
                  (server_id, public_id, creator_id, group_id, name, description, category, cover_url,
                   legacy_version, executable_path, visibility, download_main_url, download_update_url,
-                  release_date, countdown_badge, credits, links, requirements, changelog, languages,
+                  release_date, release_timezone, countdown_badge, credits, links, requirements, changelog, languages,
                   assets_json, screenshots, videos)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'hidden', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'hidden', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     req.tenant.id, publicId, user.id, resolved.groupId, body.name.trim(),
                     typeof body.description === 'string' ? body.description : '',
@@ -410,6 +411,9 @@ const authenticate = sessionAuth(getTenant);
                     typeof body.downloadMain === 'string' && body.downloadMain.trim() ? body.downloadMain.trim() : null,
                     typeof body.downloadUpdate === 'string' && body.downloadUpdate.trim() ? body.downloadUpdate.trim() : null,
                     typeof body.releasedate === 'string' ? toSqlDateTime(body.releasedate) : null,
+                    typeof body.releaseTimezone === 'string' && body.releaseTimezone.trim()
+                        ? body.releaseTimezone.trim().slice(0, 64)
+                        : null,
                     body.countdownBadge ? 1 : 0,
                     typeof body.credits === 'string' ? body.credits : '',
                     JSON.stringify(Array.isArray(body.links) ? body.links.filter((e) => typeof e === 'string') : []),
@@ -481,9 +485,14 @@ const authenticate = sessionAuth(getTenant);
         const textFields = {
             name: 'name', description: 'description', category: 'category', cover: 'cover_url',
             version: 'legacy_version', executablePath: 'executable_path', releasedate: 'release_date',
+            releaseTimezone: 'release_timezone',
             credits: 'credits', requirements: 'requirements', changelog: 'changelog',
             downloadMain: 'download_main_url', downloadUpdate: 'download_update_url'
         };
+        if (body.releaseTimezone !== undefined && body.releaseTimezone !== null
+            && (typeof body.releaseTimezone !== 'string' || body.releaseTimezone.length > 64)) {
+            return res.status(400).json({ error: 'invalid_release_timezone' });
+        }
         for (const [field, column] of Object.entries(textFields)) {
             if (body[field] !== undefined) {
                 sets.push(`${column} = ?`);

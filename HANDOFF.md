@@ -2739,3 +2739,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - `ModView` muestra `versionBody(version)` al desplegar; el encabezado de la versión queda una sola vez.
 - **Contratos:** `storeDlcs.test.mjs` (versionBody + hasFullChangelog) y `modView.test.mjs`.
 - **Verificación:** suites ✅ y `npm run build` ✅.
+
+## 274. small_notes §11: programación de lanzamientos con zonas IANA y panel mundial (18/12)
+
+- **Datos reales:** `src/utils/timezoneCountries.js` se genera desde IANA tzdb `zone1970.tab` (312 zonas → códigos ISO de país; los nombres los resuelve `Intl.DisplayNames` en el idioma activo). `src/utils/timezones.js` expone el catálogo de `Intl.supportedValuesOf("timeZone")`, el offset real por instante, `offsetLabel`, `zonedTimeToInstant` (detecta horas inexistentes o ambiguas por DST) y `buildZoneEntries` para el panel.
+- **Formulario Subir Mod:** la fecha/hora sigue en `datetime-local` (formato del sistema, §11.1) y suma `TimezonePicker` (búsqueda por país, ciudad, región o id con offset visible) y «Ver horarios mundiales». Un único estado: `releaseDate` (hora de pared) + `releaseTimezone`; el instante siempre se deriva.
+- **Panel mundial:** tres columnas responsivas con país, ciudad/zona, offset, fecha y hora locales; búsqueda sobre todo el catálogo (no sólo lo visible); edición de fecha, hora y zona desde el panel, sincronizada con el formulario. El catálogo se recalcula sólo cuando cambia el instante, no en cada tecla.
+- **Guardado y backend:** `handleSubmit` valida antes de enviar (hora inexistente → error; ambigua → aviso y primera ocurrencia), manda el instante ISO y `releaseTimezone`. Migración `025_project_release_timezone.sql`; POST/PATCH aceptan y serializan `release_timezone`. La preview usa el mismo instante convertido.
+- **Contratos:** `tests/timezones.test.mjs` (Santo Domingo, DST inexistente/ambigua de Nueva York, Kathmandu +05:45, fuente compartida, backend) y `countdownBadge.test.mjs` actualizado.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅; migración 025 aplicada en TiDB.

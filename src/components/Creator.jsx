@@ -8,6 +8,8 @@ import testCrop from "../assets/placeholders/generic-landscape.svg";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
+import TimezonePicker from "./TimezonePicker.jsx";
+import WorldTimesPanel from "./WorldTimesPanel.jsx";
 import UpdateMod from "./UpdateMod/UpdateMod.jsx";
 import Testing from "./UpdateMod/Testing.jsx";
 import ProjectStats from "./ProjectStats.jsx";
@@ -32,6 +34,7 @@ import {
 import { HOVER_MUSIC_FILTERS, HOVER_MUSIC_READ_ERROR, validateHoverMusic } from "../utils/hoverMusic.js";
 import { hasPendingUpdate } from "../utils/versionHistory.js";
 import { boundedImageDataUrl } from "../utils/imageResize.js";
+import { zonedTimeToInstant } from "../utils/timezones.js";
 import { hasAdminPrivileges, hasFounderPrivileges, verifyGlobalFounderAssertion } from "../utils/roles.js";
 import { useNotifications } from "../context/NotificationsContext.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
@@ -79,6 +82,7 @@ const EMPTY_FORM = {
     version: "0.1.0",
     releaseMode: "today",
     releaseDate: "",
+    releaseTimezone: defaultTimezone(),
     countdownBadge: true,
     credits: "",
     links: "",
@@ -137,6 +141,22 @@ function isoToLocalInput(iso) {
     if (Number.isNaN(date.getTime())) {
         return "";
     }
+    const pad = (value) => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// Zona del sistema para la programación de lanzamientos (§11): el selector
+// parte de la zona real del equipo y permite cambiarla por cualquier IANA.
+function defaultTimezone() {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch {
+        return "UTC";
+    }
+}
+
+function nowLocalInput() {
+    const date = new Date();
     const pad = (value) => String(value).padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -270,6 +290,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [accountBusy, setAccountBusy] = useState(false);
     const [archiveDialog, setArchiveDialog] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
+    const [worldTimesOpen, setWorldTimesOpen] = useState(false);
     const [groups, setGroups] = useState([]);
     const [requests, setRequests] = useState([]);
     const seenRequestIdsRef = useRef(new Set());
@@ -1198,6 +1219,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             version: project.version || "0.1.0",
             releaseMode: project.releasedate ? "scheduled" : "today",
             releaseDate: isoToLocalInput(project.releasedate),
+            releaseTimezone: project.releaseTimezone || defaultTimezone(),
             countdownBadge: Boolean(project.countdownBadge),
             credits: project.credits || "",
             links: (project.links || []).join("\n"),
@@ -1357,9 +1379,19 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             return;
         }
 
+        // Programación con zona IANA (§11): se valida antes de tocar el backend
+        // y se guarda el instante inequívoco + la zona de referencia.
+        const scheduled = form.releaseMode === "scheduled";
+        const release = scheduled ? zonedTimeToInstant(form.releaseDate, form.releaseTimezone) : null;
+        if (scheduled && (!form.releaseDate || !release || release.instant === null)) {
+            setError(release?.reason === "nonexistent"
+                ? t("timezones.nonexistent")
+                : t("creator.invalidReleaseDate"));
+            return;
+        }
+
         setSaving(true);
         setError("");
-        const scheduled = form.releaseMode === "scheduled";
         const payload = {
             name: form.name,
             description: form.description,
@@ -1369,8 +1401,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             version: form.version,
             executablePath: form.executablePath || null,
             releasedate: scheduled
-                ? (form.releaseDate ? new Date(form.releaseDate).toISOString() : null)
+                ? new Date(release.instant).toISOString()
                 : new Date().toISOString(),
+            releaseTimezone: scheduled ? form.releaseTimezone : null,
             countdownBadge: scheduled && form.countdownBadge,
             credits: form.credits,
             links: form.links.split("\n").map((link) => link.trim()).filter(Boolean),
@@ -2254,6 +2287,35 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     onChange={handleFormChange}
                                 />
                             </label>
+                            <label className={styles["label"]}>
+                                {t("creator.releaseTimezone")}
+                                <TimezonePicker
+                                    id="release-timezone"
+                                    value={form.releaseTimezone}
+                                    instant={zonedTimeToInstant(form.releaseDate, form.releaseTimezone).instant ?? Date.now()}
+                                    onChange={(zone) => setForm((previous) => ({ ...previous, releaseTimezone: zone }))}
+                                />
+                            </label>
+                            {zonedTimeToInstant(form.releaseDate, form.releaseTimezone).reason === "nonexistent" && (
+                                <p className={styles["error"]}>{t("timezones.nonexistent")}</p>
+                            )}
+                            {zonedTimeToInstant(form.releaseDate, form.releaseTimezone).reason === "ambiguous" && (
+                                <p className={styles["hint"]}>{t("timezones.ambiguous")}</p>
+                            )}
+                            <button
+                                type="button"
+                                className={styles["new-btn"]}
+                                onClick={() => setWorldTimesOpen(true)}
+                            >
+                                {t("timezones.worldTimes")}
+                            </button>
+                            {worldTimesOpen && (
+                                <WorldTimesPanel
+                                    value={{ local: form.releaseDate || nowLocalInput(), zone: form.releaseTimezone }}
+                                    onChange={({ local, zone }) => setForm((previous) => ({ ...previous, releaseDate: local, releaseTimezone: zone }))}
+                                    onClose={() => setWorldTimesOpen(false)}
+                                />
+                            )}
                             <div className={styles["radio-row"]}>
                                 <label className={styles["radio-label"]}>
                                     <input

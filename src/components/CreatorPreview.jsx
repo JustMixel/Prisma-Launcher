@@ -8,6 +8,7 @@ import RatingStars from "./RatingStars.jsx";
 import modViewStyles from "./ModView.module.css";
 import { DESKTOP_TEXT_SHADOW, desktopShadowGradient, normalizeShadowColor } from "../utils/shadowColor.js";
 import { useCountdown } from "../utils/countdown.js";
+import { zonedTimeToInstant } from "../utils/timezones.js";
 import styles from "./CreatorPreview.module.css";
 
 const PREVIEW_TABS = ["Store", "Escritorio", "Biblioteca"];
@@ -110,7 +111,12 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
     const bannerSource = assets.banner || form.cover || testCrop;
-    const releaseYear = form.releaseDate ? new Date(form.releaseDate).getFullYear() : null;
+    // Mismo instante que se guarda: la hora de pared se interpreta en la zona elegida.
+    const releaseIso = (() => {
+        const { instant } = zonedTimeToInstant(form.releaseDate, form.releaseTimezone);
+        return instant === null ? "" : new Date(instant).toISOString();
+    })();
+    const releaseYear = releaseIso ? new Date(releaseIso).getFullYear() : null;
 
     function addVideo()
     {
@@ -186,7 +192,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                 <dl className={modViewStyles["stats"]}>
                                     <div><dt>Downloads</dt><dd>0</dd></div>
                                     <div><dt>Rating</dt><dd>0 (0)</dd></div>
-                                    <div><dt>Released</dt><dd>{form.releaseDate ? new Date(form.releaseDate).toLocaleDateString() : "TBA"}</dd></div>
+                                    <div><dt>Released</dt><dd>{releaseIso ? new Date(releaseIso).toLocaleDateString() : "TBA"}</dd></div>
                                     <div><dt>Producer</dt><dd>{entityName}</dd></div>
                                 </dl>
                                 <div className={modViewStyles["rate-section"]}>
@@ -721,7 +727,11 @@ function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entit
     const countdownVisible = form.releaseMode !== undefined && form.releaseMode !== "scheduled"
         ? false
         : form.countdownBadge;
-    const countdown = useCountdown(form.releaseDate, countdownVisible);
+    const previewReleaseIso = (() => {
+        const { instant } = zonedTimeToInstant(form.releaseDate, form.releaseTimezone);
+        return instant === null ? "" : new Date(instant).toISOString();
+    })();
+    const countdown = useCountdown(previewReleaseIso, countdownVisible);
 
     return (
         <div className={styles["overlay"]}>
