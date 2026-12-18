@@ -14,7 +14,7 @@
     "worker:deploy": "wrangler deploy",
     "provision:agent": "node tools/tigris/provision-agent.cjs --once",
     "provision:agent:loop": "node tools/tigris/provision-agent.cjs --loop --max-items=100",
- "sign:release": "powershell -ExecutionPolicy Bypass -File scripts/sign-release.ps1"
+    "sign:release": "powershell -ExecutionPolicy Bypass -File scripts/sign-release.ps1"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1177.0",
@@ -24,6 +24,8 @@
     "@tauri-apps/plugin-dialog": "^2.7.3",
     "@tauri-apps/plugin-opener": "^2",
     "dompurify": "^3.5.0",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
     "marked": "^18.2.1",
     "mysql2": "^3.27.0",
     "react": "^19.1.0",

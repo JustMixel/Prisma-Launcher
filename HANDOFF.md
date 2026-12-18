@@ -2891,3 +2891,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** `founderCredentials()` toma primero `%APPDATA%\.prisma\storage-founder.txt` (formato `Usuario:`/`Clave:`, el que escriben el Launcher y la rotación) y usa `WORKER_SECRETS_PATH`/`worker-secrets.json` sólo como respaldo o cuando la variable está definida. `agent.mjs` ya leía el archivo canónico.
 - **Verificado en vivo:** al lanzar el agente con el mismo entorno del Launcher, `worker sesión de Founder lista` y `claim bucket prisma-mods-5 idx=5 intento=1`, con el navegador abierto por la salida 6/12.
 - **Verificación:** `node --check tools/tigris/provision-agent.cjs` ✅, `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+
+## 293. Buzón Gmail ilegible en el agente: faltaban `imapflow` y `mailparser` en la raíz (18/12)
+
+- **Síntoma:** el item `prisma-mods-5` falló 3 veces con `verify: proveedores de buzón agotados: mailbox: buzón gmail-plus no legible: gmail: falta imapflow; ejecuta npm i imapflow mailparser`.
+- **Causa:** `provision/gmail-mailbox.cjs` (raíz) requiere `imapflow` y `mailparser` desde `node_modules` de la raíz; `imapflow` sólo estaba en `tools/tigris/node_modules` (lo usan `agent.mjs`/`imapMailbox.mjs`) y `mailparser` no estaba instalado.
+- **Cambio:** `imapflow@^2.15.0` y `mailparser@^3.15.5` agregados a `dependencies` de la raíz con `npm install --save`. Justificación: los requiere el lector IMAP `provision/gmail-mailbox.cjs` que usa el agente de aprovisionamiento del Launcher.
+- **Verificado en vivo:** agente relanzado (PID 10320) → `worker sesión de Founder lista` → `claim bucket prisma-mods-5 idx=5 intento=1` → `mailbox gmail: conectado; carpetas INBOX + [Gmail]/Spam` → `buzón gmail-plus legible tras 0s` → navegando `console.storage.dev/`. El item fue descartado tras 3 intentos y reencolado con `attempts=0`.
+- **Verificación:** `node -e "require('imapflow'); require('mailparser')"` ✅ desde la raíz; `npm test` completo no repetido (cambio sólo en dependencias/lock).
