@@ -2816,7 +2816,7 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 
 - **Worker:** nueva ruta `DELETE /api/admin/mods/:publicId` (exige Fundador como todo `/api/admin/`): elimina el objeto de Tigris, marca el mod como `deleted` y libera sus bytes comprometidos de la cuenta (`markModDeleted`). Los objetos distribuidos se rechazan.
 - **Launcher:** al borrar un mod, la ruta de moderación calcula desde el enlace permanente si el paquete es compartido (otro mod vivo con la misma URL, por dedupe de SHA-256) y lo devuelve en `storage: { publicId, shared }`; el cliente sólo pide el borrado al Worker si no es compartido y hay sesión de almacenamiento. El reporte previo guarda también ese dato.
-- **Pendiente para que funcione en vivo:** desplegar el Worker (`wrangler deploy`) con este cambio; hasta entonces el endpoint responde 404 y el cliente lo ignora.
+- **Desplegado (18/12):** `wrangler deploy` desde la raíz → `prisma-launcher-storage`, versión `e813388b-d95a-4ed3-9a09-9952324fb990`.
 - **Contratos:** `worker.test.mjs` (borra el objeto, marca deleted y libera capacidad) y `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
