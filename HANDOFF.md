@@ -2721,4 +2721,5 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 ## 271. Medidor de reseñas sin promedio inventado (18/12)
 
 - `ReviewGauge` (ModView): con 0 reseñas ya no muestra 0.0/10 ni «Not there yet»; muestra explícitamente «Este mod todavía no tiene reseñas.».
+- **Ajuste (18/12):** el aviso tiene clase propia (`review-gauge-empty`, 24px, gris) en vez del rótulo de calidad de 56px.
 - **Verificación:** `modReviews` y `modView` ✅; `npm run build` ✅.

@@ -113,7 +113,7 @@ export function ReviewGauge({ average, count })
         // de calidad inventadas.
         return (
             <div className={styles["review-gauge"]} role="status">
-                <p className={styles["review-gauge-quality"]}>Este mod todavía no tiene reseñas.</p>
+                <p className={styles["review-gauge-empty"]}>Este mod todavía no tiene reseñas.</p>
             </div>
         );
     }
