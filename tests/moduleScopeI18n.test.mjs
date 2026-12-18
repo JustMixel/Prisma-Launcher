@@ -46,23 +46,52 @@ function scan(file) {
     });
 }
 
-function walk(dir) {
+// Segundo síntoma de la misma tanda: `t("clave")` escrito como texto JSX
+// (sin llaves) se muestra literal en pantalla.
+const jsxTextOffenders = [];
+
+function scanJsxText(file) {
+    if (!file.endsWith(".jsx")) {
+        return;
+    }
+    const lines = readFileSync(file, "utf8").split(/\r?\n/);
+    lines.forEach((line, index) => {
+        if (!/^\s+t\("[^"]+"\)\s*$/.test(line)) {
+            return;
+        }
+        let prev = index - 1;
+        while (prev >= 0 && !lines[prev].trim()) prev--;
+        let next = index + 1;
+        while (next < lines.length && !lines[next].trim()) next++;
+        if (prev >= 0 && lines[prev].trimEnd().endsWith(">") && lines[next]?.trim().startsWith("</")) {
+            jsxTextOffenders.push(`${file}:${index + 1}`);
+        }
+    });
+}
+
+function walk(dir, visit) {
     for (const entry of readdirSync(dir)) {
         const path = join(dir, entry);
         const stats = statSync(path);
         if (stats.isDirectory()) {
-            walk(path);
+            walk(path, visit);
         } else if (/\.(js|jsx)$/.test(entry)) {
-            scan(path);
+            visit(path);
         }
     }
 }
 
-walk(fileURLToPath(new URL("../src", import.meta.url)));
+const sourceRoot = fileURLToPath(new URL("../src", import.meta.url));
+walk(sourceRoot, scan);
+walk(sourceRoot, scanJsxText);
 
 record("ningún inicializador de módulo llama t() fuera de un componente",
     offenders.length === 0,
     offenders.join("\n   "));
+
+record("ningún hijo JSX quedó con t(...) como texto sin llaves",
+    jsxTextOffenders.length === 0,
+    jsxTextOffenders.join(", "));
 
 if (failed) {
     process.exit(1);

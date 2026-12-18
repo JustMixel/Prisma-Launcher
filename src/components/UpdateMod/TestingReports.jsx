@@ -989,7 +989,7 @@ function TestingReports({
                 <div className={styles.reportErrorBar} role="alert">
                     <span>{error}</span>
                     <button type="button" className={styles.smallButton} onClick={reloadReports}>
-                        t("reports.retry")
+                        {t("reports.retry")}
                     </button>
                 </div>
             )}
@@ -1022,7 +1022,7 @@ function TestingReports({
                             </label>
                             {hasFilters && (
                                 <button type="button" className={styles.clearFilters} onClick={clearFilters}>
-                                    t("reports.clearFilters")
+                                    {t("reports.clearFilters")}
                                 </button>
                             )}
                         </div>
@@ -1043,7 +1043,7 @@ function TestingReports({
                             </div>
                             {canCreateReport && (
                                 <button type="button" className={styles.primaryButton} onClick={openComposer}>
-                                    t("reports.createReport")
+                                    {t("reports.createReport")}
                                 </button>
                             )}
                         </div>
@@ -1060,7 +1060,7 @@ function TestingReports({
                                     className={styles.selectionButton}
                                     onClick={() => openTodo(selectedReports.map((report) => report.id))}
                                 >
-                                    t("reports.addToTodo")
+                                    {t("reports.addToTodo")}
                                 </button>
                                 <select
                                     className={styles.selectionSelect}
@@ -1080,17 +1080,17 @@ function TestingReports({
                                     onClick={moveSelected}
                                     disabled={!moveTarget || saving}
                                 >
-                                    t("reports.move")
+                                    {t("reports.move")}
                                 </button>
                                 <button
                                     type="button"
                                     className={styles.dangerButton}
                                     onClick={() => askDeleteReports(selectedReports.map((report) => report.id))}
                                 >
-                                    t("reports.deleteReport")
+                                    {t("reports.deleteReport")}
                                 </button>
                                 <button type="button" className={styles.smallButton} onClick={clearSelection}>
-                                    t("reports.clear")
+                                    {t("reports.clear")}
                                 </button>
                             </div>
                         </div>
@@ -1130,7 +1130,7 @@ function TestingReports({
                             </p>
                             {hasFilters && (
                                 <button type="button" className={styles.smallButton} onClick={clearFilters}>
-                                    t("reports.clearFilters")
+                                    {t("reports.clearFilters")}
                                 </button>
                             )}
                         </div>
@@ -1200,7 +1200,7 @@ function TestingReports({
                 <aside className={styles.sectionSidebar} aria-label={t("reports.sectionsAria")}>
                     {isOwner && (
                         <button type="button" className={styles.newSectionButton} onClick={startSectionCreate}>
-                            t("testing.createSection")
+                            {t("testing.createSection")}
                         </button>
                     )}
 
@@ -1224,10 +1224,10 @@ function TestingReports({
                                     onClick={commitSectionCreate}
                                     disabled={!newSectionName.trim() || saving}
                                 >
-                                    t("testing.create")
+                                    {t("testing.create")}
                                 </button>
                                 <button type="button" className={styles.smallButton} onClick={cancelSectionCreate}>
-                                    t("common.cancel")
+                                    {t("common.cancel")}
                                 </button>
                             </div>
                         </div>
@@ -1272,10 +1272,10 @@ function TestingReports({
                                         />
                                         <div className={styles.sectionComposerActions}>
                                             <button type="button" className={styles.smallButton} onClick={commitSectionRename}>
-                                                t("common.save")
+                                                {t("common.save")}
                                             </button>
                                             <button type="button" className={styles.smallButton} onClick={cancelSectionRename}>
-                                                t("common.cancel")
+                                                {t("common.cancel")}
                                             </button>
                                         </div>
                                     </div>
@@ -1641,7 +1641,7 @@ function TestingReports({
                                     onClick={saveDetailSection}
                                     disabled={saving || detailSectionId === (detailReport.sectionId || NO_SECTION)}
                                 >
-                                    t("reports.move")
+                                    {t("reports.move")}
                                 </button>
                             </div>
                         )}
@@ -1655,14 +1655,14 @@ function TestingReports({
                                     className={styles.primaryButton}
                                     onClick={() => openTodo([detailReport.id])}
                                 >
-                                    t("reports.addToTodo")
+                                    {t("reports.addToTodo")}
                                 </button>
                                 <button
                                     type="button"
                                     className={styles.dangerButton}
                                     onClick={() => askDeleteReports([detailReport.id])}
                                 >
-                                    t("reports.deleteReport")
+                                    {t("reports.deleteReport")}
                                 </button>
                             </footer>
                         )}
@@ -1760,7 +1760,7 @@ function TestingReports({
                                 {savingTodo ? t("reports.adding") : t("reports.addToTodo")}
                             </button>
                             <button type="button" className={styles.smallButton} onClick={closeTodo}>
-                                t("common.cancel")
+                                {t("common.cancel")}
                             </button>
                         </footer>
                     </div>
@@ -1799,7 +1799,7 @@ function TestingReports({
                                 className={styles.smallButton}
                                 onClick={() => { setDeleteReports(null); setConfirmError(""); }}
                             >
-                                t("common.cancel")
+                                {t("common.cancel")}
                             </button>
                         </footer>
                     </div>
@@ -1832,7 +1832,7 @@ function TestingReports({
                                 className={styles.smallButton}
                                 onClick={() => { setDeleteSectionTarget(null); setConfirmError(""); }}
                             >
-                                t("common.cancel")
+                                {t("common.cancel")}
                             </button>
                         </footer>
                     </div>

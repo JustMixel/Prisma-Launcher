@@ -795,7 +795,7 @@ function UpdateMod({
                         <path d="M19 12H5" />
                         <path d="M12 19l-7-7 7-7" />
                     </svg>
-                    t("common.back")
+                    {t("common.back")}
                 </button>
                 <h1 className={styles["title"]} id="update-mod-title">{t("updateMod.title")}</h1>
                 <p className={styles["subtitle"]}>{t("updateMod.subtitle", { name: projectName })}</p>
@@ -985,7 +985,7 @@ function UpdateMod({
                                         checked={form.releaseMode === "scheduled"}
                                         onChange={() => updateField("releaseMode", "scheduled")}
                                     />
-                                    t("dlcPublish.scheduledDate")
+                                    {t("dlcPublish.scheduledDate")}
                                 </label>
                             </div>
 

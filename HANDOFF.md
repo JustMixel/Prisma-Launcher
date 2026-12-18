@@ -2602,3 +2602,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Regresión:** nuevo `tests/moduleScopeI18n.test.mjs` (sin dependencias nuevas): recorre `src` y falla si un inicializador top-level `const/let/var` llama `t()`. Agregado al script `npm test`.
 - **Checklist §4:** el ítem de i18n pendiente suma los rótulos fijos de `TOOLS` en `PostEditor.jsx`.
 - **Verificación:** `npm test` completo ✅ (exit 0, 41 suites) y `npm run build` ✅.
+
+## 256. Textos `t("…")` sin llaves en JSX (17/12)
+
+- **Síntoma:** en Apariencia los tabs mostraban literalmente `t("config.tabColors")`, `t("config.tabBackground")`, etc.
+- **Causa:** la tanda de i18n dejó llamadas dentro de JSX como texto (`t("clave")` sin `{}`), que React renderiza tal cual.
+- **Barrido:** script sobre `src/**/*.jsx` que envuelve en llaves sólo las líneas que son hijos JSX (la línea previa cierra una etiqueta `>` y la siguiente abre `</`): 31 líneas en `Configuration.jsx`, `UpdateMod/Testing.jsx`, `UpdateMod/TestingReports.jsx` y `UpdateMod/UpdateMod.jsx`. Las llamadas legítimas dentro de expresiones (`Configuration.jsx:367`, `ModerationListModal.jsx:102/118/135`) no se tocaron.
+- **Regresión:** `tests/moduleScopeI18n.test.mjs` suma el chequeo del mismo patrón (hijo JSX con `t(...)` como texto).
+- **Verificación:** `npm test` completo ✅ (exit 0, 41 suites) y `npm run build` ✅.
+- **Nota (sin cambio):** el primer clic a Configuración tarda en dev porque es un chunk `React.lazy` que Vite compila bajo demanda; el build de producción lo sirve precompilado. «Sin Conexión» en la tab Conexión era el API apagado, no un bug del launcher.

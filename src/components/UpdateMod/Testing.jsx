@@ -941,10 +941,10 @@ function Testing({
                                                                 onKeyDown={handleTaskKeyDown}
                                                             />
                                                             <button type="button" className={styles.smallButton} onClick={commitTask}>
-                                                                t("common.save")
+                                                                {t("common.save")}
                                                             </button>
                                                             <button type="button" className={styles.smallButton} onClick={cancelTask}>
-                                                                t("common.cancel")
+                                                                {t("common.cancel")}
                                                             </button>
                                                         </div>
                                                     ) : (
@@ -990,7 +990,7 @@ function Testing({
                                                     {t("testing.create")}
                                                 </button>
                                                 <button type="button" className={styles.smallButton} onClick={cancelSectionCreate}>
-                                                    t("common.cancel")
+                                                    {t("common.cancel")}
                                                 </button>
                                             </div>
                                         </div>
@@ -1014,10 +1014,10 @@ function Testing({
                                                             />
                                                             <div className={styles.sectionComposerActions}>
                                                                 <button type="button" className={styles.smallButton} onClick={commitSectionRename}>
-                                                                    t("common.save")
+                                                                    {t("common.save")}
                                                                 </button>
                                                                 <button type="button" className={styles.smallButton} onClick={cancelSectionRename}>
-                                                                    t("common.cancel")
+                                                                    {t("common.cancel")}
                                                                 </button>
                                                             </div>
                                                         </div>
@@ -1100,7 +1100,7 @@ function Testing({
                                 onClick={cancelDeleteSection}
                                 disabled={kanbanSaving}
                             >
-                                t("common.cancel")
+                                {t("common.cancel")}
                             </button>
                         </footer>
                     </div>

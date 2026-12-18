@@ -643,35 +643,35 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                         type="button"
                         onClick={() => setAparienciaTab("colores")}
                     >
-                        t("config.tabColors")
+                        {t("config.tabColors")}
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "fondo" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("fondo")}
                     >
-                        t("config.tabBackground")
+                        {t("config.tabBackground")}
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "fuentes" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("fuentes")}
                     >
-                        t("config.tabFonts")
+                        {t("config.tabFonts")}
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "filtros" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("filtros")}
                     >
-                        t("config.tabFilters")
+                        {t("config.tabFilters")}
                     </button>
                     <button
                         className={`${styles["tab"]} ${aparienciaTab === "escritorio" ? styles["active"] : ""}`}
                         type="button"
                         onClick={() => setAparienciaTab("escritorio")}
                     >
-                        t("config.tabDesktop")
+                        {t("config.tabDesktop")}
                     </button>
                 </div>
 
