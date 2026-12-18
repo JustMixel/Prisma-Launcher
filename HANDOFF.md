@@ -2618,3 +2618,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **§3 Store:** `Card` recibe un único `author` y muestra una sola línea. `Store.jsx` decide por identificador: si hay grupo (`m_devgroupid`) muestra el nombre del grupo; si es personal, el productor. Nunca los dos nombres.
 - **§5 Acerca de:** fuera Stack, Catálogo y «Hecho para Prisma Studios»; entra «Correo de contacto: support@prismalauncher.com» (clave nueva `config.aboutContact` en los 15 idiomas).
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 258. small_notes §6: propiedad real de los mods de catálogo (17/12)
+
+- **Causa:** la siembra asignaba TODOS los proyectos de catálogo al fundador (`creator_id = devId`), así que Neon Drift aparecía en «Tus Mods» de dev. El mock ya trae la relación real: cada productor tiene `pcn_username`, y `producers.pcn_user_id` la persiste en la BD.
+- **Arreglo:** la migración `020_project_catalog_ownership.sql` hace `creator_id` nullable y reasigna los `prj-cat-*` desde `producers.pcn_user_id` (sin usuario relacionado → NULL: no aparece en «Tus Mods» de nadie, sigue en el catálogo). `seedFromMock.mjs` hace la misma asignación al sembrar y una corrección idempotente para reinos ya sembrados.
+- **Dato en vivo (TiDB):** «Syndicate: The Empire» → dev; «Neon Drift» → sin dueño.
+- **Unauthorized:** era la sesión guardada sin token (resto del backend mock); el gate de autorización no se tocó. Se agregó el mensaje claro para `unauthorized` en `creatorApi.js`.
+- **Contratos:** nuevo `tests/catalogOwnership.test.mjs` (asignación por productor, columna nullable + reasignación, mensaje de sesión vencida).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

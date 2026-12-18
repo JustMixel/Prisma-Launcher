@@ -178,17 +178,25 @@ async function seedCatalog(serverId, userIds, profile) {
     const devId = userIds.get('dev') ?? userIds.get(FOUNDER_USERNAME);
     for (const mod of catalog.mods || []) {
         // Proyecto sintético por mod del catálogo (puente hasta la
-        // unificación proyecto↔mod de la Etapa 6 completa).
+        // unificación proyecto↔mod de la Etapa 6 completa). El dueño es el
+        // usuario real del productor (producers.pcn_user_id); sin él queda
+        // sin dueño y no aparece en «Tus Mods» de nadie (§6 small_notes).
+        const producerLegacy = catalog.producers?.[mod.m_producerid];
+        const ownerId = producerLegacy?.pcn_username
+            ? (userIds.get(producerLegacy.pcn_username) ?? null)
+            : null;
         await query(
             `INSERT IGNORE INTO projects
              (server_id, public_id, creator_id, name, description, visibility, legacy_version)
              VALUES (?, ?, ?, ?, ?, 'published', ?)`,
-            [serverId, `prj-cat-${mod.m_id}`, devId, mod.m_name, mod.m_desc || null, mod.m_currentversionid ? null : null]
+            [serverId, `prj-cat-${mod.m_id}`, ownerId, mod.m_name, mod.m_desc || null, mod.m_currentversionid ? null : null]
         );
         const [project] = await query(
             'SELECT id FROM projects WHERE server_id = ? AND public_id = ? LIMIT 1',
             [serverId, `prj-cat-${mod.m_id}`]
         );
+        // Corrección idempotente para reinos ya sembrados con el dueño viejo.
+        await query('UPDATE projects SET creator_id = ? WHERE id = ?', [ownerId, project.id]);
 
         let currentVersionDbId = null;
         for (const version of Object.values(catalog.versions || {}).filter((v) => String(v.mod_id) === String(mod.m_id))) {
