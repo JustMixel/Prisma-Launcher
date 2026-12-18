@@ -2884,3 +2884,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Verificado en vivo:** al pulsar «Ejecutar ahora» el Worker recibe `provision/config`, `revive` y `run` (200), y el agente local arranca (`node provision-agent.cjs`, proceso vivo) con el aviso «Corrida iniciada en modo loop: objetivo de 15 cuenta(s)».
 - **Contrato:** `sigv4.test.mjs` actualizado al nuevo texto de la carga.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 292. Agente con la clave vieja del fundador: el item #5 quedaba «Esperando al siguiente intento» (18/12)
+
+- **Causa:** `tools/tigris/provision-agent.cjs` leía las credenciales del Worker de `Temp\opencode\worker-secrets.json`, que conserva la contraseña anterior a la rotación del fundador. `workerLogin()` recibía HTTP 401, el agente moría con `fatal HTTP 401` antes de reclamar nada y el job quedaba `pending` con su único item (`prisma-mods-5`) sin `claimed_at`; el panel lo muestra como «Esperando al siguiente intento».
+- **Cambio:** `founderCredentials()` toma primero `%APPDATA%\.prisma\storage-founder.txt` (formato `Usuario:`/`Clave:`, el que escriben el Launcher y la rotación) y usa `WORKER_SECRETS_PATH`/`worker-secrets.json` sólo como respaldo o cuando la variable está definida. `agent.mjs` ya leía el archivo canónico.
+- **Verificado en vivo:** al lanzar el agente con el mismo entorno del Launcher, `worker sesión de Founder lista` y `claim bucket prisma-mods-5 idx=5 intento=1`, con el navegador abierto por la salida 6/12.
+- **Verificación:** `node --check tools/tigris/provision-agent.cjs` ✅, `npm test` completo ✅ (exit 0) y `npm run build` ✅.

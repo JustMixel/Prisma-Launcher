@@ -1870,8 +1870,38 @@ async function workerRequest(base, pathname, { token = "", method = "GET", body 
     throw lastError;
 }
 
+// La contraseña del fundador se rota en el panel del Worker y el Launcher la
+// escribe en `%APPDATA%\.prisma\storage-founder.txt`. Esa es la fuente vigente:
+// el viejo `worker-secrets.json` queda como respaldo para corridas manuales.
+function founderCredentials() {
+    const explicit = String(process.env.WORKER_SECRETS_PATH || "").trim();
+    const appData = String(process.env.APPDATA || "").trim() ||
+        path.join(String(process.env.USERPROFILE || ""), "AppData", "Roaming");
+    const sources = explicit
+        ? [() => readJson(explicit)]
+        : [
+            () => {
+                const text = fs.readFileSync(path.join(appData, ".prisma", "storage-founder.txt"), "utf8")
+                    .replace(/^\uFEFF/, "");
+                const username = /^\s*Usuario:\s*(.+)$/mi.exec(text)?.[1]?.trim();
+                const password = /^\s*Clave:\s*(.+)$/mi.exec(text)?.[1]?.trim();
+                return { username, password };
+            },
+            () => readJson(SECRETS_PATH)
+        ];
+    for (const load of sources) {
+        try {
+            const founder = load();
+            if (founder && founder.username && founder.password) return founder;
+        } catch {
+            // Fuente ausente o ilegible: se prueba la siguiente.
+        }
+    }
+    return { username: "", password: "" };
+}
+
 async function workerLogin(base) {
-    const founder = readJson(SECRETS_PATH);
+    const founder = founderCredentials();
     if (!founder.username || !founder.password) {
         throw new StageError("auth", "el archivo local de Founder está incompleto");
     }
