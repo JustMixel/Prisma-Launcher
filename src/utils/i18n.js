@@ -25,6 +25,8 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "config.backgroundParallax": "Parallax del fondo",
+        "config.backgroundParallaxHint": "El fondo se mueve suavemente al desplazarte. Se desactiva con «reducir movimiento» del sistema.",
         "library.ignoreUpdate": "Ignorar actualización (v{version})",
         "library.unignoreUpdate": "Dejar de ignorar actualización",
         "config.aboutContact": "Correo de contacto",
@@ -1544,6 +1546,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "config.backgroundParallax": "Background parallax",
+        "config.backgroundParallaxHint": "The background moves gently as you scroll. Turned off by the system's reduced-motion setting.",
         "library.ignoreUpdate": "Ignore update (v{version})",
         "library.unignoreUpdate": "Stop ignoring update",
         "config.aboutContact": "Contact email",
@@ -3063,6 +3067,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "config.backgroundParallax": "Parallax do fundo",
+        "config.backgroundParallaxHint": "O fundo move-se suavemente ao deslizar. Desativa-se com «reduzir movimento» do sistema.",
         "library.ignoreUpdate": "Ignorar atualização (v{version})",
         "library.unignoreUpdate": "Deixar de ignorar atualização",
         "config.aboutContact": "E-mail de contacto",
@@ -4582,6 +4588,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "config.backgroundParallax": "Parallaxe de l'arrière-plan",
+        "config.backgroundParallaxHint": "L'arrière-plan bouge doucement au défilement. Désactivé par « réduire les animations » du système.",
         "library.ignoreUpdate": "Ignorer la mise à jour (v{version})",
         "library.unignoreUpdate": "Ne plus ignorer la mise à jour",
         "config.aboutContact": "E-mail de contact",
@@ -6101,6 +6109,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "config.backgroundParallax": "Hintergrund-Parallaxe",
+        "config.backgroundParallaxHint": "Der Hintergrund bewegt sich sanft beim Scrollen. Wird durch «Bewegung reduzieren» des Systems abgeschaltet.",
         "library.ignoreUpdate": "Update ignorieren (v{version})",
         "library.unignoreUpdate": "Update nicht mehr ignorieren",
         "config.aboutContact": "Kontakt-E-Mail",
@@ -7620,6 +7630,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "config.backgroundParallax": "Parallasse dello sfondo",
+        "config.backgroundParallaxHint": "Lo sfondo si muove delicatamente durante lo scorrimento. Si disattiva con «riduci movimento» di sistema.",
         "library.ignoreUpdate": "Ignora aggiornamento (v{version})",
         "library.unignoreUpdate": "Non ignorare più l'aggiornamento",
         "config.aboutContact": "Email di contatto",
@@ -9139,6 +9151,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "config.backgroundParallax": "Параллакс фона",
+        "config.backgroundParallaxHint": "Фон плавно смещается при прокрутке. Отключается системным «уменьшить движение».",
         "library.ignoreUpdate": "Игнорировать обновление (v{version})",
         "library.unignoreUpdate": "Не игнорировать обновление",
         "config.aboutContact": "Контактный e-mail",
@@ -10658,6 +10672,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "config.backgroundParallax": "背景のパララックス",
+        "config.backgroundParallaxHint": "スクロールに合わせて背景がゆるやかに動きます。システムの「視差効果を減らす」で無効になります。",
         "library.ignoreUpdate": "アップデートを無視 (v{version})",
         "library.unignoreUpdate": "無視を解除",
         "config.aboutContact": "連絡先メール",
@@ -12177,6 +12193,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "config.backgroundParallax": "배경 패럴랙스",
+        "config.backgroundParallaxHint": "스크롤할 때 배경이 부드럽게 움직입니다. 시스템의 '동작 줄이기' 설정에서는 꺼집니다.",
         "library.ignoreUpdate": "업데이트 무시 (v{version})",
         "library.unignoreUpdate": "무시 해제",
         "config.aboutContact": "연락처 이메일",
@@ -13696,6 +13714,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "config.backgroundParallax": "背景视差",
+        "config.backgroundParallaxHint": "滚动时背景会轻微移动。系统开启「减少动态效果」时自动关闭。",
         "library.ignoreUpdate": "忽略更新 (v{version})",
         "library.unignoreUpdate": "取消忽略更新",
         "config.aboutContact": "联系邮箱",
@@ -15215,6 +15235,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "config.backgroundParallax": "背景視差",
+        "config.backgroundParallaxHint": "捲動時背景會輕微移動。系統開啟「減少動態效果」時自動關閉。",
         "library.ignoreUpdate": "忽略更新 (v{version})",
         "library.unignoreUpdate": "取消忽略更新",
         "config.aboutContact": "聯絡信箱",
@@ -16734,6 +16756,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "config.backgroundParallax": "Paralaksa tła",
+        "config.backgroundParallaxHint": "Tło delikatnie przesuwa się przy przewijaniu. Wyłącza się przy systemowym „ograniczeniu animacji”.",
         "library.ignoreUpdate": "Ignoruj aktualizację (v{version})",
         "library.unignoreUpdate": "Przestań ignorować aktualizację",
         "config.aboutContact": "E-mail kontaktowy",
@@ -18253,6 +18277,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "config.backgroundParallax": "Arka plan paralaksı",
+        "config.backgroundParallaxHint": "Kaydırdıkça arka plan hafifçe hareket eder. Sistemin «hareketi azalt» ayarıyla kapanır.",
         "library.ignoreUpdate": "Güncellemeyi yoksay (v{version})",
         "library.unignoreUpdate": "Yoksaymayı kaldır",
         "config.aboutContact": "İletişim e-postası",
@@ -19772,6 +19798,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "config.backgroundParallax": "Achtergrond-parallax",
+        "config.backgroundParallaxHint": "De achtergrond beweegt zachtjes mee tijdens scrollen. Wordt uitgeschakeld door de systeeminstelling 'beweging verminderen'.",
         "library.ignoreUpdate": "Update negeren (v{version})",
         "library.unignoreUpdate": "Update niet meer negeren",
         "config.aboutContact": "Contact-e-mail",
@@ -21291,6 +21319,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "config.backgroundParallax": "بارالاكس الخلفية",
+        "config.backgroundParallaxHint": "تتحرك الخلفية بلطف عند التمرير. تُعطَّل عند تفعيل «تقليل الحركة» في النظام.",
         "library.ignoreUpdate": "تجاهل التحديث (v{version})",
         "library.unignoreUpdate": "إلغاء تجاهل التحديث",
         "config.aboutContact": "بريد التواصل",

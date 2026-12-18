@@ -2634,3 +2634,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **§4.2 Ignorar actualización:** tabla `ignored_mod_updates` (migración 021) con clave única por `server_id, user_id, mod_key, mod_version` y FKs en cascada; rutas GET/POST/DELETE `/api/library/ignored-updates` con sesión. `mod_key` = `originKey` del reino de origen o `baseUrl#modId` del reino conectado; la versión ignorada se guarda aparte, así una versión nueva vuelve a mostrar el badge. Menú contextual en la card (ignorar / dejar de ignorar) y la preferencia persiste entre arranques.
 - **Contratos:** `tests/ignoredUpdates.test.mjs` (clave única, rutas reversibles, filtrado por origen y versión).
 - **Verificación:** migración 021 aplicada en TiDB; `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 260. small_notes §8: Parallax opcional del fondo (17/12)
+
+- **Preferencia:** `prisma-background-parallax` (apagada por defecto) con control en Configuración → Apariencia → Imagen de fondo y texto de ayuda; no depende sólo del estado de React.
+- **Implementación:** el desplazamiento se aplica sólo al `background-position` del `main` mediante `--prisma-bg-parallax`, actualizado en el mismo frame rAF que ya guarda la posición de scroll (sin listeners ni cálculos extra por píxel). Se desactiva sola con `prefers-reduced-motion: reduce`.
+- **Gradientes:** con parallax activo el fondo se agranda a 160% para que el desplazamiento no muestre costuras; en imágenes se mantiene `cover`.
+- **Contratos:** `tests/backgroundParallax.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

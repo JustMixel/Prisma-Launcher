@@ -308,7 +308,7 @@ select:disabled {
   height: 100vh;
   background-color: var(--c-gris-4, #1e1e1e);   /* placeholder hasta definir la imagen */
   background-size: cover;
-  background-position: center;
+  background-position: center calc(50% + var(--prisma-bg-parallax, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   z-index: 0;

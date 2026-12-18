@@ -53,7 +53,8 @@ const SETTINGS_STATE_KEYS = {
   [SETTINGS_KEYS.desktopModIconSize]: "desktopModIconSize",
   [SETTINGS_KEYS.desktopFolderIconSize]: "desktopFolderIconSize",
   [SETTINGS_KEYS.hoverImageEnabled]: "hoverImageEnabled",
-  [SETTINGS_KEYS.hoverMusicEnabled]: "hoverMusicEnabled"
+  [SETTINGS_KEYS.hoverMusicEnabled]: "hoverMusicEnabled",
+  [SETTINGS_KEYS.backgroundParallax]: "backgroundParallax"
 };
 
 // Memoria de scroll por vista: la posición dentro de cada tab (y de cada
@@ -102,7 +103,8 @@ function AppContent({ userName, onNameChange })
     desktopModIconSize: Number(readSetting(SETTINGS_KEYS.desktopModIconSize)) || 64,
     desktopFolderIconSize: Number(readSetting(SETTINGS_KEYS.desktopFolderIconSize)) || 64,
     hoverImageEnabled: readSetting(SETTINGS_KEYS.hoverImageEnabled) === "true",
-    hoverMusicEnabled: readSetting(SETTINGS_KEYS.hoverMusicEnabled) === "true"
+    hoverMusicEnabled: readSetting(SETTINGS_KEYS.hoverMusicEnabled) === "true",
+    backgroundParallax: readSetting(SETTINGS_KEYS.backgroundParallax) === "true"
   }));
   const { t } = useLanguage();
   const activeRole = resolveEffectiveRole(settings.activeRole, getSession()?.role);
@@ -152,6 +154,7 @@ function AppContent({ userName, onNameChange })
     if (scrollSaveFrameRef.current) return;
     scrollSaveFrameRef.current = requestAnimationFrame(() => {
       scrollSaveFrameRef.current = 0;
+      applyBackgroundParallax();
       const el = mainScrollRef.current;
       if (!el) return;
       const positions = readScrollPositions();
@@ -159,6 +162,24 @@ function AppContent({ userName, onNameChange })
       writeScrollPositions(positions);
     });
   }
+
+  // Parallax del fondo (§8 small_notes): mueve sólo el background del main,
+  // nunca la interfaz. Un frame por scroll y sin recalcular por píxel.
+  function applyBackgroundParallax()
+  {
+    const el = mainScrollRef.current;
+    if (!el) return;
+    if (!settings.backgroundParallax
+        || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      el.style.removeProperty("--prisma-bg-parallax");
+      return;
+    }
+    el.style.setProperty("--prisma-bg-parallax", `${Math.round(el.scrollTop * -0.12)}px`);
+  }
+
+  useEffect(() => {
+    applyBackgroundParallax();
+  }, [activeTab, settings.backgroundParallax]);
 
   useEffect(() => {
     restoreScrollPosition();
@@ -385,14 +406,16 @@ function AppContent({ userName, onNameChange })
       : settings.backgroundType === "gradient"
         ? {
             backgroundImage: `linear-gradient(${gradient.angle}deg, ${gradient.from}, ${gradient.to})`,
-            backgroundColor: gradient.from
+            backgroundColor: gradient.from,
+            // Con parallax el gradiente se agranda para poder desplazarse
+            // sin costuras al hacer scroll.
+            ...(settings.backgroundParallax ? { backgroundSize: "160% 160%" } : {})
           }
         : storedBackground
           ? {
               backgroundImage: `url("${storedBackground.startsWith("data:") ? storedBackground : convertFileSrc(storedBackground)}")`,
               backgroundColor: "var(--c-gris-4, #1e1e1e)",
-              backgroundSize: "cover",
-              backgroundPosition: "center"
+              backgroundSize: "cover"
             }
           : {
               backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0.62)), url(${appBase})`,

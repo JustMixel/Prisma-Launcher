@@ -709,6 +709,19 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                             </div>
                         </div>
 
+                        <div className={styles["setting-block"]}>
+                            <label className={styles["switch-row"]}>
+                                <span>{t("config.backgroundParallax")}</span>
+                                <input
+                                    type="checkbox"
+                                    checked={settings.backgroundParallax === true}
+                                    onChange={(event) => onSettingChange(SETTINGS_KEYS.backgroundParallax, event.target.checked)}
+                                />
+                                <span className={styles["switch"]}></span>
+                            </label>
+                            <p className={styles["hint"]}>{t("config.backgroundParallaxHint")}</p>
+                        </div>
+
                         {settings.backgroundType === "solid" && (
                             <div className={styles["setting-block"]}>
                                 <span className={styles["label"]}>{t("config.backgroundColor")}</span>
