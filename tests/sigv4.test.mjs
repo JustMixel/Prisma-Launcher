@@ -1983,7 +1983,7 @@ record("config del Worker sobrevive al cambio de tab",
     dashboardSource.includes("onConfigHydrated={handleWorkerConfigHydrated}") &&
     workerTabSource.includes("config={config}") &&
     workerTabSource.includes("onConfigHydrated={onConfigHydrated}") &&
-    storageUiSource.includes("if (syncConfig) onConfigHydrated(status.config)") &&
+    storageUiSource.includes("if (syncConfig) callbacks.onConfigHydrated(status.config)") &&
     storageUiSource.includes("onConfigChange({ ...config, [field]: value })") &&
     !storageUiSource.includes("setConfig({ ...EMPTY_CONFIG"));
 record("descarga proxy firmada en el Worker sin bucket público ni presign GET",

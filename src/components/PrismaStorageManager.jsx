@@ -137,9 +137,16 @@ export default function PrismaStorageManager({
         setRunning(active);
     }, [t]);
 
+    // Callbacks en refs: la carga no debe cambiar de identidad en cada render
+    // (si cambia, el efecto que la dispara se re-ejecuta en bucle y deja
+    // `busy` siempre en true: el botón «Ejecutar ahora» quedaba mudo).
+    const loadCallbacksRef = useRef({ onConfigHydrated, onDataChanged, syncRunning });
+    loadCallbacksRef.current = { onConfigHydrated, onDataChanged, syncRunning };
+
     const load = useCallback(async ({ syncConfig = true, notify = true } = {}) => {
         const status = await provisionStatus();
-        if (syncConfig) onConfigHydrated(status.config);
+        const callbacks = loadCallbacksRef.current;
+        if (syncConfig) callbacks.onConfigHydrated(status.config);
         setJobs(status.jobs || []);
         setStuckItems(detectStuckItems(status));
         setProxyStop(detectProxyPoolStop(status.items || [], status.jobs || []));
@@ -147,10 +154,10 @@ export default function PrismaStorageManager({
         const nextHistory = buildHistory(status.items || []);
         setHistory(nextHistory);
         setPage((previous) => Math.min(previous, Math.max(1, Math.ceil(nextHistory.length / PAGE_SIZE))));
-        syncRunning(status);
-        if (notify) onDataChanged();
+        callbacks.syncRunning(status);
+        if (notify) callbacks.onDataChanged();
         return status;
-    }, [onConfigHydrated, onDataChanged, syncRunning]);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
