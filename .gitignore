@@ -75,3 +75,4 @@ tools/yeap/register-yeap-final.mjs
 
 tools/tigris/config.json
 tools/tigris/out/
+tools/tigris/proxies.txt
