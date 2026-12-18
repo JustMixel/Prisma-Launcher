@@ -2836,6 +2836,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
+## 286. Subida: argumento `len` del comando de lectura (18/12)
+
+- `readLocalChunk` invocaba `read_file_chunk` con `{ length }`, pero el comando Rust recibe `len` → «missing required key len» al calcular el SHA-256 de las partes. Se corrigió a `len: length`.
+- **Contratos:** `pcnMedia.test.mjs` (nombre del argumento contra la firma Rust).
+- **Verificación:** `pcnMedia` ✅ y `npm run build` ✅.
+
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).
