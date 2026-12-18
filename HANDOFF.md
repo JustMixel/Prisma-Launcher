@@ -2758,4 +2758,5 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **i18n:** 3 claves nuevas en los 15 idiomas (`creator.videos`, `creator.addVideo`, `creator.removeVideo`).
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Ajuste (18/12):** las tiles usan el tamaño de las gemelas de Actualizar Mod (`minmax(150px, 1fr)` en la grilla y tile «+» 16:9 con borde punteado), y se quita el campo Trailer (URL): la lista de videos ya lo cubre.
+- **Ajuste del preview (18/12):** la tab pasa a llamarse «Media» como en la vista real; la galería de imágenes va arriba y los videos abajo, con miniatura de YouTube y botón de quita; se quitó el campo de trailer del preview. La miniatura vive en `src/utils/video.js` y la comparten formulario y preview.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

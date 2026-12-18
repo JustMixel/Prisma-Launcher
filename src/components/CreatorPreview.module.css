@@ -753,3 +753,13 @@
     text-align: right;
     word-break: break-word;
 }
+
+.media-url {
+    display: block;
+    padding: 6px;
+    overflow: hidden;
+    font-size: 10px;
+    color: var(--c-gris-11, #9a9a9a);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

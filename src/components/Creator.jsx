@@ -34,6 +34,7 @@ import { HOVER_MUSIC_FILTERS, HOVER_MUSIC_READ_ERROR, validateHoverMusic } from 
 import { hasPendingUpdate } from "../utils/versionHistory.js";
 import { boundedImageDataUrl } from "../utils/imageResize.js";
 import { zonedTimeToInstant } from "../utils/timezones.js";
+import { videoThumbnail } from "../utils/video.js";
 import { hasAdminPrivileges, hasFounderPrivileges, verifyGlobalFounderAssertion } from "../utils/roles.js";
 import { useNotifications } from "../context/NotificationsContext.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
@@ -158,13 +159,6 @@ function nowLocalInput() {
     const date = new Date();
     const pad = (value) => String(value).padStart(2, "0");
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-// Miniatura de un video para las tiles de media (YouTube o la propia imagen).
-function videoThumbnail(url) {
-    const raw = String(url || "");
-    const match = raw.match(/(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([\w-]{6,})/);
-    return match ? `https://img.youtube.com/vi/${match[1]}/hqdefault.jpg` : "";
 }
 
 // Secuencia final de capturas: mezcla publicadas y nuevas según el orden

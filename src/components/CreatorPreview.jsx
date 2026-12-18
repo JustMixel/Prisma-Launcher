@@ -9,10 +9,11 @@ import modViewStyles from "./ModView.module.css";
 import { DESKTOP_TEXT_SHADOW, desktopShadowGradient, normalizeShadowColor } from "../utils/shadowColor.js";
 import { useCountdown } from "../utils/countdown.js";
 import { zonedTimeToInstant } from "../utils/timezones.js";
+import { videoThumbnail } from "../utils/video.js";
 import styles from "./CreatorPreview.module.css";
 
 const PREVIEW_TABS = ["Store", "Escritorio", "Biblioteca"];
-const STORE_TABS = ["Info", "Videos e imágenes", "Updates", "Reviews"];
+const STORE_TABS = ["Info", "Media", "Updates", "Reviews"];
 
 // Reglas del escritorio: espera antes de mostrar la preview y fundido al salir.
 const DWELL_MS = 1000;
@@ -207,43 +208,9 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                             </div>
                         )}
 
-                        {activeTab === "Videos e imágenes" && (
+                        {activeTab === "Media" && (
                             <div className={`${modViewStyles["info-panel"]} ${styles["media-panel"]}`}>
-                                <h2 className={modViewStyles["section-title"]}>VIDEOS E IMÁGENES</h2>
-
-                                <label className={styles["media-field"]}>
-                                    Video destacado (trailer)
-                                    <input
-                                        type="url"
-                                        value={assets.trailer || ""}
-                                        onChange={(event) => onTrailerChange(event.target.value)}
-                                        placeholder="https://youtube.com/..."
-                                    />
-                                </label>
-
-                                <div className={styles["media-field"]}>
-                                    <div className={styles["media-head"]}>
-                                        <span>Videos adicionales</span>
-                                        <button type="button" className={styles["inline-action"]} onClick={addVideo}>+ Agregar</button>
-                                    </div>
-                                    <input
-                                        type="url"
-                                        value={videoDraft}
-                                        onChange={(event) => setVideoDraft(event.target.value)}
-                                        onKeyDown={(event) => { if (event.key === "Enter") addVideo(); }}
-                                        placeholder="Pega una URL y presiona Agregar"
-                                    />
-                                    {videos.length > 0 && (
-                                        <ul className={styles["media-list"]}>
-                                            {videos.map((video, index) => (
-                                                <li key={`${video}-${index}`}>
-                                                    <span title={video}>{video}</span>
-                                                    <button type="button" onClick={() => onRemoveVideo(index)} aria-label={`Quitar video ${index + 1}`}>✕</button>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                </div>
+                                <h2 className={modViewStyles["section-title"]}>MEDIA</h2>
 
                                 <div className={styles["media-field"]}>
                                     <div className={styles["media-head"]}>
@@ -261,6 +228,35 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                         </div>
                                     ) : (
                                         <p className={styles["empty"]}>Sin imágenes enlazadas.</p>
+                                    )}
+                                </div>
+
+                                <div className={styles["media-field"]}>
+                                    <div className={styles["media-head"]}>
+                                        <span>Videos</span>
+                                        <button type="button" className={styles["inline-action"]} onClick={addVideo}>+ Agregar</button>
+                                    </div>
+                                    <input
+                                        type="url"
+                                        value={videoDraft}
+                                        onChange={(event) => setVideoDraft(event.target.value)}
+                                        onKeyDown={(event) => { if (event.key === "Enter") addVideo(); }}
+                                        placeholder="Pega una URL y presiona Agregar"
+                                    />
+                                    {videos.length > 0 && (
+                                        <div className={styles["media-grid"]}>
+                                            {videos.map((video, index) => {
+                                                const thumb = videoThumbnail(video);
+                                                return (
+                                                    <div className={styles["media-thumb"]} key={`${video}-${index}`} title={video}>
+                                                        {thumb
+                                                            ? <img src={thumb} alt="" />
+                                                            : <span className={styles["media-url"]}>{video}</span>}
+                                                        <button type="button" onClick={() => onRemoveVideo(index)} aria-label={`Quitar video ${index + 1}`}>✕</button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
                                     )}
                                 </div>
                             </div>
