@@ -2820,6 +2820,13 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `worker.test.mjs` (borra el objeto, marca deleted y libera capacidad) y `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
+## 284. Orquestador de registro Yeap a prueba de cuelgues (18/12)
+
+- **Problema:** la corrida de `tools/yeap/register-yeap-auto.mjs` podía quedarse trabada: un solo navegador para 14 intentos, sin tope de tiempo por intento ni espera clasificada (sólo enfriaba ante rate limit), y sin rastro de qué falló en cada uno.
+- **Cambio:** navegador nuevo por intento, `ATTEMPT_TIMEOUT_MS` (15 min por defecto) con `Promise.race` que nunca deja colgada la corrida, backoff por motivo (rate limit largo; buzón/captcha/red cortos) y `provision-history.jsonl` con el resultado de cada intento.
+- **Siguiente paso propuesto:** modo cola (`--accounts=N`) con directorios de salida por cuenta y reanudación entre corridas; y del lado Worker, un watchdog que reencuele leases vencidos sin intervención.
+- **Verificación:** `node --check` ✅ (el flujo real necesita Edge, red y el servicio de captcha, no ejecutables acá).
+
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).
