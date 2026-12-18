@@ -2703,4 +2703,5 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Decisión:** con un solo enlace de donación, el lugar canónico es Configuración → Acerca de (debajo del correo de contacto); si crece (QR, varias plataformas, metas) se mueve a su propia tab.
 - **Implementación:** `DONATION_URL = https://ko-fi.com/X3S22BCA4Q` centralizado en `Configuration.jsx`; bloque con título, texto y botón que abre el navegador con `openUrl` del plugin-opener de Tauri.
 - **i18n:** 3 claves nuevas en los 15 idiomas (`config.supportTitle`, `config.supportHint`, `config.supportButton`).
+- **Ajuste de layout (18/12):** el bloque tiene altura mínima y padding; el botón se alinea abajo a la derecha (`margin-top: auto`) sin tocar el borde y el texto de Ko-fi va debajo con separación.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

@@ -1297,16 +1297,16 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                     <div><span>{t("config.aboutContact")}</span><strong>support@prismalauncher.com</strong></div>
                 </div>
                 {/* Donaciones: un solo lugar canónico; si crece, se mueve a su propia tab. */}
-                <div className={styles["setting-block"]}>
+                <div className={`${styles["setting-block"]} ${styles["support-block"]}`}>
                     <span className={styles["label"]}>{t("config.supportTitle")}</span>
-                    <p className={styles["hint"]}>{t("config.supportHint")}</p>
                     <button
                         type="button"
-                        className={styles["btn"]}
+                        className={`${styles["btn"]} ${styles["support-btn"]}`}
                         onClick={() => { openUrl(DONATION_URL).catch(() => {}); }}
                     >
                         {t("config.supportButton")}
                     </button>
+                    <p className={`${styles["hint"]} ${styles["support-hint"]}`}>{t("config.supportHint")}</p>
                 </div>
             </section>
             )}
