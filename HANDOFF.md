@@ -2748,4 +2748,5 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Guardado y backend:** `handleSubmit` valida antes de enviar (hora inexistente → error; ambigua → aviso y primera ocurrencia), manda el instante ISO y `releaseTimezone`. Migración `025_project_release_timezone.sql`; POST/PATCH aceptan y serializan `release_timezone`. La preview usa el mismo instante convertido.
 - **Contratos:** `tests/timezones.test.mjs` (Santo Domingo, DST inexistente/ambigua de Nueva York, Kathmandu +05:45, fuente compartida, backend) y `countdownBadge.test.mjs` actualizado.
 - **Ajuste (18/12):** los indicadores nativos de calendario/reloj se veían negros sobre la interfaz oscura; ahora los inputs de fecha/hora usan `color-scheme: dark` (indicador claro y popup oscuro) y `accent-color` con el acento del tema.
+- **Ajuste (18/12):** el selector de zona se quita del formulario; la zona se elige dentro del panel de horarios mundiales, que ya la sincroniza con el formulario.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅; migración 025 aplicada en TiDB.

@@ -8,7 +8,6 @@ import testCrop from "../assets/placeholders/generic-landscape.svg";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
-import TimezonePicker from "./TimezonePicker.jsx";
 import WorldTimesPanel from "./WorldTimesPanel.jsx";
 import UpdateMod from "./UpdateMod/UpdateMod.jsx";
 import Testing from "./UpdateMod/Testing.jsx";
@@ -2285,15 +2284,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     name="releaseDate"
                                     value={form.releaseDate}
                                     onChange={handleFormChange}
-                                />
-                            </label>
-                            <label className={styles["label"]}>
-                                {t("creator.releaseTimezone")}
-                                <TimezonePicker
-                                    id="release-timezone"
-                                    value={form.releaseTimezone}
-                                    instant={zonedTimeToInstant(form.releaseDate, form.releaseTimezone).instant ?? Date.now()}
-                                    onChange={(zone) => setForm((previous) => ({ ...previous, releaseTimezone: zone }))}
                                 />
                             </label>
                             {zonedTimeToInstant(form.releaseDate, form.releaseTimezone).reason === "nonexistent" && (
