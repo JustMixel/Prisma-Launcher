@@ -5,7 +5,7 @@ import { createSession, hashPassword, resolveSession, revokeSession, toPublicUse
 import { sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
 import { mintGlobalFounderAssertion, validFounderAssertionFromRequest } from '../utils/globalFounder.js';
-import { profilePrivacyOf } from '../utils/profilePrivacy.js';
+import { profilePrivacyOf, PROFILE_PRIVACY_COLUMNS } from '../utils/profilePrivacy.js';
 
 // Rutas de autenticación y usuarios sobre MySQL (Etapa 5). Sólo se montan
 // con PRISMA_DATA_BACKEND=mysql; el resto de rutas siguen en el router
@@ -36,14 +36,33 @@ export default function createMysqlAuthRouter(getTenant) {
     const verifyLimit = rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: 'auth-verify' });
     const resendLimit = rateLimit({ limit: 3, windowMs: 600_000, keyPrefix: 'auth-resend' });
 
+    // Public ID/Tag (§2.4): identificador público único, estilo @pablito6667.
+    const PUBLIC_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+    const PUBLIC_ID_CHANGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+    // dateStrings:true devuelve DATETIME sin zona: se interpreta como UTC.
+    function utcTime(value) {
+        if (!value) return Number.NaN;
+        const text = String(value);
+        return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(text) ? `${text.replace(' ', 'T')}Z` : text);
+    }
+
     router.post('/auth/login', loginLimit, tenant, async (req, res) => {
-        const { username, password } = req.body || {};
-        if (typeof username !== 'string' || typeof password !== 'string') {
+        // Acepta correo o @tag (§2.4): el username interno ya no es el
+        // identificador visible. `username` se mantiene por compatibilidad.
+        const { username, identifier, password } = req.body || {};
+        const loginId = typeof identifier === 'string'
+            ? identifier
+            : (typeof username === 'string' ? username : '');
+        if (!loginId.trim() || typeof password !== 'string') {
             return res.status(400).json({ error: 'missing_fields' });
         }
+        const cleanId = loginId.trim();
+        const tag = cleanId.replace(/^@/, '');
         const rows = await query(
-            'SELECT * FROM users WHERE server_id = ? AND username = ? AND deleted_at IS NULL LIMIT 1',
-            [req.tenant.id, username.trim()]
+            `SELECT * FROM users WHERE server_id = ? AND deleted_at IS NULL
+               AND (email = ? OR username = ? OR public_id = ?) LIMIT 1`,
+            [req.tenant.id, cleanId.toLowerCase(), tag, tag]
         );
         const user = rows[0];
         // Fundador sembrado sin contraseña: la cuenta existe pero todavía
@@ -118,6 +137,50 @@ export default function createMysqlAuthRouter(getTenant) {
         return res.json({ ok: true });
     });
 
+    // Cambio de Public ID/Tag (§2.4): una vez por mes, validado acá (no sólo
+    // en la UI). La clave única de la tabla corta la carrera por el mismo tag.
+    router.patch('/auth/public-id', tenant, async (req, res) => {
+        const session = await resolveSession(bearer(req));
+        if (!session || session.server_id !== req.tenant.id) {
+            return res.status(401).json({ error: 'unauthorized' });
+        }
+        const tag = typeof req.body?.publicId === 'string'
+            ? req.body.publicId.trim().replace(/^@/, '').toLowerCase()
+            : '';
+        if (!PUBLIC_ID_PATTERN.test(tag)) {
+            return res.status(400).json({ error: 'invalid_public_id' });
+        }
+        const rows = await query('SELECT * FROM users WHERE id = ? LIMIT 1', [session.id]);
+        const user = rows[0];
+        if (!user || user.deleted_at) {
+            return res.status(404).json({ error: 'user_not_found' });
+        }
+        if (user.public_id === tag) {
+            return res.json({ ok: true, publicId: tag, changedAt: user.public_id_changed_at });
+        }
+        const lastChange = utcTime(user.public_id_changed_at);
+        if (Number.isFinite(lastChange) && lastChange + PUBLIC_ID_CHANGE_MS > Date.now()) {
+            return res.status(429).json({
+                error: 'public_id_change_too_soon',
+                nextChangeAt: new Date(lastChange + PUBLIC_ID_CHANGE_MS).toISOString()
+            });
+        }
+        try {
+            // Si el username estaba sincronizado con el tag viejo, se mueve con él.
+            await query(
+                `UPDATE users SET public_id = ?, public_id_changed_at = UTC_TIMESTAMP(3),
+                   username = IF(username = ?, ?, username) WHERE id = ?`,
+                [tag, user.public_id, tag, user.id]
+            );
+        } catch (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({ error: 'public_id_taken' });
+            }
+            throw error;
+        }
+        return res.json({ ok: true, publicId: tag, changedAt: new Date().toISOString() });
+    });
+
     // Registro de cuenta (modelo §156): nace pendiente (sin verificar,
     // sin activar) y el token de verificación queda hasheado con
     // expiración de 24 h. El correo sale por mailer.js (SMTP si
@@ -125,44 +188,59 @@ export default function createMysqlAuthRouter(getTenant) {
     // el token sólo se expone en la respuesta con
     // PRISMA_EXPOSE_VERIFICATION_TOKEN=1.
     router.post('/auth/register', registerLimit, tenant, async (req, res) => {
-        const { username, email, password, displayName } = req.body || {};
-        const cleanUsername = typeof username === 'string' ? username.trim() : '';
+        // Registro por identidad pública (§2.3/§2.4): correo, contraseña,
+        // Display Name y Public ID/Tag, con privacidad inicial opcional. No se
+        // pide un username tradicional: el handle interno se deriva del tag.
+        const { email, password, displayName } = req.body || {};
+        const legacyUsername = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+        const rawTag = typeof req.body?.publicId === 'string' ? req.body.publicId : legacyUsername;
+        const tag = rawTag.trim().replace(/^@/, '').toLowerCase();
         const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-        if (!cleanUsername || cleanUsername.length < 3 || cleanUsername.length > 64) {
-            return res.status(400).json({ error: 'invalid_username', field: 'username' });
-        }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
             return res.status(400).json({ error: 'invalid_email', field: 'email' });
         }
         if (typeof password !== 'string' || password.length < 6) {
             return res.status(400).json({ error: 'invalid_password', field: 'password' });
         }
+        if (!PUBLIC_ID_PATTERN.test(tag)) {
+            return res.status(400).json({ error: 'invalid_public_id', field: 'publicId' });
+        }
+        const cleanName = typeof displayName === 'string' && displayName.trim()
+            ? displayName.trim().slice(0, 120)
+            : tag;
+
+        const nextPrivacy = req.body?.privacy && typeof req.body.privacy === 'object' ? req.body.privacy : {};
+        for (const key of Object.keys(PROFILE_PRIVACY_COLUMNS)) {
+            if (nextPrivacy[key] !== undefined && typeof nextPrivacy[key] !== 'boolean') {
+                return res.status(400).json({ error: 'invalid_privacy' });
+            }
+        }
+
         const existing = await query(
-            'SELECT id FROM users WHERE server_id = ? AND (username = ? OR email = ?) LIMIT 1',
-            [req.tenant.id, cleanUsername, cleanEmail]
+            'SELECT id, email FROM users WHERE server_id = ? AND (email = ? OR username = ? OR public_id = ?) LIMIT 1',
+            [req.tenant.id, cleanEmail, tag, tag]
         );
         if (existing.length) {
-            return res.status(409).json({ error: 'username_taken' });
+            return res.status(409).json({
+                error: existing[0].email === cleanEmail ? 'email_taken' : 'public_id_taken'
+            });
         }
 
         const passwordHash = await hashPassword(password);
+        const privacyColumns = Object.entries(PROFILE_PRIVACY_COLUMNS)
+            .filter(([key]) => nextPrivacy[key] !== undefined);
+        const columns = privacyColumns.map(([, column]) => column);
+        const values = privacyColumns.map(([key]) => (nextPrivacy[key] ? 1 : 0));
         const [result] = await query(
-            `INSERT INTO users (server_id, public_id, username, email, password_hash, display_name, role)
-             VALUES (?, ?, ?, ?, ?, ?, 'member')`,
-            [
-                req.tenant.id,
-                `usr-${randomBytes(9).toString('base64url')}`,
-                cleanUsername,
-                cleanEmail,
-                passwordHash,
-                typeof displayName === 'string' && displayName.trim() ? displayName.trim().slice(0, 120) : cleanUsername
-            ]
-        ).then((rows) => [rows]).catch(async (error) => {
-            if (error.code === 'ER_DUP_ENTRY') return [{ insertId: 0, duplicate: true }];
+            `INSERT INTO users (server_id, public_id, username, email, password_hash, display_name, role${columns.length ? `, ${columns.join(', ')}` : ''})
+             VALUES (?, ?, ?, ?, ?, ?, 'member'${columns.length ? `, ${columns.map(() => '?').join(', ')}` : ''})`,
+            [req.tenant.id, tag, tag, cleanEmail, passwordHash, cleanName, ...values]
+        ).then((rows) => [rows]).catch((error) => {
+            if (error.code === 'ER_DUP_ENTRY') return [{ duplicate: true }];
             throw error;
         });
         if (result.duplicate) {
-            return res.status(409).json({ error: 'username_taken' });
+            return res.status(409).json({ error: 'public_id_taken' });
         }
         const userId = result.insertId;
 
@@ -176,7 +254,7 @@ export default function createMysqlAuthRouter(getTenant) {
         // Envío real (§3): si falla se registra y la cuenta queda creada
         // (puede reenviar el código cuando el correo funcione).
         try {
-            await sendVerificationEmail({ to: cleanEmail, username: cleanUsername, token });
+            await sendVerificationEmail({ to: cleanEmail, username: cleanName, token });
         } catch (mailError) {
             console.error('[mail] no se pudo enviar la verificación:', mailError.message);
         }
@@ -203,7 +281,7 @@ export default function createMysqlAuthRouter(getTenant) {
         );
         const found = rows[0];
         if (!found) return res.status(400).json({ error: 'invalid_token' });
-        if (new Date(found.expires_at).getTime() < Date.now()) {
+        if (utcTime(found.expires_at) < Date.now()) {
             return res.status(400).json({ error: 'expired_token' });
         }
 
@@ -295,7 +373,7 @@ export default function createMysqlAuthRouter(getTenant) {
             query('SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?', [user.id])
         ]);
         return res.json({
-            profile: { ...toPublicUser(user), privacy: profilePrivacyOf(user) },
+            profile: { ...toPublicUser(user), privacy: profilePrivacyOf(user), publicIdChangedAt: user.public_id_changed_at },
             stats: { followers: followers.n, following: following.n, mods: 0 },
             following: false
         });

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { invoke } from "@tauri-apps/api/core";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
-import { fetchProfile, mapApiError, updateAccountPassword, updateProfile } from "../utils/creatorApi.js";
+import { fetchProfile, mapApiError, updateAccountPassword, updateProfile, updatePublicId } from "../utils/creatorApi.js";
 import { getSession, saveSession } from "../utils/session.js";
 import { writeStoredPicture } from "../utils/profilePicture.js";
 import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, initialsFor } from "../utils/profile.js";
@@ -18,6 +18,19 @@ function basename(path) {
     const clean = String(path || "").replace(/[\\/]+$/, "");
     return clean.split(/[\\/]/).pop() || clean;
 }
+
+// DATETIME de MySQL (dateStrings) sin zona: se interpreta como UTC.
+function parseUtc(value) {
+    if (!value) {
+        return Number.NaN;
+    }
+    const text = String(value);
+    return Date.parse(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(text)
+        ? `${text.replace(" ", "T")}Z`
+        : text);
+}
+
+const PUBLIC_ID_CHANGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function ImageIcon() {
     return (
@@ -61,6 +74,13 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
     const [passwordBusy, setPasswordBusy] = useState(false);
     const [passwordError, setPasswordError] = useState("");
     const [passwordNotice, setPasswordNotice] = useState("");
+    // Public ID/Tag (§2.4): identificador público único, cambiable 1/mes.
+    const [publicId, setPublicId] = useState("");
+    const [newPublicId, setNewPublicId] = useState("");
+    const [publicIdChangedAt, setPublicIdChangedAt] = useState(null);
+    const [publicIdBusy, setPublicIdBusy] = useState(false);
+    const [publicIdError, setPublicIdError] = useState("");
+    const [publicIdNotice, setPublicIdNotice] = useState("");
 
     useEffect(() => {
         if (targetId == null) {
@@ -81,6 +101,9 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                 const profile = result?.profile || {};
                 setDisplayName(profile.displayName || profile.alias || profile.username || "");
                 setUsername(profile.username || "");
+                setPublicId(profile.publicId || profile.username || "");
+                setNewPublicId(profile.publicId || profile.username || "");
+                setPublicIdChangedAt(profile.publicIdChangedAt || null);
                 setBio(profile.bio || "");
                 setImages({ avatar: profile.avatar || "", banner: profile.banner || "" });
                 setImageNames({ avatar: "", banner: "" });
@@ -226,6 +249,36 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         }
     }
 
+    async function handlePublicIdSubmit() {
+        if (publicIdBusy || !newPublicId.trim()) {
+            return;
+        }
+        setPublicIdBusy(true);
+        setPublicIdError("");
+        setPublicIdNotice("");
+        try {
+            const tag = newPublicId.trim().replace(/^@/, "").toLowerCase();
+            const result = await updatePublicId(tag);
+            const nextTag = result?.publicId || tag;
+            setPublicId(nextTag);
+            setNewPublicId(nextTag);
+            setPublicIdChangedAt(result?.changedAt || new Date().toISOString());
+            const current = getSession();
+            if (current) {
+                saveSession({
+                    ...current,
+                    id: nextTag,
+                    username: current.username === publicId ? nextTag : current.username
+                });
+            }
+            setPublicIdNotice(t("profile.publicIdChanged"));
+        } catch (saveError) {
+            setPublicIdError(mapApiError(saveError));
+        } finally {
+            setPublicIdBusy(false);
+        }
+    }
+
     function renderDropzone(kind, title, hint) {
         const selected = Boolean(images[kind]);
         return (
@@ -269,6 +322,9 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
     if (loading) {
         return <div className={styles.page} aria-busy="true"><p className={styles.loading}>Cargando perfil…</p></div>;
     }
+
+    const nextPublicIdChange = publicIdChangedAt ? parseUtc(publicIdChangedAt) + PUBLIC_ID_CHANGE_MS : null;
+    const canChangePublicId = !Number.isFinite(nextPublicIdChange) || nextPublicIdChange <= Date.now();
 
     return (
         <div className={styles.page}>
@@ -324,6 +380,38 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                         />
                         <span className={styles.counter}>{displayName.length}/{PROFILE_NAME_MAX}</span>
                     </label>
+
+                    <section className={styles.privacySection}>
+                        <h3 className={styles.sectionTitle}>{t("profile.publicIdTitle")}</h3>
+                        <p>{t("profile.publicIdChangeHint")}</p>
+                        <label className={styles.field}>
+                            <span className={styles.fieldLabel}>@{publicId}</span>
+                            <input
+                                className={styles.input}
+                                type="text"
+                                value={newPublicId}
+                                maxLength={32}
+                                disabled={!canChangePublicId}
+                                placeholder="@tu_tag"
+                                onChange={(event) => setNewPublicId(event.target.value)}
+                            />
+                        </label>
+                        {!canChangePublicId && (
+                            <p>{t("profile.publicIdNextChange", { date: new Date(nextPublicIdChange).toLocaleDateString(language) })}</p>
+                        )}
+                        {publicIdError && <p className={styles.error} role="alert">{publicIdError}</p>}
+                        {publicIdNotice && <p className={styles.notice} role="status">{publicIdNotice}</p>}
+                        <div className={styles.formActions}>
+                            <button
+                                type="button"
+                                className={styles.saveButton}
+                                onClick={handlePublicIdSubmit}
+                                disabled={!canChangePublicId || publicIdBusy || !newPublicId.trim()}
+                            >
+                                {publicIdBusy ? t("modconfig.saving") : t("profile.publicIdSave")}
+                            </button>
+                        </div>
+                    </section>
 
                     <label className={styles.field}>
                         <span className={styles.fieldLabel}>{t("profile.description")}</span>

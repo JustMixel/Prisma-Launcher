@@ -2650,3 +2650,13 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **§7.3 Estado de cuenta:** se quitaron USUARIO, ID PÚBLICO y MIEMBRO DESDE; se muestra «Creador desde» con la fecha del primer proyecto real (`ownProjects`), sólo si existe (nunca la fecha de registro).
 - **Contratos:** nuevo `tests/accountPrivacy.test.mjs`; actualizados `profile.test.mjs` (defaults de privacidad de 5 claves, editor con contraseña) y `pcnMedia.test.mjs` (la contraseña ya no vive en la cuenta).
 - **Verificación:** migración 022 aplicada en TiDB; `npm test` completo ✅ (exit 0, 44 suites) y `npm run build` ✅.
+
+## 262. small_notes §2: identidad de cuenta PCN con Public ID (17/12)
+
+- **Registro:** `POST /auth/register` pide correo, contraseña, Display Name y Public ID/Tag (`[a-z0-9][a-z0-9._-]{2,31}`, sin username tradicional) y acepta privacidad inicial; el handle interno `username` se deriva del tag. `email_taken`/`public_id_taken` con mensajes claros, y la verificación de correo existente (token hasheado, 24 h, un solo uso) queda igual, del lado del backend.
+- **Login:** `POST /auth/login` acepta `identifier` (correo, @tag o username legado) además del `username` viejo; la sesión sigue siendo opaca por token.
+- **Public ID:** `PATCH /auth/public-id` con sesión; se guarda `public_id_changed_at` (migración 023) y se exigen 30 días entre cambios (`429 public_id_change_too_soon` con la fecha próxima). La unicidad la corta `uq_users_server_public` (`409 public_id_taken`); si el username estaba sincronizado con el tag, se mueve con él.
+- **UI:** sin cuenta PCN se abre «Únete a Prisma Creator Network» con Registrarse / Iniciar sesión; el registro suma confirmación de contraseña, generador de 3 alternativas de tag y privacidad inicial; la edición de perfil permite cambiar el Public ID mostrando la próxima fecha.
+- **Verificación en vivo (TiDB):** registro, login por @tag y por correo, primer cambio de Public ID OK y segundo bloqueado (429) contra `prisma-main`; la fila de prueba se borró después y se confirmó que la privacidad inicial (`show_bio=0`, `allow_group_invites=0`) se guardó.
+- **Contratos:** nuevo `tests/accountsIdentity.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

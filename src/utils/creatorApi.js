@@ -38,6 +38,10 @@ export const API_ERRORS = {
     forbidden: "No tenés permiso para esta acción.",
     unauthorized: "Tu sesión expiró: inicia sesión de nuevo.",
     invites_blocked: "Ese usuario no acepta invitaciones.",
+    email_taken: "Ese correo ya tiene una cuenta.",
+    public_id_taken: "Ese Public ID ya está ocupado: elige otro.",
+    invalid_public_id: "Public ID inválido: 3-32 caracteres, letras, números, punto, guion o guion bajo.",
+    public_id_change_too_soon: "Todavía no puedes cambiar tu Public ID este mes.",
     request_not_found: "La invitación ya no está disponible.",
     invalid_publish_as: "No podés publicar con ese grupo.",
     invalid_logo: "El logo del grupo no es válido.",
@@ -177,6 +181,11 @@ export function updateAccountPassword(userId, creator, changes) {
         `${CREATOR_API}/users/${encodeURIComponent(userId)}/password`,
         jsonOptions("PATCH", { creator, ...changes })
     );
+}
+
+// Public ID/Tag de la cuenta (§2.4): máximo un cambio por mes, validado en el backend.
+export function updatePublicId(publicId) {
+    return fetchJson(`${CREATOR_API}/auth/public-id`, jsonOptions("PATCH", { publicId }));
 }
 
 export function updateUserStatus(userId, creator, status) {

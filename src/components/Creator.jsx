@@ -259,10 +259,13 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
     const [accountUser, setAccountUser] = useState("");
     const [accountPass, setAccountPass] = useState("");
     const [accountPassConfirm, setAccountPassConfirm] = useState("");
-    const [accountMode, setAccountMode] = useState("login");
+    const [accountMode, setAccountMode] = useState("welcome");
     const [regName, setRegName] = useState("");
     const [regEmail, setRegEmail] = useState("");
     const [regToken, setRegToken] = useState("");
+    const [regPublicId, setRegPublicId] = useState("");
+    const [regSuggestions, setRegSuggestions] = useState([]);
+    const [regPrivacy, setRegPrivacy] = useState({ showBio: true, showFollowers: true, allowComments: true });
     const [accountNotice, setAccountNotice] = useState("");
     const [accountBusy, setAccountBusy] = useState(false);
     const [archiveDialog, setArchiveDialog] = useState(false);
@@ -845,7 +848,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         setError("");
         try {
             const data = await fetchJson(`${API}/auth/login`, jsonOptions("POST", {
-                username: accountUser.trim(),
+                identifier: accountUser.trim(),
                 password: accountPass
             }));
             saveSession({ ...data.user, globalFounderAssertion: data.globalFounderAssertion || null, globalFounderVerified: data.globalFounderAssertion ? await verifyGlobalFounderAssertion(data.globalFounderAssertion) : false }, data.token);
@@ -921,18 +924,24 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
     async function handleRegister(event) {
         event.preventDefault();
-        if (accountBusy || !accountUser.trim() || !regEmail.trim() || !accountPass) {
+        if (accountBusy || !regPublicId.trim() || !regEmail.trim() || !accountPass) {
+            return;
+        }
+        if (accountPass !== accountPassConfirm) {
+            setError(t("account.passwordMismatch"));
             return;
         }
         setAccountBusy(true);
         setError("");
         try {
             await fetchJson(`${API}/auth/register`, jsonOptions("POST", {
-                username: accountUser.trim(),
+                publicId: regPublicId.trim().replace(/^@/, ""),
                 email: regEmail.trim(),
                 password: accountPass,
-                displayName: regName.trim() || undefined
+                displayName: regName.trim() || undefined,
+                privacy: regPrivacy
             }));
+            setAccountUser(`@${regPublicId.trim().replace(/^@/, "")}`);
             setAccountNotice(t("account.codeSent", { email: regEmail.trim() }));
             setAccountMode("verify");
         } catch (registerError) {
@@ -940,6 +949,27 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
         } finally {
             setAccountBusy(false);
         }
+    }
+
+    // Alternativas de Public ID (§2.4) derivadas del Display Name.
+    function suggestPublicIds() {
+        const base = (regName.trim() || accountUser.trim() || "user")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]+/g, "")
+            .slice(0, 16) || "user";
+        const suffix = () => Math.random().toString(36).slice(2, 5);
+        const proposals = [
+            `${base}${Math.floor(Math.random() * 900 + 100)}`,
+            `${base}.${suffix()}`,
+            `${base}_${suffix()}`
+        ];
+        setRegSuggestions([...new Set(proposals)].slice(0, 3));
+    }
+
+    function toggleRegPrivacy(key) {
+        setRegPrivacy((previous) => ({ ...previous, [key]: !previous[key] }));
     }
 
     async function handleVerify(event) {
@@ -958,7 +988,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                 return;
             }
             const data = await fetchJson(`${API}/auth/login`, jsonOptions("POST", {
-                username: accountUser.trim(),
+                identifier: accountUser.trim(),
                 password: accountPass
             }));
             saveSession({ ...data.user, globalFounderAssertion: data.globalFounderAssertion || null, globalFounderVerified: data.globalFounderAssertion ? await verifyGlobalFounderAssertion(data.globalFounderAssertion) : false }, data.token);
@@ -1683,17 +1713,30 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
 
                     {accountNotice && <p className={styles["hint"]}>{accountNotice}</p>}
 
+                    {accountMode === "welcome" && (
+                    <div className={styles["login-form"]}>
+                        <p className={styles["subtitle"]}>{t("account.welcomeTitle")}</p>
+                        <p className={styles["hint"]}>{t("account.welcomeText")}</p>
+                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("register")}>
+                            {t("account.welcomeRegister")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.welcomeSignIn")}
+                        </button>
+                    </div>
+                    )}
+
                     {accountMode === "login" && (
                     <form onSubmit={handleLogin} className={styles["login-form"]}>
                         <label className={styles["label"]}>
-                            {t("account.username")}
+                            {t("account.identifier")}
                             <input
                                 className={styles["input"]}
                                 type="text"
                                 value={accountUser}
                                 onChange={(event) => setAccountUser(event.target.value)}
                                 autoComplete="username"
-                                placeholder={t("account.username")}
+                                placeholder={t("account.identifierPlaceholder")}
                             />
                         </label>
 
@@ -1736,16 +1779,33 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                         </label>
 
                         <label className={styles["label"]}>
-                            {t("account.username")}
+                            {t("account.publicId")}
                             <input
                                 className={styles["input"]}
                                 type="text"
-                                value={accountUser}
-                                onChange={(event) => setAccountUser(event.target.value)}
+                                value={regPublicId}
+                                onChange={(event) => setRegPublicId(event.target.value)}
                                 autoComplete="username"
-                                placeholder={t("account.username")}
+                                placeholder={t("account.publicIdPlaceholder")}
                             />
                         </label>
+                        <button type="button" className={styles["account-toggle"]} onClick={suggestPublicIds}>
+                            {t("account.generateAlternatives")}
+                        </button>
+                        {regSuggestions.length > 0 && (
+                            <div className={styles["login-form"]}>
+                                {regSuggestions.map((suggestion) => (
+                                    <button
+                                        key={suggestion}
+                                        type="button"
+                                        className={styles["account-toggle"]}
+                                        onClick={() => setRegPublicId(`@${suggestion}`)}
+                                    >
+                                        @{suggestion}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
 
                         <label className={styles["label"]}>
                             {t("account.email")}
@@ -1771,12 +1831,38 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
                             />
                         </label>
 
+                        <label className={styles["label"]}>
+                            {t("account.confirmPassword")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPassConfirm}
+                                onChange={(event) => setAccountPassConfirm(event.target.value)}
+                                autoComplete="new-password"
+                                placeholder={t("account.confirmPassword")}
+                            />
+                        </label>
+
+                        <div className={styles["login-form"]}>
+                            <span className={styles["label"]}>{t("account.privacyBasics")}</span>
+                            {[
+                                ["showBio", "profile.showBio"],
+                                ["showFollowers", "profile.showFollowers"],
+                                ["allowComments", "profile.allowComments"]
+                            ].map(([key, labelKey]) => (
+                                <label key={key} className={styles["label"]}>
+                                    <input type="checkbox" checked={regPrivacy[key]} onChange={() => toggleRegPrivacy(key)} />
+                                    {t(labelKey)}
+                                </label>
+                            ))}
+                        </div>
+
                         {error && <p className={styles["error"]}>{error}</p>}
 
                         <button
                             type="submit"
                             className={styles["login-btn"]}
-                            disabled={accountBusy || !accountUser.trim() || !regEmail.trim() || !accountPass}
+                            disabled={accountBusy || !regPublicId.trim() || !regEmail.trim() || !accountPass || !accountPassConfirm}
                         >
                             {accountBusy ? t("account.creatingAccount") : t("account.createAccount")}
                         </button>
