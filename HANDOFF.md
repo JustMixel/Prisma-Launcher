@@ -2833,6 +2833,7 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Seguimiento:** la card pendiente conserva el registro tras un error (con `lastError`) en vez de perderlo; el auto-resume al abrir ignora las que fallaron y sólo retoma las interrumpidas por cierre.
 - **UI:** la fila muestra el error (o el paso) como tooltip al pasar el mouse, y con clic derecho abre el menú: Reintentar subida, Editar subida (reabre el formulario con lo básico del payload) y Eliminar (descarta el registro y la card).
 - **Corrección (18/12):** una parte que terminaba sacaba la card de «pausada» (el botón Pausar no se quedaba); ahora el progreso no pisa el estado pausado. Al reabrir, una subida con error se muestra como tal («error», con su causa) y no como «interrumpida».
+- **Iconos (18/12):** los botones de la card pasan de texto a iconos (pausa, play, ✕) con `title`/`aria-label` para conservar la accesibilidad.
 - **i18n:** 2 claves nuevas en los 15 idiomas.
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

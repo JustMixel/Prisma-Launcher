@@ -3374,20 +3374,42 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                 {(upload.status === "uploading" || upload.status === "paused" || upload.status === "interrupted") && (
                                     <div className={styles["row-actions"]}>
                                         {upload.status === "uploading" ? (
-                                            <button type="button" className={styles["row-action-btn"]} onClick={() => pauseUpload(upload.id)}>
-                                                {t("pcn.pauseUpload")}
+                                            <button
+                                                type="button"
+                                                className={styles["row-action-btn"]}
+                                                title={t("pcn.pauseUpload")}
+                                                aria-label={t("pcn.pauseUpload")}
+                                                onClick={() => pauseUpload(upload.id)}
+                                            >
+                                                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                                                    <rect x="6" y="5" width="4" height="14" />
+                                                    <rect x="14" y="5" width="4" height="14" />
+                                                </svg>
                                             </button>
                                         ) : (
-                                            <button type="button" className={styles["row-action-btn"]} onClick={() => resumeUpload(upload.id)}>
-                                                {t("pcn.resumeUpload")}
+                                            <button
+                                                type="button"
+                                                className={styles["row-action-btn"]}
+                                                title={t("pcn.resumeUpload")}
+                                                aria-label={t("pcn.resumeUpload")}
+                                                onClick={() => resumeUpload(upload.id)}
+                                            >
+                                                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+                                                    <polygon points="7,4 20,12 7,20" />
+                                                </svg>
                                             </button>
                                         )}
                                         <button
                                             type="button"
                                             className={styles["row-action-btn"]}
+                                            title={upload.status === "interrupted" ? t("pcn.discardUpload") : t("pcn.cancelUpload")}
+                                            aria-label={upload.status === "interrupted" ? t("pcn.discardUpload") : t("pcn.cancelUpload")}
                                             onClick={() => (upload.status === "interrupted" ? discardUpload(upload.id) : cancelUpload(upload.id))}
                                         >
-                                            {upload.status === "interrupted" ? t("pcn.discardUpload") : t("pcn.cancelUpload")}
+                                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                                                <line x1="6" y1="6" x2="18" y2="18" />
+                                                <line x1="18" y1="6" x2="6" y2="18" />
+                                            </svg>
                                         </button>
                                     </div>
                                 )}
