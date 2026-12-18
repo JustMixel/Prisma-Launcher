@@ -262,7 +262,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [coverPath, setCoverPath] = useState("");
     const [assets, setAssets] = useState({ ...EMPTY_ASSETS });
     const [screenshots, setScreenshots] = useState([]);
-    const { uploads, startProjectUpload, cancelUpload } = useUploads();
+    const { uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload } = useUploads();
     const [formDlcs, setFormDlcs] = useState([]);
     const [assetDialog, setAssetDialog] = useState(null);
     const [shotsDialog, setShotsDialog] = useState(false);
@@ -3306,23 +3306,34 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     <p className={styles["row-meta"]}>
                                         {upload.status === "uploading"
                                             ? t("pcn.uploadingPercent", { percent: upload.progress })
-                                            : upload.status === "saving"
-                                                ? t("pcn.savingProject")
-                                                : upload.status === "done"
-                                                    ? t("pcn.uploadDone")
-                                                    : upload.status === "cancelled"
-                                                        ? t("pcn.uploadCancelled")
-                                                        : t("pcn.uploadFailed")}
+                                            : upload.status === "paused"
+                                                ? t("pcn.uploadPaused")
+                                                : upload.status === "saving"
+                                                    ? t("pcn.savingProject")
+                                                    : upload.status === "done"
+                                                        ? t("pcn.uploadDone")
+                                                        : upload.status === "cancelled"
+                                                            ? t("pcn.uploadCancelled")
+                                                            : t("pcn.uploadFailed")}
                                     </p>
                                     <div className={styles["upload-bar"]}>
                                         <div className={styles["upload-bar-fill"]} style={{ width: `${upload.progress}%` }} />
                                     </div>
                                 </div>
                                 <span className={`${styles["badge"]} ${styles["badge-pending"]}`}>
-                                    {upload.status === "uploading" ? t("pcn.uploading") : upload.status}
+                                    {upload.status === "uploading"
+                                        ? t("pcn.uploading")
+                                        : upload.status === "paused" ? t("pcn.uploadPaused") : upload.status}
                                 </span>
-                                {upload.status === "uploading" && (
+                                {(upload.status === "uploading" || upload.status === "paused") && (
                                     <div className={styles["row-actions"]}>
+                                        <button
+                                            type="button"
+                                            className={styles["row-action-btn"]}
+                                            onClick={() => (upload.status === "paused" ? resumeUpload(upload.id) : pauseUpload(upload.id))}
+                                        >
+                                            {upload.status === "paused" ? t("pcn.resumeUpload") : t("pcn.pauseUpload")}
+                                        </button>
                                         <button type="button" className={styles["row-action-btn"]} onClick={() => cancelUpload(upload.id)}>
                                             {t("pcn.cancelUpload")}
                                         </button>

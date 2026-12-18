@@ -409,6 +409,19 @@ record("la subida nueva sigue en segundo plano con card de progreso y badge PCN"
     && source("../src/App.jsx").includes("download-badge")
     && source("../src/components/AccountSettings.jsx").includes("prisma-pcn-badge-setting"));
 
+record("la subida se puede pausar y reanudar sin perder las partes enviadas",
+    source("../src/utils/fileserver/storageManager.js").includes("waitIfPaused")
+    && source("../src/utils/fileserver/storageManager.js").includes("await waitIfPaused?.()")
+    && source("../src/context/UploadsContext.jsx").includes("function createPauseControl")
+    && source("../src/context/UploadsContext.jsx").includes("const pauseUpload")
+    && source("../src/context/UploadsContext.jsx").includes("const resumeUpload")
+    && creator.includes('t("pcn.resumeUpload")'));
+
+record("el badge del PCN también avisa novedades de mods en testing",
+    source("../src/App.jsx").includes("prisma-pcn-seen-testing")
+    && source("../src/App.jsx").includes("setTestingNews")
+    && source("../src/App.jsx").includes("pcnBadgeCount = activeUploadCount + pendingRequests + testingNews"));
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);

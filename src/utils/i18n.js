@@ -25,6 +25,9 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "pcn.uploadPaused": "Subida en pausa",
+        "pcn.pauseUpload": "Pausar subida",
+        "pcn.resumeUpload": "Reanudar subida",
         "accountSettings.badgeNotifications": "Avisos en el botón PCN",
         "accountSettings.badgeNotificationsHint": "Muestra subidas y solicitudes pendientes en el botón PCN.",
         "pcn.uploading": "Subiendo",
@@ -1600,6 +1603,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "pcn.uploadPaused": "Upload paused",
+        "pcn.pauseUpload": "Pause upload",
+        "pcn.resumeUpload": "Resume upload",
         "accountSettings.badgeNotifications": "PCN button notifications",
         "accountSettings.badgeNotificationsHint": "Shows uploads and pending requests on the PCN button.",
         "pcn.uploading": "Uploading",
@@ -3175,6 +3181,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "pcn.uploadPaused": "Envio em pausa",
+        "pcn.pauseUpload": "Pausar envio",
+        "pcn.resumeUpload": "Retomar envio",
         "accountSettings.badgeNotifications": "Avisos no botão PCN",
         "accountSettings.badgeNotificationsHint": "Mostra uploads e pedidos pendentes no botão PCN.",
         "pcn.uploading": "A enviar",
@@ -4750,6 +4759,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "pcn.uploadPaused": "Envoi en pause",
+        "pcn.pauseUpload": "Mettre l'envoi en pause",
+        "pcn.resumeUpload": "Reprendre l'envoi",
         "accountSettings.badgeNotifications": "Avis du bouton PCN",
         "accountSettings.badgeNotificationsHint": "Affiche les envois et invitations en attente sur le bouton PCN.",
         "pcn.uploading": "Envoi",
@@ -6325,6 +6337,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "pcn.uploadPaused": "Upload pausiert",
+        "pcn.pauseUpload": "Upload pausieren",
+        "pcn.resumeUpload": "Upload fortsetzen",
         "accountSettings.badgeNotifications": "Hinweise am PCN-Button",
         "accountSettings.badgeNotificationsHint": "Zeigt Uploads und offene Anfragen am PCN-Button.",
         "pcn.uploading": "Wird hochgeladen",
@@ -7900,6 +7915,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "pcn.uploadPaused": "Caricamento in pausa",
+        "pcn.pauseUpload": "Metti in pausa il caricamento",
+        "pcn.resumeUpload": "Riprendi il caricamento",
         "accountSettings.badgeNotifications": "Avvisi sul pulsante PCN",
         "accountSettings.badgeNotificationsHint": "Mostra caricamenti e richieste in sospeso sul pulsante PCN.",
         "pcn.uploading": "Caricamento",
@@ -9475,6 +9493,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "pcn.uploadPaused": "Загрузка на паузе",
+        "pcn.pauseUpload": "Приостановить загрузку",
+        "pcn.resumeUpload": "Продолжить загрузку",
         "accountSettings.badgeNotifications": "Уведомления на кнопке PCN",
         "accountSettings.badgeNotificationsHint": "Показывает загрузки и ожидающие запросы на кнопке PCN.",
         "pcn.uploading": "Загрузка",
@@ -11050,6 +11071,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "pcn.uploadPaused": "アップロード一時停止中",
+        "pcn.pauseUpload": "アップロードを一時停止",
+        "pcn.resumeUpload": "アップロードを再開",
         "accountSettings.badgeNotifications": "PCN ボタンの通知",
         "accountSettings.badgeNotificationsHint": "アップロードと保留中のリクエストを PCN ボタンに表示します。",
         "pcn.uploading": "アップロード中",
@@ -12625,6 +12649,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "pcn.uploadPaused": "업로드 일시정지됨",
+        "pcn.pauseUpload": "업로드 일시정지",
+        "pcn.resumeUpload": "업로드 재개",
         "accountSettings.badgeNotifications": "PCN 버튼 알림",
         "accountSettings.badgeNotificationsHint": "업로드와 대기 중인 요청을 PCN 버튼에 표시합니다.",
         "pcn.uploading": "업로드 중",
@@ -14200,6 +14227,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "pcn.uploadPaused": "上传已暂停",
+        "pcn.pauseUpload": "暂停上传",
+        "pcn.resumeUpload": "继续上传",
         "accountSettings.badgeNotifications": "PCN 按钮提醒",
         "accountSettings.badgeNotificationsHint": "在 PCN 按钮上显示上传和待处理请求。",
         "pcn.uploading": "上传中",
@@ -15775,6 +15805,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "pcn.uploadPaused": "上傳已暫停",
+        "pcn.pauseUpload": "暫停上傳",
+        "pcn.resumeUpload": "繼續上傳",
         "accountSettings.badgeNotifications": "PCN 按鈕提醒",
         "accountSettings.badgeNotificationsHint": "在 PCN 按鈕上顯示上傳與待處理請求。",
         "pcn.uploading": "上傳中",
@@ -17350,6 +17383,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "pcn.uploadPaused": "Wysyłka wstrzymana",
+        "pcn.pauseUpload": "Wstrzymaj wysyłkę",
+        "pcn.resumeUpload": "Wznów wysyłkę",
         "accountSettings.badgeNotifications": "Powiadomienia na przycisku PCN",
         "accountSettings.badgeNotificationsHint": "Pokazuje wysyłki i oczekujące prośby na przycisku PCN.",
         "pcn.uploading": "Wysyłanie",
@@ -18925,6 +18961,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "pcn.uploadPaused": "Yükleme duraklatıldı",
+        "pcn.pauseUpload": "Yüklemeyi duraklat",
+        "pcn.resumeUpload": "Yüklemeyi sürdür",
         "accountSettings.badgeNotifications": "PCN düğmesi bildirimleri",
         "accountSettings.badgeNotificationsHint": "Yüklemeleri ve bekleyen istekleri PCN düğmesinde gösterir.",
         "pcn.uploading": "Yükleniyor",
@@ -20500,6 +20539,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "pcn.uploadPaused": "Upload gepauzeerd",
+        "pcn.pauseUpload": "Upload pauzeren",
+        "pcn.resumeUpload": "Upload hervatten",
         "accountSettings.badgeNotifications": "Meldingen op de PCN-knop",
         "accountSettings.badgeNotificationsHint": "Toont uploads en openstaande aanvragen op de PCN-knop.",
         "pcn.uploading": "Uploaden",
@@ -22075,6 +22117,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "pcn.uploadPaused": "الرفع متوقف مؤقتاً",
+        "pcn.pauseUpload": "إيقاف الرفع مؤقتاً",
+        "pcn.resumeUpload": "استئناف الرفع",
         "accountSettings.badgeNotifications": "تنبيهات زر PCN",
         "accountSettings.badgeNotificationsHint": "يعرض الرفعات والطلبات المعلّقة على زر PCN.",
         "pcn.uploading": "جارٍ الرفع",

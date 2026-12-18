@@ -2786,3 +2786,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Pendiente:** las «novedades de mods en testing» necesitan una fuente de eventos (o un mapa de vistos por proyecto) para pingear; no se inventó.
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 279. Pausa/reanudación de subidas y novedades de testing en el badge (18/12)
+
+- **Pausa real:** `uploadPackage` acepta `waitIfPaused`, que se espera entre firma y firma de partes (también en subidas fragmentadas). `UploadsContext` crea un control por tarea: Pausar congela sin abortar el multipart (las partes enviadas se conservan), Reanudar continúa, y Cancelar libera la pausa y aborta (no queda colgada).
+- **UI:** la card pendiente muestra «Subida en pausa» con botones Pausar/Reanudar/Cancelar; el toast acompaña («Subida en pausa.», «Reanudando subida…»).
+- **Badge:** además de subidas y solicitudes, avisa novedades de los mods que estás testeando: compara versión/updatedAt contra `prisma-pcn-seen-testing`; la primera carga sólo registra y el contador se limpia al abrir el PCN.
+- **i18n:** 3 claves nuevas en los 15 idiomas.
+- **Contratos:** `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

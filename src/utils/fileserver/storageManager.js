@@ -270,7 +270,8 @@ async function uploadShardParts(localPath, shard, shardOffset, sha256Hex, {
     onStep,
     signal,
     progress,
-    size
+    size,
+    waitIfPaused
 }) {
     const partSize = Number(shard.partSize || PART_SIZE_BYTES);
     const shardSize = Number(shard.sizeBytes);
@@ -287,6 +288,7 @@ async function uploadShardParts(localPath, shard, shardOffset, sha256Hex, {
     const completedParts = [];
     for (let start = 0; start < parts.length; start += SIGN_BATCH_SIZE) {
         if (signal?.aborted) fail("Subida cancelada.", "cancel");
+        await waitIfPaused?.();
         const batch = parts.slice(start, start + SIGN_BATCH_SIZE);
         onStep(`Fragmento ${shard.shardIndex}: firmando partes ${batch[0].partNumber}-${batch[batch.length - 1].partNumber} de ${totalParts}...`);
         const signed = await signUploadParts(shard.uploadId, batch.map((part) => ({
@@ -300,6 +302,7 @@ async function uploadShardParts(localPath, shard, shardOffset, sha256Hex, {
         );
 
         for (const part of batch) {
+            await waitIfPaused?.();
             const url = signedByNumber.get(part.partNumber);
             if (!url) fail(`El backend no firmó la parte ${part.partNumber} del fragmento ${shard.shardIndex}.`, "backend");
             const absoluteOffset = shardOffset + (part.partNumber - 1) * partSize;
@@ -345,7 +348,8 @@ export async function uploadPackage(localPath, {
     contentType = "application/zip",
     onProgress = () => {},
     onStep = () => {},
-    signal = null
+    signal = null,
+    waitIfPaused = null
 } = {}) {
     if (!isStorageConfigured()) {
         fail("Falta configurar VITE_STORAGE_WORKER_URL.", "configuración");
@@ -425,7 +429,8 @@ export async function uploadPackage(localPath, {
                     onStep,
                     signal: controller.signal,
                     progress,
-                    size
+                    size,
+                    waitIfPaused
                 });
                 shardOffset += Number(shard.sizeBytes);
             }
@@ -499,6 +504,7 @@ export async function uploadPackage(localPath, {
 
         for (let start = 0; start < parts.length; start += SIGN_BATCH_SIZE) {
             if (controller.signal.aborted) fail("Subida cancelada.", "cancel");
+            await waitIfPaused?.();
             const batch = parts.slice(start, start + SIGN_BATCH_SIZE);
             onStep(`Firmando partes ${batch[0].partNumber}-${batch[batch.length - 1].partNumber} de ${totalParts}...`);
             const signed = await signUploadParts(uploadId, batch.map((part) => ({
@@ -512,6 +518,7 @@ export async function uploadPackage(localPath, {
             );
 
             for (const part of batch) {
+                await waitIfPaused?.();
                 const url = signedByNumber.get(part.partNumber);
                 if (!url) fail(`El backend no firmó la parte ${part.partNumber}.`, "backend");
                 const { bytes, checksumBase64 } = await readLocalPart(

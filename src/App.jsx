@@ -64,6 +64,26 @@ const SETTINGS_STATE_KEYS = {
 // (p. ej. al conectar a otro servidor). Se persiste como mapa clave→px.
 const SCROLL_POSITIONS_KEY = "prisma-scroll-positions";
 const CONFIG_TAB_CHANGED_EVENT = "prisma-config-tab-changed";
+const TESTING_SEEN_KEY = "prisma-pcn-seen-testing";
+
+function readTestingSeen()
+{
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TESTING_SEEN_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTestingSeen(map)
+{
+  try {
+    localStorage.setItem(TESTING_SEEN_KEY, JSON.stringify(map));
+  } catch {
+    // sin almacenamiento: el aviso de novedades dura sólo esta sesión
+  }
+}
 
 function readScrollPositions()
 {
@@ -210,6 +230,7 @@ function AppContent({ userName, onNameChange })
   const { unseenCount } = useDownloads();
   const { uploads } = useUploads();
   const [pendingRequests, setPendingRequests] = useState(0);
+  const [testingNews, setTestingNews] = useState(0);
 
   useEffect(() => onSessionChange(() => setSession(getSession())), []);
 
@@ -244,6 +265,53 @@ function AppContent({ userName, onNameChange })
     window.addEventListener("prisma-pcn-badge-setting", onBadgeSetting);
     return () => window.removeEventListener("prisma-pcn-badge-setting", onBadgeSetting);
   }, []);
+
+  // Novedades de los mods que estás testeando: compara versión/updatedAt con lo
+  // visto. La primera carga sólo registra (no avisa) y el contador se limpia al
+  // abrir el PCN.
+  useEffect(() => {
+    if (!session?.token || !session?.username) {
+      setTestingNews(0);
+      return undefined;
+    }
+    let cancelled = false;
+    const load = () => {
+      fetch(`${CREATOR_API}/creator/projects?tester=${encodeURIComponent(session.username)}&viewer=${encodeURIComponent(session.username)}`, {
+        headers: { Authorization: `Bearer ${session.token}` }
+      })
+        .then((response) => (response.ok ? response.json() : []))
+        .then((rows) => {
+          if (cancelled || !Array.isArray(rows)) {
+            return;
+          }
+          const seen = readTestingSeen();
+          const firstRun = Object.keys(seen).length === 0;
+          const next = { ...seen };
+          let news = 0;
+          for (const project of rows) {
+            const stamp = `${project.version || ""}|${project.updatedAt || project.createdAt || ""}`;
+            if (!firstRun && seen[project.id] && seen[project.id] !== stamp) {
+              news += 1;
+            }
+            next[project.id] = stamp;
+          }
+          writeTestingSeen(next);
+          if (news > 0) {
+            setTestingNews((previous) => previous + news);
+          }
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [session?.token, session?.username]);
+
+  useEffect(() => {
+    if (activeTab === "creator") {
+      setTestingNews(0);
+    }
+  }, [activeTab]);
 
   // Carga la fuente elegida desde su ruta real y la registra; si falla, la
   // interfaz cae al stack por defecto sin romper nada.
@@ -308,6 +376,9 @@ function AppContent({ userName, onNameChange })
     ? (session.avatar || defaultAvatar)
     : (profilePicture || defaultAvatar);
   const roleText = roleLabel(activeRole);
+  // Badge del botón PCN: subidas activas + solicitudes + novedades de testing.
+  const activeUploadCount = uploads.filter((entry) => entry.status === "uploading" || entry.status === "saving").length;
+  const pcnBadgeCount = activeUploadCount + pendingRequests + testingNews;
 
   const authorizeDashboard = useCallback(async () => {
     if (!canOpenDashboard(activeRole)) {
@@ -543,10 +614,8 @@ function AppContent({ userName, onNameChange })
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10z" />
         </svg>
         {t("nav.creator")}
-        {settings.pcnBadgeNotifications && (uploads.filter((entry) => entry.status === "uploading" || entry.status === "saving").length + pendingRequests) > 0 && (
-          <span className="download-badge">
-            {uploads.filter((entry) => entry.status === "uploading" || entry.status === "saving").length + pendingRequests}
-          </span>
+        {settings.pcnBadgeNotifications && pcnBadgeCount > 0 && (
+          <span className="download-badge">{pcnBadgeCount}</span>
         )}
       </button>
     </div>
