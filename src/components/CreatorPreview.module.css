@@ -825,3 +825,15 @@
 .library-fields > div strong {
     text-align: center;
 }
+
+/* Vista de tarjeta: centrado vertical además del horizontal. */
+.library {
+    display: flex;
+    flex-direction: column;
+}
+
+.library-stage {
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+}

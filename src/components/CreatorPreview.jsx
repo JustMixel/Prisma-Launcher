@@ -814,7 +814,7 @@ function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entit
                             className={`${styles["switch-btn"]} ${tab === entry ? styles["switch-active"] : ""}`}
                             onClick={() => setTab(entry)}
                         >
-                            {entry === "Store" ? "Vista ModView" : entry === "Escritorio" ? "Vista escritorio" : "Vista biblioteca"}
+                            {entry === "Store" ? "Vista ModView" : entry === "Escritorio" ? "Vista escritorio" : "Vista de tarjeta"}
                         </button>
                     ))}
                 </div>
