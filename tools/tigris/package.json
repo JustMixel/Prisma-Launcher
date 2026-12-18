@@ -1,0 +1,12 @@
+{
+  "name": "prisma-tigris-agent",
+  "private": true,
+  "type": "module",
+  "description": "Agente local de aprovisionamiento de cuentas Tigris (mapeo y automatización).",
+  "scripts": {
+    "probe": "node probe-console.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.1"
+  }
+}

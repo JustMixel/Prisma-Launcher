@@ -1,0 +1,18 @@
+{
+  "targetAccounts": 5,
+  "concurrency": 1,
+  "tempMail": {
+    "provider": "temp.tf"
+  },
+  "captcha": {
+    "provider": "",
+    "apiKeyEnv": "CAPTCHA_API_KEY"
+  },
+  "bucket": {
+    "prefix": "prisma-mods-",
+    "capacityBytes": 5000000000
+  },
+  "storage": {
+    "credentialsFile": "%APPDATA%\\.prisma\\tigris-accounts.json"
+  }
+}
