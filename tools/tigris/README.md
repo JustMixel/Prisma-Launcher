@@ -15,6 +15,16 @@ credenciales NO se guardan en el repo.
 | Alternativas | Google, GitHub, Fly.io | botones del login/registro |
 | Verificación | correo de Auth0 | buzón temporal con enlace de confirmación |
 | Consola | `console.storage.dev` | organización → bucket → access keys |
+| Bucket | `/to_<org>/buckets` → «Create bucket» | creado `prisma-mods-1797583543` |
+| Access key | `/to_<org>/accesskeys` → «Create new access key» | key `tid_qYtx…` guardada en el almacén |
+| Permisos | `/to_<org>/iampolicy` → «Create new IAM policy» → vincular a la key | policy `s3:*` sobre el bucket; verificación S3 OK |
+
+### Verificación real (18/12)
+
+Con las credenciales guardadas: `PutObject` + `HeadObject` + `DeleteObject` contra
+`https://t3.storage.dev` → **OK** (`bucket=prisma-mods-1797583543 bytes=19`).
+Sin la policy vinculada la misma key daba `AccessDenied`, por eso el flujo del
+agente incluye crear y vincular la policy antes de verificar.
 
 ### Bloqueo conocido
 
