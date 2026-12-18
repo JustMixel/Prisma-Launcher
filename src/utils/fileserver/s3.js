@@ -156,7 +156,8 @@ export async function getLocalFileSize(path) {
 }
 
 export async function readLocalChunk(path, offset, length) {
-    const base64 = await invoke("read_file_chunk", { path, offset, length });
+    // El comando Rust recibe `len`: Tauri no traduce `length` a `len`.
+    const base64 = await invoke("read_file_chunk", { path, offset, len: length });
     return base64ToBytes(base64);
 }
 

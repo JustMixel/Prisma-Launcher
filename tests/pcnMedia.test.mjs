@@ -432,6 +432,10 @@ record("una subida cerrada con el launcher se reanuda al abrir",
     && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint?.({")
     && source("../src/utils/fileserver/storageManager.js").includes("completedNumbers.has(part.partNumber)"));
 
+record("la lectura de chunks usa el nombre de argumento que espera Rust",
+    source("../src/utils/fileserver/s3.js").includes('invoke("read_file_chunk", { path, offset, len: length })')
+    && source("../src-tauri/src/lib.rs").includes("fn read_file_chunk(path: &str, offset: u64, len: u64)"));
+
 record("una subida fallida se puede reintentar, editar o eliminar",
     source("../src/utils/fileserver/storageManager.js").includes("resume = null,")
     && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint = null")
