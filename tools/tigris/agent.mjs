@@ -20,7 +20,6 @@ const localRequire = createRequire(import.meta.url);
 const { IAMClient, CreatePolicyCommand, AttachUserPolicyCommand, CreateAccessKeyCommand } = localRequire("@aws-sdk/client-iam");
 
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-const MAIL_QUERY = "providers=outlook%2Chotmail%2Cgmail%2Chigh.edu.pl&dot=1&plus=1";
 const MAIL_API = "https://temp.tf/api";
 const CONSOLE = "https://console.storage.dev";
 
@@ -37,33 +36,117 @@ const workerEnabled = args["no-worker"] !== "true" && Boolean(config.worker?.ena
 const log = (line) => console.log(`[agent] ${line}`);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function newMailbox() {
-    const response = await fetch(`${MAIL_API}/account?${MAIL_QUERY}`);
-    const data = await response.json();
-    if (!data.email) throw new Error("temp.tf no devolvió un buzón");
-    return data.email;
+async function createTempTfMailbox() {
+    // hotmail quedó fuera por defecto: la verificación de Auth0 no llega ahí
+    // (observado en varias corridas) mientras outlook sí la entrega.
+    const providers = (config.tempMail?.providers || ["outlook.com", "gmail.com", "high.edu.pl"]).join(",");
+    const response = await fetch(`${MAIL_API}/account?providers=${encodeURIComponent(providers)}&dot=1&plus=1`);
+    const data = await response.json().catch(() => ({}));
+    return data.email ? { provider: "temp.tf", email: data.email } : null;
 }
 
-async function fetchMessages(email) {
+// mail.tm: API pública con cuenta propia; sirve cuando temp.tf agota su pool.
+async function createMailTmMailbox() {
+    const domainsResponse = await fetch("https://api.mail.tm/domains?page=1");
+    const domains = await domainsResponse.json().catch(() => ({}));
+    const domain = (domains["hydra:member"] || [])[0]?.domain;
+    if (!domain) return null;
+    const address = `prisma${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@${domain}`;
+    const password = crypto.randomUUID();
+    const created = await fetch("https://api.mail.tm/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, password })
+    });
+    if (!created.ok) return null;
+    const tokenResponse = await fetch("https://api.mail.tm/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address, password })
+    });
+    const auth = await tokenResponse.json().catch(() => ({}));
+    return auth.token ? { provider: "mail.tm", email: address, token: auth.token, password } : null;
+}
+
+async function newMailbox() {
+    const order = config.tempMail?.order || ["temp.tf", "guerrillamail"];
+    for (const provider of order) {
+        const mailbox = provider === "guerrillamail"
+            ? await createGuerrillaMailMailbox()
+            : await createTempTfMailbox();
+        if (mailbox) {
+            log(`buzón ${mailbox.provider}: ${mailbox.email}`);
+            return mailbox;
+        }
+        log(`buzón ${provider} sin disponibilidad, siguiente`);
+    }
+    throw new Error("no hay buzones disponibles en ningún proveedor");
+}
+
+// Guerrilla Mail: API pública sin cuenta; sirve como respaldo cuando temp.tf
+// agota su pool (Auth0 puede aceptarlo o no según el dominio).
+async function createGuerrillaMailMailbox() {
+    const response = await fetch("https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=es");
+    const data = await response.json().catch(() => ({}));
+    if (!data.email_addr || !data.sid_token) return null;
+    return { provider: "guerrillamail", email: data.email_addr, token: data.sid_token };
+}
+
+// Mensajes (resumidos) del buzón, según su proveedor.
+async function fetchMessages(mailbox) {
+    if (mailbox.provider === "guerrillamail") {
+        const response = await fetch(`https://api.guerrillamail.com/ajax.php?f=get_email_list&offset=0&sid_token=${mailbox.token}`);
+        const data = await response.json().catch(() => ({}));
+        return (data.list || []).map((message) => ({ ...message, provider: "guerrillamail" }));
+    }
+    if (mailbox.provider === "mail.tm") {
+        const response = await fetch("https://api.mail.tm/messages", { headers: { Authorization: `Bearer ${mailbox.token}` } });
+        const data = await response.json().catch(() => ({}));
+        return (data["hydra:member"] || []).map((message) => ({ ...message, provider: "mail.tm" }));
+    }
     const response = await fetch(`${MAIL_API}/check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, wait: false })
+        body: JSON.stringify({ email: mailbox.email, wait: false })
     });
     if (!response.ok) throw new Error(`buzón: HTTP ${response.status}`);
-    return response.json();
+    const data = await response.json();
+    return Array.isArray(data.data) ? data.data : [];
 }
 
-async function waitForVerificationLink(email, timeoutMs = 180000) {
+// mail.tm no trae el cuerpo en el listado: se lee el detalle de cada mensaje.
+async function messageBlob(mailbox, message) {
+    if (mailbox.provider === "guerrillamail") {
+        const response = await fetch(`https://api.guerrillamail.com/ajax.php?f=fetch_email&sid_token=${mailbox.token}&email_id=${message.mail_id}`);
+        const detail = await response.json().catch(() => ({}));
+        return String(detail.mail_body || "");
+    }
+    if (mailbox.provider !== "mail.tm") {
+        return JSON.stringify(message);
+    }
+    const response = await fetch(`https://api.mail.tm/messages/${message.id}`, { headers: { Authorization: `Bearer ${mailbox.token}` } });
+    const detail = await response.json().catch(() => ({}));
+    return `${detail.text || ""}\n${detail.html || ""}`;
+}
+
+async function waitForVerificationLink(page, mailbox, timeoutMs = 300000) {
     const deadline = Date.now() + timeoutMs;
+    const started = Date.now();
+    let resent = false;
     while (Date.now() < deadline) {
-        const inbox = await fetchMessages(email).catch(() => ({ data: [] }));
-        for (const message of Array.isArray(inbox.data) ? inbox.data : []) {
-            const blob = JSON.stringify(message);
+        const messages = await fetchMessages(mailbox).catch(() => []);
+        for (const message of messages) {
+            const blob = await messageBlob(mailbox, message);
             const match = blob.match(/https:\/\/[^"\\\s<>]*ticket=[^"\\\s<>&]+/i);
             if (match) return match[0].replace(/\\u0026/g, "&").replace(/&amp;/g, "&");
         }
-        await wait(4000);
+        // Si el correo tarda, se pide un reenvío una vez desde la propia página.
+        if (!resent && Date.now() - started > 60000) {
+            resent = true;
+            await page.getByRole("button", { name: /resend verification/i }).first().click({ timeout: 5000 }).catch(() => {});
+            log(`reenvío del correo de verificación solicitado para ${mailbox.email}`);
+        }
+        await wait(3000);
     }
     throw new Error("no llegó el correo de verificación");
 }
@@ -148,27 +231,48 @@ async function provisionAccount(index) {
     let account = null;
     let storageReady = false;
     try {
-        const email = await newMailbox();
+        const mailbox = await newMailbox();
+        const email = mailbox.email;
         const password = `Px${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}!9`;
-        account = { email, password, status: "pending-signup", createdAt: new Date().toISOString() };
+        account = {
+            email,
+            password,
+            mailboxProvider: mailbox.provider,
+            mailboxPassword: mailbox.password || null,
+            status: "pending-signup",
+            createdAt: new Date().toISOString()
+        };
         saveAccount(account);
         log(`cuenta ${index}: ${email}`);
 
-        await page.goto(CONSOLE, { waitUntil: "domcontentloaded", timeout: 60000 });
-        await page.waitForTimeout(3500);
-        await page.getByRole("link", { name: /sign up/i }).first().click({ timeout: 15000 });
-        await page.waitForTimeout(2500);
-        await page.getByRole("button", { name: /sign up with email/i }).first().click({ timeout: 15000 });
-        await page.waitForTimeout(2000);
-        await page.locator("#email").fill(email);
-        await page.locator("#password").fill(password);
-        if (!(await waitTurnstile(page))) throw new Error("Turnstile no emitió token");
+        let turnstileToken = "";
+        for (let attempt = 1; attempt <= 3 && !turnstileToken; attempt += 1) {
+            await page.goto(CONSOLE, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(3500);
+            await page.getByRole("link", { name: /sign up/i }).first().click({ timeout: 15000 });
+            await page.waitForTimeout(2500);
+            await page.getByRole("button", { name: /sign up with email/i }).first().click({ timeout: 15000 });
+            await page.waitForTimeout(2000);
+            await page.locator("#email").fill(email);
+            await page.locator("#password").fill(password);
+            turnstileToken = await waitTurnstile(page, 60000);
+            if (!turnstileToken) {
+                log(`cuenta ${index}: Turnstile sin token (intento ${attempt}/3)`);
+            }
+        }
+        if (!turnstileToken) throw new Error("Turnstile no emitió token tras 3 intentos");
         await page.getByRole("button", { name: /create account/i }).first().click({ timeout: 15000 });
         await page.waitForTimeout(5000);
+        const signupText = await page.locator("body").innerText().catch(() => "");
+        if (!/verifyemail/i.test(page.url()) && /too many|rate limit|demasiad/i.test(signupText)) {
+            const limitError = new Error("rate limit de alta por IP");
+            limitError.rateLimited = true;
+            throw limitError;
+        }
         markAccount(email, { status: "pending-verification" });
         log(`cuenta ${index}: registrada, esperando verificación`);
 
-        const verifyLink = await waitForVerificationLink(email);
+        const verifyLink = await waitForVerificationLink(page, mailbox);
         await page.goto(verifyLink, { waitUntil: "domcontentloaded", timeout: 60000 });
         await page.waitForTimeout(6000);
         if (!/console\.storage\.dev/.test(page.url())) {
@@ -179,16 +283,26 @@ async function provisionAccount(index) {
         const base = new URL(page.url()).pathname.split("/").slice(0, 2).join("/");
         const bucket = `${config.bucket?.prefix || "prisma-mods-"}${Math.floor(Date.now() / 1000)}`;
 
-        // Access key (con re-login si la sesión de la consola se perdió)
-        await page.goto(`${CONSOLE}${base}/accesskeys`, { waitUntil: "domcontentloaded" });
-        await page.waitForTimeout(2500);
-        if (/auth\./.test(page.url())) {
-            log(`cuenta ${index}: sesión de consola perdida, re-login`);
-            await loginToConsole(page, account);
+        // Access key (reintenta la navegación si la consola aún no pintó el botón)
+        let createKeyButton = page.getByRole("button", { name: /create new access key/i }).first();
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
             await page.goto(`${CONSOLE}${base}/accesskeys`, { waitUntil: "domcontentloaded" });
-            await page.waitForTimeout(2500);
+            await page.waitForTimeout(3000);
+            if (/auth\./.test(page.url())) {
+                log(`cuenta ${index}: sesión de consola perdida, re-login`);
+                await loginToConsole(page, account);
+                continue;
+            }
+            createKeyButton = page.getByRole("button", { name: /create new access key/i }).first();
+            if (await createKeyButton.count().catch(() => 0)) {
+                break;
+            }
+            log(`cuenta ${index}: access key aún no visible (intento ${attempt}/3)`);
+            if (attempt === 3) {
+                const consoleText = await page.locator("body").innerText().catch(() => "");
+                log(`cuenta ${index}: estado de /accesskeys: ${consoleText.replace(/\s+/g, " ").slice(0, 300)}`);
+            }
         }
-        const createKeyButton = page.getByRole("button", { name: /create new access key/i }).first();
         await createKeyButton.waitFor({ timeout: 20000 });
         await createKeyButton.click();
         await page.waitForTimeout(2500);
@@ -258,13 +372,16 @@ async function provisionAccount(index) {
         }
         return { ok: true, account };
     } catch (error) {
+        const rateLimited = error.rateLimited === true;
         if (account) {
-            markAccount(account.email, storageReady
-                ? { workerError: error.message, lastError: error.message }
-                : { status: "failed", lastError: error.message });
+            markAccount(account.email, rateLimited
+                ? { status: "rate-limited", lastError: error.message }
+                : storageReady
+                    ? { workerError: error.message, lastError: error.message }
+                    : { status: "failed", lastError: error.message });
         }
         log(`cuenta ${index}: ERROR ${error.message}`);
-        return { ok: false, error };
+        return { ok: false, error, rateLimited };
     } finally {
         await browser.close().catch(() => {});
     }
@@ -274,6 +391,10 @@ const results = [];
 for (let index = 1; index <= targetAccounts; index += 1) {
     const result = await provisionAccount(index);
     results.push(result);
+    if (result.rateLimited) {
+        log("rate limit de IP: se detiene la corrida; reintenta más tarde o configura proxies");
+        break;
+    }
     if (!result.ok && index < targetAccounts) {
         await wait(15000);
     }

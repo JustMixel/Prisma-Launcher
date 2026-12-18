@@ -2,7 +2,15 @@
   "targetAccounts": 5,
   "concurrency": 1,
   "tempMail": {
-    "provider": "temp.tf"
+    "provider": "temp.tf",
+    "providers": [
+      "outlook.com",
+      "gmail.com"
+    ],
+    "order": [
+      "temp.tf",
+      "guerrillamail"
+    ]
   },
   "captcha": {
     "provider": "",
