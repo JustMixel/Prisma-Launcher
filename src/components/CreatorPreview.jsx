@@ -104,12 +104,15 @@ function CountdownBadge({ countdown, className })
     return <span className={className}>Lanzamiento en {countdown}</span>;
 }
 
-function StorePreview({ form, assets, screenshots, videos, countdown, entityName, entityAvatar, onAssetClick, onDescriptionChange, onTrailerChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo })
+function StorePreview({ form, assets, screenshots, videos, countdown, entityName, entityAvatar, onAssetClick, onDescriptionChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo, onReorderScreenshots, onReorderVideos })
 {
     const [activeTab, setActiveTab] = useState("Info");
     const [editingDescription, setEditingDescription] = useState(false);
     const [videoDraft, setVideoDraft] = useState("");
+    const [videoInputOpen, setVideoInputOpen] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [draggedMedia, setDraggedMedia] = useState(null);
+    const mediaDragRef = useRef(null);
 
     const bannerSource = assets.banner || form.cover || testCrop;
     // Mismo instante que se guarda: la hora de pared se interpreta en la zona elegida.
@@ -127,6 +130,56 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
         }
         onAddVideo(url);
         setVideoDraft("");
+        setVideoInputOpen(false);
+    }
+
+    // Arrastre de tiles en el preview, igual que en Subir Mod: umbral de 6px,
+    // reordenamiento en la lista real y sin imágenes fantasma.
+    function beginMediaDrag(event, kind, index) {
+        if (event.button !== 0 || event.target.closest("button")) {
+            return;
+        }
+        event.preventDefault();
+        mediaDragRef.current = { kind, index, startX: event.clientX, startY: event.clientY, active: false };
+        window.addEventListener("pointermove", handleMediaDragMove);
+        window.addEventListener("pointerup", handleMediaDragEnd);
+    }
+
+    function handleMediaDragMove(event) {
+        const drag = mediaDragRef.current;
+        if (!drag) {
+            return;
+        }
+        if (!drag.active) {
+            if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
+                return;
+            }
+            drag.active = true;
+        }
+        setDraggedMedia({ kind: drag.kind, index: drag.index });
+        const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-preview-media]");
+        if (!target) {
+            return;
+        }
+        const [kind, rawIndex] = String(target.dataset.previewMedia || "").split(":");
+        const overIndex = Number(rawIndex);
+        if (kind !== drag.kind || !Number.isInteger(overIndex) || overIndex === drag.index) {
+            return;
+        }
+        if (drag.kind === "shot") {
+            onReorderScreenshots?.(drag.index, overIndex);
+        } else {
+            onReorderVideos?.(drag.index, overIndex);
+        }
+        drag.index = overIndex;
+        setDraggedMedia({ kind: drag.kind, index: overIndex });
+    }
+
+    function handleMediaDragEnd() {
+        window.removeEventListener("pointermove", handleMediaDragMove);
+        window.removeEventListener("pointerup", handleMediaDragEnd);
+        mediaDragRef.current = null;
+        setDraggedMedia(null);
     }
 
     return (
@@ -215,18 +268,25 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                 <div className={styles["media-field"]}>
                                     <div className={styles["media-head"]}>
                                         <span>Galería de screenshots</span>
-                                        <button type="button" className={styles["inline-action"]} onClick={onAddScreenshot}>+ Agregar imagen</button>
                                     </div>
-                                    {screenshots.length > 0 ? (
-                                        <div className={styles["media-grid"]}>
-                                            {screenshots.map((shot, index) => (
-                                                <div className={styles["media-thumb"]} key={`${shot.src.slice(-20)}-${index}`}>
-                                                    <img src={shot.src} alt={shot.name || `Imagen ${index + 1}`} />
-                                                    <button type="button" onClick={() => onRemoveScreenshot(index)} aria-label={`Quitar imagen ${index + 1}`}>✕</button>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : (
+                                    <div className={styles["media-grid"]}>
+                                        {screenshots.map((shot, index) => (
+                                            <div
+                                                className={`${styles["media-thumb"]} ${draggedMedia?.kind === "shot" && draggedMedia.index === index ? styles["media-thumb-dragging"] : ""}`}
+                                                key={`${shot.src.slice(-20)}-${index}`}
+                                                data-preview-media={`shot:${index}`}
+                                                onPointerDown={(event) => beginMediaDrag(event, "shot", index)}
+                                            >
+                                                <img src={shot.src} alt={shot.name || `Imagen ${index + 1}`} draggable={false} />
+                                                <span className={styles["media-index"]}>{index + 1}</span>
+                                                <button type="button" onClick={() => onRemoveScreenshot(index)} aria-label={`Quitar imagen ${index + 1}`}>✕</button>
+                                            </div>
+                                        ))}
+                                        <button type="button" className={styles["media-add"]} onClick={onAddScreenshot}>
+                                            +
+                                        </button>
+                                    </div>
+                                    {screenshots.length === 0 && (
                                         <p className={styles["empty"]}>Sin imágenes enlazadas.</p>
                                     )}
                                 </div>
@@ -234,28 +294,41 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                 <div className={styles["media-field"]}>
                                     <div className={styles["media-head"]}>
                                         <span>Videos</span>
-                                        <button type="button" className={styles["inline-action"]} onClick={addVideo}>+ Agregar</button>
                                     </div>
-                                    <input
-                                        type="url"
-                                        value={videoDraft}
-                                        onChange={(event) => setVideoDraft(event.target.value)}
-                                        onKeyDown={(event) => { if (event.key === "Enter") addVideo(); }}
-                                        placeholder="Pega una URL y presiona Agregar"
-                                    />
-                                    {videos.length > 0 && (
-                                        <div className={styles["media-grid"]}>
-                                            {videos.map((video, index) => {
-                                                const thumb = videoThumbnail(video);
-                                                return (
-                                                    <div className={styles["media-thumb"]} key={`${video}-${index}`} title={video}>
-                                                        {thumb
-                                                            ? <img src={thumb} alt="" />
-                                                            : <span className={styles["media-url"]}>{video}</span>}
-                                                        <button type="button" onClick={() => onRemoveVideo(index)} aria-label={`Quitar video ${index + 1}`}>✕</button>
-                                                    </div>
-                                                );
-                                            })}
+                                    <div className={styles["media-grid"]}>
+                                        {videos.map((video, index) => {
+                                            const thumb = videoThumbnail(video);
+                                            return (
+                                                <div
+                                                    className={`${styles["media-thumb"]} ${draggedMedia?.kind === "video" && draggedMedia.index === index ? styles["media-thumb-dragging"] : ""}`}
+                                                    key={`${video}-${index}`}
+                                                    title={video}
+                                                    data-preview-media={`video:${index}`}
+                                                    onPointerDown={(event) => beginMediaDrag(event, "video", index)}
+                                                >
+                                                    {thumb
+                                                        ? <img src={thumb} alt="" draggable={false} />
+                                                        : <span className={styles["media-url"]}>{video}</span>}
+                                                    <span className={styles["media-index"]}>{index + 1}</span>
+                                                    <button type="button" onClick={() => onRemoveVideo(index)} aria-label={`Quitar video ${index + 1}`}>✕</button>
+                                                </div>
+                                            );
+                                        })}
+                                        <button type="button" className={styles["media-add"]} onClick={() => setVideoInputOpen(true)}>
+                                            +
+                                        </button>
+                                    </div>
+                                    {videoInputOpen && (
+                                        <div className={styles["media-video-row"]}>
+                                            <input
+                                                type="url"
+                                                value={videoDraft}
+                                                onChange={(event) => setVideoDraft(event.target.value)}
+                                                onKeyDown={(event) => { if (event.key === "Enter") addVideo(); }}
+                                                placeholder="https://youtube.com/..."
+                                            />
+                                            <button type="button" className={styles["inline-action"]} onClick={addVideo}>Agregar</button>
+                                            <button type="button" className={styles["inline-action"]} onClick={() => { setVideoInputOpen(false); setVideoDraft(""); }}>Cancelar</button>
                                         </div>
                                     )}
                                 </div>
@@ -717,7 +790,7 @@ function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onA
     );
 }
 
-function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entityName, entityAvatar, onExit, onAssetClick, onShadowColorChange, onDescriptionChange, onTrailerChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo })
+function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entityName, entityAvatar, onExit, onAssetClick, onShadowColorChange, onDescriptionChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo, onReorderScreenshots, onReorderVideos })
 {
     const [tab, setTab] = useState("Store");
     const countdownVisible = form.releaseMode !== undefined && form.releaseMode !== "scheduled"
@@ -760,11 +833,12 @@ function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entit
                         entityAvatar={entityAvatar}
                         onAssetClick={onAssetClick}
                         onDescriptionChange={onDescriptionChange}
-                        onTrailerChange={onTrailerChange}
                         onAddScreenshot={onAddScreenshot}
                         onRemoveScreenshot={onRemoveScreenshot}
                         onAddVideo={onAddVideo}
                         onRemoveVideo={onRemoveVideo}
+                        onReorderScreenshots={onReorderScreenshots}
+                        onReorderVideos={onReorderVideos}
                     />
                 )}
                 {tab === "Escritorio" && (

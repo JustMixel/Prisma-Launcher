@@ -2778,7 +2778,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         onAssetClick={(key) => setAssetDialog(key)}
                         onShadowColorChange={(shadowColor) => setAssets((previous) => ({ ...previous, shadowColor }))}
                         onDescriptionChange={(description) => setForm((previous) => ({ ...previous, description }))}
-                        onTrailerChange={(trailer) => setAssets((previous) => ({ ...previous, trailer }))}
                         onAddScreenshot={() => setShotsDialog(true)}
                         onRemoveScreenshot={removeShot}
                         onAddVideo={(url) => setForm((previous) => ({ ...previous, videos: [...previous.videos, url] }))}
@@ -2786,6 +2785,18 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             ...previous,
                             videos: previous.videos.filter((_, videoIndex) => videoIndex !== index)
                         }))}
+                        onReorderScreenshots={(from, to) => setScreenshots((previous) => {
+                            const next = [...previous];
+                            const [moved] = next.splice(from, 1);
+                            next.splice(to, 0, moved);
+                            return next;
+                        })}
+                        onReorderVideos={(from, to) => setForm((previous) => {
+                            const next = [...previous.videos];
+                            const [moved] = next.splice(from, 1);
+                            next.splice(to, 0, moved);
+                            return { ...previous, videos: next };
+                        })}
                     />
                 )}
 

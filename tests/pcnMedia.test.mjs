@@ -385,6 +385,14 @@ record("Subir Mod arrastra capturas y videos con el mismo mecanismo y tile de al
     && creator.includes("data-video-index={index}")
     && (creator.match(/styles\["shot-add"\]/g) || []).length === 2);
 
+record("el preview de media replica el arrastre y las tiles de alta de Subir Mod",
+    creator.includes("onReorderScreenshots")
+    && creator.includes("onReorderVideos")
+    && source("../src/components/CreatorPreview.jsx").includes('beginMediaDrag(event, "shot", index)')
+    && source("../src/components/CreatorPreview.jsx").includes('beginMediaDrag(event, "video", index)')
+    && source("../src/components/CreatorPreview.jsx").includes("data-preview-media")
+    && (source("../src/components/CreatorPreview.jsx").match(/styles\["media-add"\]/g) || []).length === 2);
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);
