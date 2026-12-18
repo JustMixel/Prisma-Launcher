@@ -2627,3 +2627,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Unauthorized:** era la sesión guardada sin token (resto del backend mock); el gate de autorización no se tocó. Se agregó el mensaje claro para `unauthorized` en `creatorApi.js`.
 - **Contratos:** nuevo `tests/catalogOwnership.test.mjs` (asignación por productor, columna nullable + reasignación, mensaje de sesión vencida).
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 259. small_notes §4: Library con portada real e «Ignorar actualización» por versión (17/12)
+
+- **§4.1 Portada:** no había ningún placeholder.co en el código: `LibraryCard` ya prioriza `overrides.cover`/`item.cover` del manifiesto y cae en el SVG local `generic-landscape.svg`. Se agregó `onError` para que una portada externa rota caiga al fallback local en vez de quedar rota.
+- **§4.2 Ignorar actualización:** tabla `ignored_mod_updates` (migración 021) con clave única por `server_id, user_id, mod_key, mod_version` y FKs en cascada; rutas GET/POST/DELETE `/api/library/ignored-updates` con sesión. `mod_key` = `originKey` del reino de origen o `baseUrl#modId` del reino conectado; la versión ignorada se guarda aparte, así una versión nueva vuelve a mostrar el badge. Menú contextual en la card (ignorar / dejar de ignorar) y la preferencia persiste entre arranques.
+- **Contratos:** `tests/ignoredUpdates.test.mjs` (clave única, rutas reversibles, filtrado por origen y versión).
+- **Verificación:** migración 021 aplicada en TiDB; `npm test` completo ✅ (exit 0) y `npm run build` ✅.

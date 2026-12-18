@@ -5,11 +5,13 @@ import ModSearchBar from "./ModSearchBar.jsx";
 import AddLocalMod from "./AddLocalMod.jsx";
 import RedeemProject from "./RedeemProject.jsx";
 import ModPlayView from "./ModPlayView.jsx";
+import ContextMenu from "./ContextMenu.jsx";
 import { useDownloads } from "../context/DownloadsContext.jsx";
 import { useModSearch } from "../hooks/useModSearch.js";
 import { getSession } from "../utils/session.js";
 import { CREATOR_API } from "../utils/creatorApi.js";
-import { fetchOriginUpdates, originOf, resolveUpdateState } from "../utils/modOrigin.js";
+import { fetchOriginUpdates, originKey, originOf, resolveUpdateState } from "../utils/modOrigin.js";
+import { fetchIgnoredUpdates, ignoreUpdate, ignoredUpdateKey, unignoreUpdate, updateIdentity } from "../utils/ignoredUpdates.js";
 import { useServerConnection } from "../hooks/useServerConnection.js";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { setModAssetInStore } from "../utils/modAssetsStore.js";
@@ -37,6 +39,9 @@ function Library()
     const [selectedId, setSelectedId] = useState(null);
     const [showPlaytime, setShowPlaytime] = useState(readPlaytimeVisible);
     const [originData, setOriginData] = useState(() => ({ updates: new Map(), statuses: new Map() }));
+    // Versiones ignoradas por el usuario (§4.2) y menú contextual de la card.
+    const [ignoredUpdates, setIgnoredUpdates] = useState(() => new Set());
+    const [updateMenu, setUpdateMenu] = useState(null);
     const { servers, activeServer, connectTo } = useServerConnection();
     const mergedLibraryRef = useRef([]);
     const session = getSession();
@@ -159,7 +164,11 @@ function Library()
         };
     }, [originsSignature, activeServer.baseUrl]);
 
-    function resolveFor(item) {
+    function modKeyFor(item, origin) {
+        return origin ? originKey(origin) : `${activeServer.baseUrl}#${item.id}`;
+    }
+
+    function rawResolveFor(item) {
         const origin = originOf(item);
         return resolveUpdateState({
             item,
@@ -171,6 +180,50 @@ function Library()
         });
     }
 
+    function isIgnored(item, resolved) {
+        const identity = updateIdentity(resolved?.update);
+        return Boolean(identity)
+            && ignoredUpdates.has(ignoredUpdateKey(modKeyFor(item, resolved.origin), identity));
+    }
+
+    // La actualización ignorada para esa versión no muestra badge; si se
+    // publica otra versión, vuelve sola (§4.2).
+    function resolveFor(item) {
+        const resolved = rawResolveFor(item);
+        return isIgnored(item, resolved) ? { ...resolved, update: null } : resolved;
+    }
+
+    async function toggleIgnore(item, update) {
+        if (!session?.token) {
+            return;
+        }
+        const version = updateIdentity(update);
+        if (!version) {
+            return;
+        }
+        const modKey = modKeyFor(item, originOf(item));
+        const key = ignoredUpdateKey(modKey, version);
+        const wasIgnored = ignoredUpdates.has(key);
+        try {
+            if (wasIgnored) {
+                await unignoreUpdate(modKey, version);
+            } else {
+                await ignoreUpdate(modKey, version);
+            }
+            setIgnoredUpdates((previous) => {
+                const next = new Set(previous);
+                if (wasIgnored) {
+                    next.delete(key);
+                } else {
+                    next.add(key);
+                }
+                return next;
+            });
+        } catch (error) {
+            console.error("No se pudo guardar la preferencia de actualización:", error);
+        }
+    }
+
     function handleSwitchToOrigin(origin) {
         const target = servers.find((server) => server.baseUrl === origin?.baseUrl);
         if (!target) {
@@ -179,6 +232,21 @@ function Library()
         connectTo(target);
         setTimeout(() => window.location.reload(), 500);
     }
+
+    useEffect(() => {
+        if (!session?.token) {
+            return undefined;
+        }
+        let cancelled = false;
+        fetchIgnoredUpdates()
+            .then((set) => {
+                if (!cancelled) {
+                    setIgnoredUpdates(set);
+                }
+            })
+            .catch(() => {});
+        return () => { cancelled = true; };
+    }, [session?.token]);
 
     const search = useModSearch(mergedLibrary, {
         getName: (item) => item.name,
@@ -232,6 +300,8 @@ function Library()
     const suggestions = [...new Set(mergedLibrary.flatMap((item) => [item.name, item.publisher, item.producer]).filter(Boolean))];
     const selectedMod = mergedLibrary.find((item) => String(item.id) === String(selectedId)) || null;
     const selectedResolved = selectedMod ? resolveFor(selectedMod) : null;
+    const updateMenuResolved = updateMenu ? rawResolveFor(updateMenu.item) : null;
+    const updateMenuIgnored = updateMenu ? isIgnored(updateMenu.item, updateMenuResolved) : false;
 
     if (selectedMod) {
         return (
@@ -290,6 +360,10 @@ function Library()
                                 tokens={tokens}
                                 showPlaytime={showPlaytime}
                                 onClick={() => setSelectedId(item.id)}
+                                onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    setUpdateMenu({ x: event.clientX, y: event.clientY, item });
+                                }}
                             />
                         );
                     })}
@@ -302,6 +376,21 @@ function Library()
                             : t("library.empty")}
                     </p>
                 </div>
+            )}
+
+            {updateMenu && session?.token && updateMenuResolved?.update && (
+                <ContextMenu
+                    x={updateMenu.x}
+                    y={updateMenu.y}
+                    onClose={() => setUpdateMenu(null)}
+                    items={[{
+                        key: "ignore-update",
+                        label: updateMenuIgnored
+                            ? t("library.unignoreUpdate")
+                            : t("library.ignoreUpdate", { version: updateIdentity(updateMenuResolved.update) }),
+                        onClick: () => toggleIgnore(updateMenu.item, updateMenuResolved.update)
+                    }]}
+                />
             )}
         </div>
     );

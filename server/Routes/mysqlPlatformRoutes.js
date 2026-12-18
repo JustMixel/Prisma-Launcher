@@ -1,6 +1,7 @@
 import express from 'express';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { query } from '../db/mysql/pool.js';
 import { getInstanceInfo, setInstanceInfo } from '../services/instanceInfo.js';
 import { sessionAuth, requireSession, isPrivilegedRole } from '../utils/sessionAuth.js';
 
@@ -83,6 +84,47 @@ export default function createMysqlPlatformRouter(getTenant) {
 
     router.get('/languages', tenant, (req, res) => {
         res.json([...LANGUAGES].sort((a, b) => a.localeCompare(b, 'es')));
+    });
+
+    // «Ignorar actualización» (§4.2 small_notes): preferencia del usuario por
+    // mod (clave con reino de origen) y versión. El INSERT IGNORE con la clave
+    // única evita duplicados por condiciones de carrera.
+    function cleanIgnoredEntry(body) {
+        const modKey = typeof body?.modKey === 'string' ? body.modKey.trim().slice(0, 255) : '';
+        const version = typeof body?.version === 'string' ? body.version.trim().slice(0, 80) : '';
+        return modKey && version ? { modKey, version } : null;
+    }
+
+    router.get('/library/ignored-updates', tenant, authenticate, requireSession, async (req, res) => {
+        const rows = await query(
+            'SELECT mod_key, mod_version FROM ignored_mod_updates WHERE server_id = ? AND user_id = ?',
+            [req.tenant.id, req.sessionUser.id]
+        );
+        return res.json(rows.map((row) => ({ modKey: row.mod_key, version: row.mod_version })));
+    });
+
+    router.post('/library/ignored-updates', tenant, authenticate, requireSession, async (req, res) => {
+        const entry = cleanIgnoredEntry(req.body);
+        if (!entry) {
+            return res.status(400).json({ error: 'missing_fields' });
+        }
+        await query(
+            'INSERT IGNORE INTO ignored_mod_updates (server_id, user_id, mod_key, mod_version) VALUES (?, ?, ?, ?)',
+            [req.tenant.id, req.sessionUser.id, entry.modKey, entry.version]
+        );
+        return res.status(201).json({ ok: true });
+    });
+
+    router.delete('/library/ignored-updates', tenant, authenticate, requireSession, async (req, res) => {
+        const entry = cleanIgnoredEntry(req.body);
+        if (!entry) {
+            return res.status(400).json({ error: 'missing_fields' });
+        }
+        await query(
+            'DELETE FROM ignored_mod_updates WHERE server_id = ? AND user_id = ? AND mod_key = ? AND mod_version = ?',
+            [req.tenant.id, req.sessionUser.id, entry.modKey, entry.version]
+        );
+        return res.json({ ok: true });
     });
 
     return router;
