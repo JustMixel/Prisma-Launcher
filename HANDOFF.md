@@ -2876,3 +2876,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** el panel de storage muestra un login (usuario/contraseña) cuando no hay sesión; al entrar guarda el token y recarga. Con la sesión de fundador, «Ejecutar ahora» vuelve a encolar el batch y a lanzar `provision-agent.cjs` (que ya vive en `tools/tigris/`).
 - **Nota operativa:** el agente local escribe su salida en `F:\Games\Zelda Remake\Triforce\Temp\opencode\provision-launcher.out.log`; ahí queda el detalle si algo falla.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 291. Bucle de recargas en el panel de storage: «Ejecutar ahora» mudo (18/12)
+
+- **Causa:** `load()` dependía de callbacks inestables (`syncRunning` y compañía) y cambiaba de identidad en cada render; el efecto que la dispara se re-ejecutaba en bucle (≈35 pedidos en 20 s), `busy` quedaba siempre en true y `handleRunNow` retornaba sin hacer nada.
+- **Cambio:** los callbacks pasan a una ref (`loadCallbacksRef`) y `load` queda estable (`useCallback` sin dependencias). Medido por CDP: de ~35 pedidos en 20 s a 2 en 10 s.
+- **Verificado en vivo:** al pulsar «Ejecutar ahora» el Worker recibe `provision/config`, `revive` y `run` (200), y el agente local arranca (`node provision-agent.cjs`, proceso vivo) con el aviso «Corrida iniciada en modo loop: objetivo de 15 cuenta(s)».
+- **Contrato:** `sigv4.test.mjs` actualizado al nuevo texto de la carga.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
