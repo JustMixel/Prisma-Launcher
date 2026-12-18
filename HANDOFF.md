@@ -2709,6 +2709,6 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 ## 269. Mensaje de error de vista sin jerga interna (18/12)
 
 - **Pedido:** no mencionar «vista» en el mensaje de error (es lenguaje interno); sólo decir que algo salió mal.
-- **Cambio:** `error.title` pasa a «Algo salió mal» y equivalentes en los 15 idiomas.
-- **Nota:** la caída de Tienda que lo motivó era un WebView2 huérfano que conservaba un módulo viejo de `Card.jsx` (`publisher is not defined`); se cerraron los procesos webview del launcher y se reinició. El código actual no referencia `publisher`.
+- **Cambio:** `error.title` pasa a «Algo salió mal» y equivalentes en los 15 idiomas. Cuidado aprendido: los scripts con acentos que se pasan por stdin de PowerShell se corrompen a `?`; los scripts de i18n van como archivo o por las herramientas de inserción.
+- **Nota:** la caída de Tienda que lo motivó era un WebView2 huérfano que conservaba un módulo viejo de `Card.jsx` (`publisher is not defined`); se cerraron los procesos webview del launcher, se reinició Vite y la app. El código actual no referencia `publisher`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
