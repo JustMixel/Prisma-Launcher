@@ -22,5 +22,9 @@
   },
   "storage": {
     "credentialsFile": "%APPDATA%\\.prisma\\tigris-accounts.json"
+  },
+  "proxy": {
+    "enabled": true,
+    "file": "proxies.txt"
   }
 }

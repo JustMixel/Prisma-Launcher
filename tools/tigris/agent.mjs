@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { loadAccounts, markAccount, saveAccount } from "./credentialsStore.mjs";
 import { loginToConsole } from "./session.mjs";
 import { createAliasMailbox, loadImapConfig, waitForLinkInImap } from "./imapMailbox.mjs";
+import { loadProxies, proxyFor, proxySettings } from "./proxyPool.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(new URL("../../package.json", import.meta.url));
@@ -34,6 +35,35 @@ const config = JSON.parse(readFileSync(configPath, "utf8"));
 const targetAccounts = Math.max(1, Number(args.accounts || config.targetAccounts || 1));
 const workerEnabled = args["no-worker"] !== "true" && Boolean(config.worker?.enabled !== false);
 
+// Proxies: una URL por línea en el archivo configurado (por defecto
+// tools/tigris/proxies.txt, gitignoreado). Se rota uno por cuenta.
+const proxyFile = config.proxy?.file
+    ? String(config.proxy.file).replace(/%([A-Za-z_]+)%/g, (_, name) => process.env[name] || "")
+    : join(here, "proxies.txt");
+const proxies = loadProxies(proxyFile);
+if (proxies.length) {
+    console.log(`[agent] proxies cargados: ${proxies.length}`);
+}
+
+// Dispatcher HTTP para que el buzón también salga por el proxy de la cuenta.
+let activeDispatcher = null;
+function useProxyForHttp(proxyUrl) {
+    activeDispatcher = null;
+    if (!proxyUrl) {
+        return;
+    }
+    try {
+        const { ProxyAgent } = require("undici");
+        activeDispatcher = new ProxyAgent(proxyUrl);
+    } catch {
+        activeDispatcher = null;
+    }
+}
+
+function proxyFetch(url, options = {}) {
+    return fetch(url, activeDispatcher ? { ...options, dispatcher: activeDispatcher } : options);
+}
+
 const log = (line) => console.log(`[agent] ${line}`);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -41,7 +71,7 @@ async function createTempTfMailbox() {
     // hotmail quedó fuera por defecto: la verificación de Auth0 no llega ahí
     // (observado en varias corridas) mientras outlook sí la entrega.
     const providers = (config.tempMail?.providers || ["outlook.com", "gmail.com", "high.edu.pl"]).join(",");
-    const response = await fetch(`${MAIL_API}/account?providers=${encodeURIComponent(providers)}&dot=1&plus=1`);
+    const response = await proxyFetch(`${MAIL_API}/account?providers=${encodeURIComponent(providers)}&dot=1&plus=1`);
     const data = await response.json().catch(() => ({}));
     return data.email ? { provider: "temp.tf", email: data.email } : null;
 }
@@ -94,7 +124,7 @@ async function newMailbox() {
 // Guerrilla Mail: API pública sin cuenta; sirve como respaldo cuando temp.tf
 // agota su pool (Auth0 puede aceptarlo o no según el dominio).
 async function createGuerrillaMailMailbox() {
-    const response = await fetch("https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=es");
+    const response = await proxyFetch("https://api.guerrillamail.com/ajax.php?f=get_email_address&lang=es");
     const data = await response.json().catch(() => ({}));
     if (!data.email_addr || !data.sid_token) return null;
     return { provider: "guerrillamail", email: data.email_addr, token: data.sid_token };
@@ -103,7 +133,7 @@ async function createGuerrillaMailMailbox() {
 // Mensajes (resumidos) del buzón, según su proveedor.
 async function fetchMessages(mailbox) {
     if (mailbox.provider === "guerrillamail") {
-        const response = await fetch(`https://api.guerrillamail.com/ajax.php?f=get_email_list&offset=0&sid_token=${mailbox.token}`);
+        const response = await proxyFetch(`https://api.guerrillamail.com/ajax.php?f=get_email_list&offset=0&sid_token=${mailbox.token}`);
         const data = await response.json().catch(() => ({}));
         return (data.list || []).map((message) => ({ ...message, provider: "guerrillamail" }));
     }
@@ -112,7 +142,7 @@ async function fetchMessages(mailbox) {
         const data = await response.json().catch(() => ({}));
         return (data["hydra:member"] || []).map((message) => ({ ...message, provider: "mail.tm" }));
     }
-    const response = await fetch(`${MAIL_API}/check`, {
+    const response = await proxyFetch(`${MAIL_API}/check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: mailbox.email, wait: false })
@@ -125,7 +155,7 @@ async function fetchMessages(mailbox) {
 // mail.tm no trae el cuerpo en el listado: se lee el detalle de cada mensaje.
 async function messageBlob(mailbox, message) {
     if (mailbox.provider === "guerrillamail") {
-        const response = await fetch(`https://api.guerrillamail.com/ajax.php?f=fetch_email&sid_token=${mailbox.token}&email_id=${message.mail_id}`);
+        const response = await proxyFetch(`https://api.guerrillamail.com/ajax.php?f=fetch_email&sid_token=${mailbox.token}&email_id=${message.mail_id}`);
         const detail = await response.json().catch(() => ({}));
         return String(detail.mail_body || "");
     }
@@ -248,9 +278,17 @@ async function registerInWorker(account, cfg) {
 }
 
 async function provisionAccount(index) {
+    // Proxy rotado por cuenta (si hay lista): navegador y buzón salen por él.
+    const proxyUrl = proxyFor(proxies, index);
+    const proxy = proxySettings(proxyUrl);
+    useProxyForHttp(proxyUrl);
+    if (proxy) {
+        log(`cuenta ${index}: proxy ${proxy.server}`);
+    }
     const browser = await chromium.launch({
         executablePath: EDGE,
         headless: false,
+        ...(proxy ? { proxy } : {}),
         args: ["--disable-blink-features=AutomationControlled"]
     });
     const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, locale: "es-DO" });
@@ -410,6 +448,7 @@ async function provisionAccount(index) {
         log(`cuenta ${index}: ERROR ${error.message}`);
         return { ok: false, error, rateLimited };
     } finally {
+        useProxyForHttp(null);
         await browser.close().catch(() => {});
     }
 }
