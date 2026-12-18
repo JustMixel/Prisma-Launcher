@@ -4642,6 +4642,7 @@ async function loginConsole(page, email, password, item = null) {
     let consoleRootHits = 0;
     let verifyPendingHits = 0;
     let signupGuardHits = 0;
+    let signupResumeRecoveries = 0;
     let humanized = false;
     while (Date.now() < deadline) {
         const url = page.url();
@@ -4748,6 +4749,22 @@ async function loginConsole(page, email, password, item = null) {
             // state repiten el mismo desenlace, así que el rechazo se reporta a
             // processItem(): rotar buzón y emitir un alta nueva es la única
             // salida que no quema los intentos del claim.
+            // "An account for this email already exists, sign in instead." no es
+            // veto de dominio: el authorize volviA3 a reanudarse como alta sobre
+            // una cuenta ya verificada. Rotar buzA3n acA- quema un alta nueva y
+            // repite el mismo desenlace, asA- que se limpia la sesiA3n y se
+            // vuelve al login real con el mismo buzA3n.
+            const accountExists = /already exists|sign in instead/i.test(`${denyDescription} ${bodyText}`);
+            if (accountExists && signupResumeRecoveries < 2) {
+                signupResumeRecoveries += 1;
+                log("login", `resume como alta de cuenta existente (${signupResumeRecoveries}/2); limpieza y login con el mismo buzA3n`);
+                await page.context().clearCookies().catch(() => {});
+                await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} }).catch(() => {});
+                await openLoginWithState(page, item);
+                loginAttempts = 0;
+                consoleRootHits = 0;
+                continue;
+            }
             if (urlError || (bodyError && loginAttempts > 0)) {
                 const deniedDomain = emailDomain(email);
                 const deniedDetail = denyDescription

@@ -807,6 +807,13 @@ record("access_denied tras login se clasifica como dominio rechazado",
     agentSource.includes("login denegado por dominio${deniedDomain ? ` ${deniedDomain}` : \"\"}: access_denied${deniedDetail}") &&
     agentSource.includes("if (error?.loginDenied) {") &&
     agentSource.includes('reason: "login; access_denied Invalid Request"'));
+record("cuenta existente en resume de alta limpia sesiA3n y reintenta login sin rotar buzA3n",
+    agentSource.includes("let signupResumeRecoveries = 0;") &&
+    agentSource.includes("const accountExists = /already exists|sign in instead/i.test(`${denyDescription} ${bodyText}`);") &&
+    agentSource.includes("if (accountExists && signupResumeRecoveries < 2) {") &&
+    agentSource.includes("await openLoginWithState(page, item);") &&
+    agentSource.includes("loginAttempts = 0;") &&
+    agentSource.includes("consoleRootHits = 0;"));
 record("dominio denegado en login rota buzón y salida antes de repetir alta",
     agentSource.includes("const LOGIN_DOMAIN_ROTATIONS = (() => {") &&
     agentSource.includes("if (loginDenials > LOGIN_DOMAIN_ROTATIONS) throw error;") &&

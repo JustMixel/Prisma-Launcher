@@ -2900,3 +2900,12 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** `imapflow@^2.15.0` y `mailparser@^3.15.5` agregados a `dependencies` de la raíz con `npm install --save`. Justificación: los requiere el lector IMAP `provision/gmail-mailbox.cjs` que usa el agente de aprovisionamiento del Launcher.
 - **Verificado en vivo:** agente relanzado (PID 10320) → `worker sesión de Founder lista` → `claim bucket prisma-mods-5 idx=5 intento=1` → `mailbox gmail: conectado; carpetas INBOX + [Gmail]/Spam` → `buzón gmail-plus legible tras 0s` → navegando `console.storage.dev/`. El item fue descartado tras 3 intentos y reencolado con `attempts=0`.
 - **Verificación:** `node -e "require('imapflow'); require('mailparser')"` ✅ desde la raíz; `npm test` completo no repetido (cambio sólo en dependencias/lock).
+
+## 294. «La cuenta ya existe» en el resume de Auth0: se limpia sesión y se entra por login, sin rotar buzón (18/12)
+
+- **Síntoma:** tras el alta y la verificación, la consola vuelve a la raíz sin organización y el login se reporta como `login denegado por dominio gmail.com: access_denied (An account for this email already exists, sign in instead.)`. El agente lo trataba como veto de dominio: rotaba buzón y emitía otra alta, que repetía el mismo desenlace hasta agotar el intento.
+- **Causa:** el authorize posterior a la verificación se reanuda como **alta** sobre una cuenta existente; Auth0 responde con ese texto, no con una política post-login. Rotar el buzón aquí quema un alta nueva y nunca arregla la sesión.
+- **Cambio:** en `loginConsole()` el mensaje se detecta como `accountExists` y, hasta 2 veces, se limpian cookies/storage, se reentra con `openLoginWithState(page, item)` y se reinicia el conteo de intentos, conservando el mismo buzón. Si el login real vuelve a ser vetado (`Invalid Request`), el flujo sigue rotando como antes.
+- **Contrato:** `sigv4.test.mjs` suma `cuenta existente en resume de alta limpia sesión y reintenta login sin rotar buzón`.
+- **Verificación:** `node --check tools/tigris/provision-agent.cjs` ✅, `node tests/sigv4.test.mjs` ✅ y `npm test` completo ✅ (exit 0).
+- **Bloqueo abierto:** el veto post-login real (`access_denied Invalid Request`) sigue apareciendo con la salida WARP actual (última cuenta buena 16:41Z). Se pausó la corrida para no quemar más altas; pendiente reintentar tras el cooldown de Auth0 o con otra salida.
