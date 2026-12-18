@@ -351,6 +351,28 @@ export class Repository {
         );
     }
 
+    // Borra el registro del mod del almacenamiento y libera sus bytes
+    // comprometidos (el objeto ya se eliminó de Tigris).
+    async markModDeleted(publicId) {
+        const mod = await this.first(
+            "SELECT id, storage_account_id, size_bytes FROM mods WHERE public_id = ? LIMIT 1",
+            publicId
+        );
+        if (!mod) return false;
+        const now = new Date().toISOString();
+        await this.db.batch([
+            this.db.prepare(
+                "UPDATE mods SET status = 'deleted', updated_at = ? WHERE id = ?"
+            ).bind(now, mod.id),
+            this.db.prepare(
+                `UPDATE storage_accounts
+                 SET committed_bytes = MAX(0, committed_bytes - ?), updated_at = ?
+                 WHERE id = ?`
+            ).bind(Number(mod.size_bytes || 0), now, mod.storage_account_id)
+        ]);
+        return true;
+    }
+
     async getUploadSession(uploadId) {
         return this.first(
             `SELECT s.*, a.provider AS account_provider, a.bucket AS account_bucket,

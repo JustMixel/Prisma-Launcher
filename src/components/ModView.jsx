@@ -22,6 +22,7 @@ import { fetchModDetail, fetchModReviews, submitModReview, REVIEW_LIMITS } from 
 import { formatPlaytime, formatPlaytimeStat } from "../utils/playtime.js";
 import { formatTimeLeft } from "../utils/mediaPublishing.js";
 import { getSession } from "../utils/session.js";
+import { deleteStoredMod, getStorageToken } from "../utils/fileserver/tigrisClient.js";
 import ContextMenu from "./ContextMenu.jsx";
 import GroupSuspensionModal from "./GroupSuspensionModal.jsx";
 import { mapApiError, removeStoreMod } from "../utils/creatorApi.js";
@@ -651,7 +652,14 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
                             className={styles["admin-delete-yes"]}
                             onClick={async () => {
                                 try {
-                                    await removeStoreMod(mod.ID, session.username);
+                                    const result = await removeStoreMod(mod.ID, session.username);
+                                    if (result?.storage?.publicId && !result.storage.shared && getStorageToken()) {
+                                        try {
+                                            await deleteStoredMod(result.storage.publicId);
+                                        } catch (storageError) {
+                                            console.error("No se pudo borrar el paquete del almacenamiento:", storageError);
+                                        }
+                                    }
                                     if (onModRemoved) {
                                         onModRemoved(mod.ID);
                                     } else {

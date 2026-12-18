@@ -95,6 +95,13 @@ export async function storageRequest(path, {
     return data;
 }
 
+// Borrado definitivo de un paquete publicado (el Worker exige Fundador y
+// libera la capacidad de la cuenta). El launcher lo pide sólo si ningún otro
+// mod referencia el mismo enlace.
+export async function deleteStoredMod(publicId) {
+    return storageRequest(`/api/admin/mods/${encodeURIComponent(publicId)}`, { method: "DELETE" });
+}
+
 export async function storageLogin({ username, password }) {
     const data = await storageRequest("/api/auth/login", {
         method: "POST",

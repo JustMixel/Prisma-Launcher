@@ -7,6 +7,7 @@ import ContextMenu from "./ContextMenu.jsx";
 import { CREATOR_API, fetchModeratedMods, fetchPcUsers, mapApiError, removeStoreMod, setStoreModHidden, updateUserStatus } from "../utils/creatorApi.js";
 import ModerationListModal from "./ModerationListModal.jsx";
 import { getSession } from "../utils/session.js";
+import { deleteStoredMod, getStorageToken } from "../utils/fileserver/tigrisClient.js";
 import { hasAdminPrivileges } from "../utils/roles.js";
 import { matchesTokens, normalizeText, tokenize } from "../utils/search.js";
 import { getAvailableUpdate } from "../utils/update.js";
@@ -142,7 +143,16 @@ function Store()
 
     async function handleDeleteMod(mod) {
         try {
-            await removeStoreMod(mod.ID, session.username);
+            const result = await removeStoreMod(mod.ID, session.username);
+            // Limpieza del bucket: sólo si nadie más comparte el paquete y hay
+            // sesión de almacenamiento (el Worker exige rol Fundador).
+            if (result?.storage?.publicId && !result.storage.shared && getStorageToken()) {
+                try {
+                    await deleteStoredMod(result.storage.publicId);
+                } catch (storageError) {
+                    console.error("No se pudo borrar el paquete del almacenamiento:", storageError);
+                }
+            }
             setMods((previous) => previous.filter((entry) => String(entry.ID) !== String(mod.ID)));
             setConfirmDeleteModId(null);
         } catch (error) {

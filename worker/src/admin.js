@@ -7,6 +7,7 @@ import { uuid } from "./ids.js";
 import { validateAccountInput } from "./validation.js";
 
 const ACCOUNT_PATH = /^\/api\/admin\/storage-accounts(?:\/([^/]+))?(?:\/(credentials|credentials\/reveal|credentials\/rotate|credentials\/revoke|inventory|inventory\/refresh))?$/;
+const MOD_PATH = /^\/api\/admin\/mods\/([^/]+)$/;
 
 function audit(repository, user, action, targetType, targetId, metadata = {}) {
     return repository.insertAudit({
@@ -74,6 +75,26 @@ async function getAccountOrThrow(repository, accountId) {
 export async function handleAdmin(request, env, repository, provider, pathname, user) {
     if (!pathname.startsWith("/api/admin/")) return null;
     rateLimit(request, "admin");
+
+    // Borrado definitivo de un paquete publicado (§): elimina el objeto de
+    // Tigris y libera la capacidad. El launcher sólo lo pide cuando ningún
+    // otro mod referencia el mismo enlace (los objetos se deduplican).
+    const modMatch = pathname.match(MOD_PATH);
+    if (modMatch) {
+        if (request.method !== "DELETE") {
+            throw badRequest("Método no soportado para el mod.");
+        }
+        const publicId = decodeURIComponent(modMatch[1]);
+        const mod = await repository.getModByPublicId(publicId);
+        if (!mod) throw notFound("El mod no existe en el almacenamiento.");
+        if (mod.distributed) throw conflict("Los objetos distribuidos no se borran desde acá.");
+        await provider.deleteObject(mod.storage_account_id, mod.object_key);
+        await repository.markModDeleted(publicId);
+        await audit(repository, user, "mod.deleted", "mod", publicId, {
+            sizeBytes: Number(mod.size_bytes || 0)
+        });
+        return noContent(request, env);
+    }
 
     if (pathname === "/api/admin/storage/capacity" && request.method === "GET") {
         const snapshot = await repository.capacitySnapshot();

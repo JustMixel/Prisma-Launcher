@@ -407,6 +407,29 @@ const authenticate = sessionAuth(getTenant);
 
         // Primero el reporte (data a la fecha), después el borrado lógico.
         const report = await buildModDeletionReport(req.tenant.id, mod);
+        // Paquete en el fileserver: se puede borrar del bucket sólo si ningún
+        // otro mod vivo referencia el mismo enlace (las subidas se deduplican
+        // por SHA-256 y comparten el mismo objeto).
+        const projectDownload = mod.project_id
+            ? (await query('SELECT download_main_url FROM projects WHERE id = ? LIMIT 1', [mod.project_id]))[0]?.download_main_url || ''
+            : '';
+        const storagePublicId = String(projectDownload).match(/\/mods\/([^/]+)\/download/)?.[1] || null;
+        let storageShared = false;
+        if (storagePublicId) {
+            const sharedRows = await query(
+                `SELECT COUNT(*) AS n FROM projects p
+                 JOIN mods m ON m.project_id = p.id
+                 WHERE m.server_id = ? AND m.id <> ? AND m.moderation_state <> 'deleted'
+                   AND p.download_main_url = ?`,
+                [req.tenant.id, mod.id, projectDownload]
+            );
+            storageShared = Number(sharedRows[0]?.n || 0) > 0;
+        }
+        report.storage = {
+            downloadUrl: projectDownload || null,
+            publicId: storagePublicId,
+            shared: storageShared
+        };
         const reportResult = await query(
             `INSERT INTO mod_deletion_reports
              (server_id, mod_id, mod_public_id, mod_name, payload, deleted_by_id, deleted_by_username)
@@ -429,7 +452,11 @@ const authenticate = sessionAuth(getTenant);
             by: viewer,
             meta: { reportId: reportResult.insertId }
         });
-        return res.json({ removed: mod.legacy_id ?? mod.id, reportId: reportResult.insertId });
+        return res.json({
+            removed: mod.legacy_id ?? mod.id,
+            reportId: reportResult.insertId,
+            storage: storagePublicId ? { publicId: storagePublicId, shared: storageShared } : null
+        });
     });
 
     // Lectura del reporte de borrado (sólo administración/fundador).

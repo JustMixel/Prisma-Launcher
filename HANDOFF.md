@@ -2808,10 +2808,17 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 ## 282. Reporte antes de borrar un mod (18/12)
 
 - **Qué hace:** antes de marcar un mod como eliminado, la ruta de moderación junta su data viva (fila del mod, proyecto, versiones, assets, DLCs, media y resumen de reseñas con su servidor) y la guarda como JSON en `mod_deletion_reports` (migración 026) con quién lo borró y cuándo. Recién después hace el borrado lógico y anota el `reportId` en la auditoría.
-- **Consulta:** `GET /creator/store-mods/:id/report` devuelve el último reporte (sólo administración/fundador).
+- **Consulta:** `GET /creator/store-mods/:id/report` devuelve el último reporte. Sólo lo ve la administración del reino donde se borró: exige rol administrador/fundador y filtra por `server_id`.
 - **Verificado contra TiDB:** la tabla acepta y devuelve el JSON (insert/select/delete de prueba). No se borró ningún mod real.
-- **Pendiente (bucket):** el paquete sigue en Tigris; borrarlo requiere un endpoint nuevo en el Worker y su redeploy, más la guarda de objetos compartidos por dedupe.
 - **Contratos:** `pcnMedia.test.mjs`.
+
+## 283. Borrado del paquete en Tigris (18/12)
+
+- **Worker:** nueva ruta `DELETE /api/admin/mods/:publicId` (exige Fundador como todo `/api/admin/`): elimina el objeto de Tigris, marca el mod como `deleted` y libera sus bytes comprometidos de la cuenta (`markModDeleted`). Los objetos distribuidos se rechazan.
+- **Launcher:** al borrar un mod, la ruta de moderación calcula desde el enlace permanente si el paquete es compartido (otro mod vivo con la misma URL, por dedupe de SHA-256) y lo devuelve en `storage: { publicId, shared }`; el cliente sólo pide el borrado al Worker si no es compartido y hay sesión de almacenamiento. El reporte previo guarda también ese dato.
+- **Pendiente para que funcione en vivo:** desplegar el Worker (`wrangler deploy`) con este cambio; hasta entonces el endpoint responde 404 y el cliente lo ignora.
+- **Contratos:** `worker.test.mjs` (borra el objeto, marca deleted y libera capacidad) y `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 

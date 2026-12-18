@@ -271,6 +271,16 @@ function makeRepo({ used = 0, capacity = 5_000_000_000, extraAccounts = [] } = {
                 mod.failure_reason = reason;
             }
         },
+        async markModDeleted(publicId) {
+            const mod = state.mods.find((entry) => entry.public_id === publicId);
+            if (!mod) return false;
+            mod.status = "deleted";
+            const account = state.accounts.find((entry) => entry.id === mod.storage_account_id);
+            if (account) {
+                account.committed_bytes = Math.max(0, Number(account.committed_bytes || 0) - Number(mod.size_bytes || 0));
+            }
+            return true;
+        },
         async reserveCapacity(reservation) {
             state.reservations.set(reservation.uploadId, reservation);
             const target = state.accounts.find((entry) => entry.id === reservation.accountId) || account;
@@ -1222,6 +1232,34 @@ await record("revelar secreto exige confirmación y no audita el valor", async (
     const body = await response.json();
     assert.equal(body.secretAccessKey, "tsec_revelado");
     assert.ok(!JSON.stringify(repo.state.audit).includes("tsec_revelado"));
+});
+
+await record("admin borra un mod del almacenamiento y libera la capacidad", async () => {
+    const repo = makeRepo();
+    repo.state.mods = [{
+        id: "m1",
+        public_id: "pub-1",
+        storage_account_id: "acc1",
+        object_key: "objects/pub-1.zip",
+        size_bytes: 1_000_000,
+        status: "available"
+    }];
+    repo.state.accounts[0].committed_bytes = 1_000_000;
+    const provider = makeProvider();
+    const deleted = [];
+    provider.deleteObject = async (accountId, key) => { deleted.push([accountId, key]); };
+    const response = await handleAdmin(
+        request("/api/admin/mods/pub-1", "DELETE", null, authHeaders),
+        env,
+        repo,
+        provider,
+        "/api/admin/mods/pub-1",
+        founder
+    );
+    assert.equal(response.status, 204);
+    assert.deepEqual(deleted, [["acc1", "objects/pub-1.zip"]]);
+    assert.equal(repo.state.mods[0].status, "deleted");
+    assert.equal(repo.state.accounts[0].committed_bytes, 0);
 });
 
 await record("initiate rechaza archivo mayor a 5 GB", async () => {
