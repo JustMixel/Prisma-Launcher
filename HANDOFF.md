@@ -2697,3 +2697,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cambio:** en Conexión la URL sólo se muestra para reinos no oficiales. `upsertServer` rechaza un reino cuyo id ya está tomado por otra URL y `loadServers` deduplica también por id (el oficial manda); `ConnectionSettings` avisa con `conn.slugTaken` antes de agregarlo.
 - **Contratos:** `serverConnection.test.mjs` (suplantación de `prisma-main`, id repetido entre externos, dirección oculta).
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 268. Donaciones en Acerca de (18/12)
+
+- **Decisión:** con un solo enlace de donación, el lugar canónico es Configuración → Acerca de (debajo del correo de contacto); si crece (QR, varias plataformas, metas) se mueve a su propia tab.
+- **Implementación:** `DONATION_URL = https://ko-fi.com/X3S22BCA4Q` centralizado en `Configuration.jsx`; bloque con título, texto y botón que abre el navegador con `openUrl` del plugin-opener de Tauri.
+- **i18n:** 3 claves nuevas en los 15 idiomas (`config.supportTitle`, `config.supportHint`, `config.supportButton`).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

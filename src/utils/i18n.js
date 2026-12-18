@@ -25,6 +25,9 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "config.supportTitle": "Apoyar el proyecto",
+        "config.supportHint": "Si Prisma Launcher te sirve, puedes invitarme un café en Ko-fi.",
+        "config.supportButton": "Invitarme un café",
         "conn.slugTaken": "Ese servidor usa un identificador ya registrado (posible suplantación): no se agregó.",
         "profile.cropHint": "Arrastra la imagen y ajusta el zoom para elegir el área.",
         "profile.cropZoom": "Zoom",
@@ -1574,6 +1577,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "config.supportTitle": "Support the project",
+        "config.supportHint": "If Prisma Launcher is useful to you, you can buy me a coffee on Ko-fi.",
+        "config.supportButton": "Buy me a coffee",
         "conn.slugTaken": "That server uses an identifier that's already registered (possible impersonation): it wasn't added.",
         "profile.cropHint": "Drag the image and adjust the zoom to pick the area.",
         "profile.cropZoom": "Zoom",
@@ -3123,6 +3129,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "config.supportTitle": "Apoiar o projeto",
+        "config.supportHint": "Se o Prisma Launcher te é útil, podes oferecer-me um café no Ko-fi.",
+        "config.supportButton": "Oferecer-me um café",
         "conn.slugTaken": "Esse servidor usa um identificador já registado (possível usurpação): não foi adicionado.",
         "profile.cropHint": "Arrasta a imagem e ajusta o zoom para escolher a área.",
         "profile.cropZoom": "Zoom",
@@ -4672,6 +4681,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "config.supportTitle": "Soutenir le projet",
+        "config.supportHint": "Si Prisma Launcher vous est utile, vous pouvez m'offrir un café sur Ko-fi.",
+        "config.supportButton": "M'offrir un café",
         "conn.slugTaken": "Ce serveur utilise un identifiant déjà enregistré (usurpation possible) : il n'a pas été ajouté.",
         "profile.cropHint": "Faites glisser l'image et ajustez le zoom pour choisir la zone.",
         "profile.cropZoom": "Zoom",
@@ -6221,6 +6233,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "config.supportTitle": "Projekt unterstützen",
+        "config.supportHint": "Wenn dir Prisma Launcher hilft, kannst du mir auf Ko-fi einen Kaffee spendieren.",
+        "config.supportButton": "Kaffee spendieren",
         "conn.slugTaken": "Dieser Server nutzt eine bereits vergebene Kennung (mögliche Vortäuschung): nicht hinzugefügt.",
         "profile.cropHint": "Ziehe das Bild und passe den Zoom an, um den Bereich zu wählen.",
         "profile.cropZoom": "Zoom",
@@ -7770,6 +7785,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "config.supportTitle": "Sostieni il progetto",
+        "config.supportHint": "Se Prisma Launcher ti è utile, puoi offrirmi un caffè su Ko-fi.",
+        "config.supportButton": "Offrimi un caffè",
         "conn.slugTaken": "Quel server usa un identificatore già registrato (possibile impersonificazione): non aggiunto.",
         "profile.cropHint": "Trascina l'immagine e regola lo zoom per scegliere l'area.",
         "profile.cropZoom": "Zoom",
@@ -9319,6 +9337,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "config.supportTitle": "Поддержать проект",
+        "config.supportHint": "Если Prisma Launcher вам полезен, угостите меня кофе на Ko-fi.",
+        "config.supportButton": "Угостить кофе",
         "conn.slugTaken": "Этот сервер использует уже занятый идентификатор (возможная подмена): не добавлен.",
         "profile.cropHint": "Перетаскивайте изображение и меняйте масштаб, чтобы выбрать область.",
         "profile.cropZoom": "Масштаб",
@@ -10868,6 +10889,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "config.supportTitle": "プロジェクトを支援",
+        "config.supportHint": "Prisma Launcher が役に立ったら、Ko-fi でコーヒーをごちそうしてください。",
+        "config.supportButton": "コーヒーをごちそうする",
         "conn.slugTaken": "このサーバーは登録済みの識別子を使っています（なりすましの可能性）: 追加しませんでした。",
         "profile.cropHint": "画像をドラッグし、ズームで範囲を選んでください。",
         "profile.cropZoom": "ズーム",
@@ -12417,6 +12441,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "config.supportTitle": "프로젝트 후원",
+        "config.supportHint": "Prisma Launcher가 유용했다면 Ko-fi에서 커피 한 잔을 보내 주세요.",
+        "config.supportButton": "커피 한 잔 보내기",
         "conn.slugTaken": "이 서버는 이미 등록된 식별자를 사용합니다(사칭 가능성): 추가하지 않았습니다.",
         "profile.cropHint": "이미지를 끌고 확대/축소해서 영역을 선택하세요.",
         "profile.cropZoom": "확대/축소",
@@ -13966,6 +13993,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "config.supportTitle": "支持项目",
+        "config.supportHint": "如果 Prisma Launcher 对你有帮助，可以在 Ko-fi 上请我喝杯咖啡。",
+        "config.supportButton": "请我喝杯咖啡",
         "conn.slugTaken": "该服务器使用了已注册的标识（可能是冒充）：未添加。",
         "profile.cropHint": "拖动图片并调整缩放，选择要保留的区域。",
         "profile.cropZoom": "缩放",
@@ -15515,6 +15545,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "config.supportTitle": "支持專案",
+        "config.supportHint": "如果 Prisma Launcher 對你有幫助，可以在 Ko-fi 上請我喝杯咖啡。",
+        "config.supportButton": "請我喝杯咖啡",
         "conn.slugTaken": "該伺服器使用了已註冊的標識（可能是冒充）：未加入。",
         "profile.cropHint": "拖曳圖片並調整縮放，選擇要保留的區域。",
         "profile.cropZoom": "縮放",
@@ -17064,6 +17097,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "config.supportTitle": "Wesprzyj projekt",
+        "config.supportHint": "Jeśli Prisma Launcher jest ci przydatny, możesz postawić mi kawę na Ko-fi.",
+        "config.supportButton": "Postaw mi kawę",
         "conn.slugTaken": "Ten serwer używa już zajętego identyfikatora (możliwe podszycie): nie dodano.",
         "profile.cropHint": "Przeciągnij obraz i dopasuj powiększenie, aby wybrać obszar.",
         "profile.cropZoom": "Powiększenie",
@@ -18613,6 +18649,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "config.supportTitle": "Projeyi destekle",
+        "config.supportHint": "Prisma Launcher işine yarıyorsa Ko-fi üzerinden bana bir kahve ısmarlayabilirsin.",
+        "config.supportButton": "Bir kahve ısmarla",
         "conn.slugTaken": "Bu sunucu zaten kayıtlı bir kimlik kullanıyor (taklit olabilir): eklenmedi.",
         "profile.cropHint": "Görseli sürükle ve alanı seçmek için yakınlaştırmayı ayarla.",
         "profile.cropZoom": "Yakınlaştırma",
@@ -20162,6 +20201,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "config.supportTitle": "Steun het project",
+        "config.supportHint": "Als Prisma Launcher je bevalt, kun je me een koffie trakteren op Ko-fi.",
+        "config.supportButton": "Trakteer me op een koffie",
         "conn.slugTaken": "Deze server gebruikt een al geregistreerde id (mogelijke nabootsing): niet toegevoegd.",
         "profile.cropHint": "Sleep de afbeelding en pas de zoom aan om het gebied te kiezen.",
         "profile.cropZoom": "Zoom",
@@ -21711,6 +21753,9 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "config.supportTitle": "ادعم المشروع",
+        "config.supportHint": "إن كان Prisma Launcher مفيداً لك يمكنك أن تهديني قهوة على Ko-fi.",
+        "config.supportButton": "اهدني قهوة",
         "conn.slugTaken": "يستخدم هذا الخادم معرّفاً مسجَّلاً مسبقاً (احتمال انتحال): لم تتم إضافته.",
         "profile.cropHint": "اسحب الصورة واضبط التكبير لاختيار المنطقة.",
         "profile.cropZoom": "تكبير",

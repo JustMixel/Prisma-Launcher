@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import WorkshopFolders from "./WorkshopFolders.jsx";
 import NotificationSettings from "./NotificationSettings.jsx";
@@ -57,6 +58,9 @@ import {
 import styles from "./Configuration.module.css";
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+// Donaciones (Ko-fi): una sola URL canónica para toda la app.
+const DONATION_URL = "https://ko-fi.com/X3S22BCA4Q";
 
 function clamp(value, min, max)
 {
@@ -1291,6 +1295,18 @@ function Configuration({ settings, onSettingChange, onOpenDashboard = () => {} }
                     <div><span>{t("config.aboutApp")}</span><strong>Prisma Launcher</strong></div>
                     <div><span>{t("config.aboutVersion")}</span><strong>0.1.0</strong></div>
                     <div><span>{t("config.aboutContact")}</span><strong>support@prismalauncher.com</strong></div>
+                </div>
+                {/* Donaciones: un solo lugar canónico; si crece, se mueve a su propia tab. */}
+                <div className={styles["setting-block"]}>
+                    <span className={styles["label"]}>{t("config.supportTitle")}</span>
+                    <p className={styles["hint"]}>{t("config.supportHint")}</p>
+                    <button
+                        type="button"
+                        className={styles["btn"]}
+                        onClick={() => { openUrl(DONATION_URL).catch(() => {}); }}
+                    >
+                        {t("config.supportButton")}
+                    </button>
                 </div>
             </section>
             )}
