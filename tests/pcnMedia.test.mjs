@@ -432,6 +432,16 @@ record("una subida cerrada con el launcher se reanuda al abrir",
     && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint?.({")
     && source("../src/utils/fileserver/storageManager.js").includes("completedNumbers.has(part.partNumber)"));
 
+record("borrar un mod guarda antes un reporte con su data", (() => {
+    const moderationRoutes = source("../server/Routes/mysqlModerationRoutes.js");
+    return moderationRoutes.includes("mod_deletion_reports")
+        && moderationRoutes.includes("buildModDeletionReport")
+        && moderationRoutes.includes("JSON.stringify(report)")
+        && moderationRoutes.includes("reportId: reportResult.insertId")
+        && moderationRoutes.includes("router.get('/creator/store-mods/:id/report'")
+        && source("../server/db/mysql/migrations/026_mod_deletion_reports.sql").includes("payload             JSON NOT NULL");
+})());
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);

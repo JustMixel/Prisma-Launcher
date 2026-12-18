@@ -358,6 +358,44 @@ const authenticate = sessionAuth(getTenant);
     });
 
     // --- Mods de la Store ---
+    // Reporte de borrado: junta toda la data viva del mod antes de marcarlo
+    // eliminado, para no perderla cuando ya no se pueda consultar por las vías
+    // normales.
+    async function buildModDeletionReport(serverId, mod) {
+        const project = mod.project_id
+            ? (await query('SELECT * FROM projects WHERE id = ? LIMIT 1', [mod.project_id]))[0] || null
+            : null;
+        const versions = mod.project_id
+            ? await query('SELECT * FROM project_versions WHERE project_id = ? ORDER BY id', [mod.project_id])
+            : [];
+        const assets = await query('SELECT * FROM mod_assets WHERE mod_id = ?', [mod.id]);
+        const dlcs = mod.project_id
+            ? await query('SELECT * FROM dlcs WHERE project_id = ?', [mod.project_id]).catch(() => [])
+            : [];
+        const media = mod.project_id
+            ? await query('SELECT * FROM media_publications WHERE project_id = ?', [mod.project_id]).catch(() => [])
+            : [];
+        const reviews = await query(
+            'SELECT COUNT(*) AS n, COALESCE(SUM(rating), 0) AS total FROM reviews WHERE product_type = ? AND product_id = ? AND deleted_at IS NULL',
+            ['mod', mod.id]
+        ).catch(() => [{ n: 0, total: 0 }]);
+        const server = (await query('SELECT slug, name FROM servers WHERE id = ? LIMIT 1', [serverId]))[0] || null;
+        return {
+            capturedAt: new Date().toISOString(),
+            server,
+            mod,
+            project,
+            versions,
+            assets,
+            dlcs,
+            media,
+            reviews: {
+                count: Number(reviews[0]?.n || 0),
+                total: Number(reviews[0]?.total || 0)
+            }
+        };
+    }
+
     router.delete('/creator/store-mods/:id', tenant, authenticate, requireSession, requireClaimMatchesSession, async (req, res) => {
         const viewer = await resolveActor(req, res, { creatorFields: ['query', 'body'] });
         if (!viewer) return;
@@ -366,6 +404,16 @@ const authenticate = sessionAuth(getTenant);
         if (!mod || mod.moderation_state === 'deleted') {
             return res.status(404).json({ error: 'mod_not_found' });
         }
+
+        // Primero el reporte (data a la fecha), después el borrado lógico.
+        const report = await buildModDeletionReport(req.tenant.id, mod);
+        const reportResult = await query(
+            `INSERT INTO mod_deletion_reports
+             (server_id, mod_id, mod_public_id, mod_name, payload, deleted_by_id, deleted_by_username)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [req.tenant.id, mod.id, String(mod.legacy_id ?? mod.id), mod.name || null,
+                JSON.stringify(report), viewer.id, viewer.username]
+        );
 
         await query(
             "UPDATE mods SET moderation_state = 'deleted', deleted_at = UTC_TIMESTAMP(3) WHERE id = ?",
@@ -378,9 +426,32 @@ const authenticate = sessionAuth(getTenant);
             targetId: mod.id,
             targetKey: mod.legacy_id ?? mod.id,
             targetName: mod.name || String(mod.legacy_id ?? mod.id),
-            by: viewer
+            by: viewer,
+            meta: { reportId: reportResult.insertId }
         });
-        return res.json({ removed: mod.legacy_id ?? mod.id });
+        return res.json({ removed: mod.legacy_id ?? mod.id, reportId: reportResult.insertId });
+    });
+
+    // Lectura del reporte de borrado (sólo administración/fundador).
+    router.get('/creator/store-mods/:id/report', tenant, authenticate, requireSession, async (req, res) => {
+        if (!isAdminRole(req.sessionUser.role)) {
+            return res.status(403).json({ error: 'forbidden' });
+        }
+        const rows = await query(
+            `SELECT * FROM mod_deletion_reports
+             WHERE server_id = ? AND mod_public_id = ? ORDER BY id DESC LIMIT 1`,
+            [req.tenant.id, String(req.params.id)]
+        );
+        if (!rows.length) {
+            return res.status(404).json({ error: 'report_not_found' });
+        }
+        const row = rows[0];
+        return res.json({
+            id: row.id,
+            createdAt: toIsoDateTime(row.created_at),
+            deletedBy: row.deleted_by_username,
+            report: typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload
+        });
     });
 
     router.patch('/creator/store-mods/:id/visibility', tenant, authenticate, requireSession, requireClaimMatchesSession, async (req, res) => {
