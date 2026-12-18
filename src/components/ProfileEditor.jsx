@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { invoke } from "@tauri-apps/api/core";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
+import ImageCropperDialog from "./ImageCropperDialog.jsx";
 import { fetchProfile, mapApiError, updateAccountPassword, updateProfile, updatePublicId } from "../utils/creatorApi.js";
 import { getSession, saveSession } from "../utils/session.js";
 import { writeStoredPicture } from "../utils/profilePicture.js";
@@ -66,6 +67,8 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
     const [imageErrors, setImageErrors] = useState({ avatar: "", banner: "" });
     const [avatarDirty, setAvatarDirty] = useState(false);
     const [assetDialog, setAssetDialog] = useState(null);
+    // Recorte del asset elegido: se elige área y zoom antes de validarlo.
+    const [cropDialog, setCropDialog] = useState(null);
     // Cambio de contraseña (§7.1 small_notes): vive acá, en la edición de
     // perfil, no en la configuración del PCN.
     const [currentPassword, setCurrentPassword] = useState("");
@@ -145,7 +148,7 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         }
         try {
             const dataUrl = await boundedImageDataUrl(await invoke("read_file_as_data_url", { path }));
-            await applyImage(kind, path, dataUrl);
+            setCropDialog({ kind, path, image: dataUrl });
         } catch {
             setImageErrors((previous) => ({ ...previous, [kind]: PROFILE_IMAGE_READ_ERROR }));
         }
@@ -159,10 +162,18 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         }
         try {
             const dataUrl = await boundedImageDataUrl(await readImageFile(file));
-            await applyImage(kind, file.name, dataUrl);
+            setCropDialog({ kind, path: file.name, image: dataUrl });
         } catch {
             setImageErrors((previous) => ({ ...previous, [kind]: PROFILE_IMAGE_READ_ERROR }));
         }
+    }
+
+    function handleCropConfirm(cropped) {
+        if (!cropDialog) {
+            return;
+        }
+        applyImage(cropDialog.kind, cropDialog.path, cropped);
+        setCropDialog(null);
     }
 
     function handleRemoveImage(kind) {
@@ -493,6 +504,16 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                     filters={IMAGE_FILTERS}
                     onSelect={(path) => handleImageSelection(assetDialog, path)}
                     onCancel={() => setAssetDialog(null)}
+                />
+            )}
+
+            {cropDialog && (
+                <ImageCropperDialog
+                    image={cropDialog.image}
+                    kind={cropDialog.kind}
+                    title={cropDialog.kind === "avatar" ? t("profile.selectProfilePhoto") : t("profile.selectBanner")}
+                    onCancel={() => setCropDialog(null)}
+                    onConfirm={handleCropConfirm}
                 />
             )}
         </div>

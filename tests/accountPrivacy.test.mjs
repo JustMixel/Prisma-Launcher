@@ -27,6 +27,7 @@ const projectsRoutes = source("../server/Routes/mysqlProjectsRoutes.js");
 const testingRoutes = source("../server/Routes/mysqlTestingRoutes.js");
 const accountSettings = source("../src/components/AccountSettings.jsx");
 const profileEditor = source("../src/components/ProfileEditor.jsx");
+const imageCropper = source("../src/components/ImageCropperDialog.jsx");
 
 record("privacidad de invitaciones con efecto real en el backend",
     migration.includes("allow_group_invites")
@@ -54,6 +55,14 @@ record("el estado de cuenta muestra creador desde y quitó usuario/id/miembro de
     && !accountSettings.includes('t("accountSettings.publicId")')
     && accountSettings.includes("creatorSince")
     && accountSettings.includes('t("accountSettings.creatorSince")'));
+
+record("las imágenes de perfil se recortan en vez de rechazarse por proporción",
+    profileEditor.includes("ImageCropperDialog")
+    && profileEditor.includes("setCropDialog({ kind, path")
+    && !profileEditor.includes("await applyImage(kind, path, dataUrl)")
+    && imageCropper.includes("avatar: { width: 512, height: 512, square: true }")
+    && imageCropper.includes("banner: { width: 1280, height: 720, square: false }")
+    && imageCropper.includes("canvas.toDataURL"));
 
 if (failed) {
     process.exit(1);

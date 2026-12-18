@@ -25,6 +25,10 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "profile.cropHint": "Arrastra la imagen y ajusta el zoom para elegir el área.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Usar esta imagen",
+        "profile.cropInvalid": "No se pudo leer la imagen seleccionada.",
         "account.welcomeTitle": "¡Únete a Prisma Creator Network!",
         "account.welcomeText": "Interactúa con otros usuarios, comparte tus proyectos y publica tus propios mods.",
         "account.welcomeRegister": "Registrarse",
@@ -1569,6 +1573,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "profile.cropHint": "Drag the image and adjust the zoom to pick the area.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Use this image",
+        "profile.cropInvalid": "The selected image couldn't be read.",
         "account.welcomeTitle": "Join Prisma Creator Network!",
         "account.welcomeText": "Interact with other users, share your projects and publish your own mods.",
         "account.welcomeRegister": "Sign up",
@@ -3113,6 +3121,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "profile.cropHint": "Arrasta a imagem e ajusta o zoom para escolher a área.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Usar esta imagem",
+        "profile.cropInvalid": "Não foi possível ler a imagem selecionada.",
         "account.welcomeTitle": "Junta-te à Prisma Creator Network!",
         "account.welcomeText": "Interage com outros utilizadores, partilha os teus projetos e publica os teus mods.",
         "account.welcomeRegister": "Registar-me",
@@ -4657,6 +4669,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "profile.cropHint": "Faites glisser l'image et ajustez le zoom pour choisir la zone.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Utiliser cette image",
+        "profile.cropInvalid": "Impossible de lire l'image sélectionnée.",
         "account.welcomeTitle": "Rejoignez Prisma Creator Network !",
         "account.welcomeText": "Interagissez avec d'autres utilisateurs, partagez vos projets et publiez vos propres mods.",
         "account.welcomeRegister": "S'inscrire",
@@ -6201,6 +6217,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "profile.cropHint": "Ziehe das Bild und passe den Zoom an, um den Bereich zu wählen.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Dieses Bild verwenden",
+        "profile.cropInvalid": "Das ausgewählte Bild konnte nicht gelesen werden.",
         "account.welcomeTitle": "Tritt Prisma Creator Network bei!",
         "account.welcomeText": "Interagiere mit anderen, teile deine Projekte und veröffentliche deine eigenen Mods.",
         "account.welcomeRegister": "Registrieren",
@@ -7745,6 +7765,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "profile.cropHint": "Trascina l'immagine e regola lo zoom per scegliere l'area.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Usa questa immagine",
+        "profile.cropInvalid": "Impossibile leggere l'immagine selezionata.",
         "account.welcomeTitle": "Unisciti a Prisma Creator Network!",
         "account.welcomeText": "Interagisci con altri utenti, condividi i tuoi progetti e pubblica i tuoi mod.",
         "account.welcomeRegister": "Registrati",
@@ -9289,6 +9313,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "profile.cropHint": "Перетаскивайте изображение и меняйте масштаб, чтобы выбрать область.",
+        "profile.cropZoom": "Масштаб",
+        "profile.cropApply": "Использовать это изображение",
+        "profile.cropInvalid": "Не удалось прочитать выбранное изображение.",
         "account.welcomeTitle": "Присоединяйтесь к Prisma Creator Network!",
         "account.welcomeText": "Общайтесь с другими, делитесь проектами и публикуйте свои моды.",
         "account.welcomeRegister": "Зарегистрироваться",
@@ -10833,6 +10861,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "profile.cropHint": "画像をドラッグし、ズームで範囲を選んでください。",
+        "profile.cropZoom": "ズーム",
+        "profile.cropApply": "この画像を使う",
+        "profile.cropInvalid": "選択した画像を読み込めませんでした。",
         "account.welcomeTitle": "Prisma Creator Network に参加しよう！",
         "account.welcomeText": "他のユーザーと交流し、プロジェクトを共有して、自分の MOD を公開しよう。",
         "account.welcomeRegister": "登録する",
@@ -12377,6 +12409,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "profile.cropHint": "이미지를 끌고 확대/축소해서 영역을 선택하세요.",
+        "profile.cropZoom": "확대/축소",
+        "profile.cropApply": "이 이미지 사용",
+        "profile.cropInvalid": "선택한 이미지를 읽을 수 없습니다.",
         "account.welcomeTitle": "Prisma Creator Network에 참여하세요!",
         "account.welcomeText": "다른 사용자와 소통하고 프로젝트를 공유하며 나만의 모드를 배포하세요.",
         "account.welcomeRegister": "가입하기",
@@ -13921,6 +13957,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "profile.cropHint": "拖动图片并调整缩放，选择要保留的区域。",
+        "profile.cropZoom": "缩放",
+        "profile.cropApply": "使用此图片",
+        "profile.cropInvalid": "无法读取所选图片。",
         "account.welcomeTitle": "加入 Prisma Creator Network！",
         "account.welcomeText": "与其他用户互动，分享你的项目并发布你自己的模组。",
         "account.welcomeRegister": "注册",
@@ -15465,6 +15505,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "profile.cropHint": "拖曳圖片並調整縮放，選擇要保留的區域。",
+        "profile.cropZoom": "縮放",
+        "profile.cropApply": "使用此圖片",
+        "profile.cropInvalid": "無法讀取所選圖片。",
         "account.welcomeTitle": "加入 Prisma Creator Network！",
         "account.welcomeText": "與其他使用者互動，分享你的專案並發佈你自己的模組。",
         "account.welcomeRegister": "註冊",
@@ -17009,6 +17053,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "profile.cropHint": "Przeciągnij obraz i dopasuj powiększenie, aby wybrać obszar.",
+        "profile.cropZoom": "Powiększenie",
+        "profile.cropApply": "Użyj tego obrazu",
+        "profile.cropInvalid": "Nie udało się odczytać wybranego obrazu.",
         "account.welcomeTitle": "Dołącz do Prisma Creator Network!",
         "account.welcomeText": "Rozmawiaj z innymi, udostępniaj projekty i publikuj własne mody.",
         "account.welcomeRegister": "Zarejestruj się",
@@ -18553,6 +18601,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "profile.cropHint": "Görseli sürükle ve alanı seçmek için yakınlaştırmayı ayarla.",
+        "profile.cropZoom": "Yakınlaştırma",
+        "profile.cropApply": "Bu görseli kullan",
+        "profile.cropInvalid": "Seçilen görsel okunamadı.",
         "account.welcomeTitle": "Prisma Creator Network'e katıl!",
         "account.welcomeText": "Diğer kullanıcılarla etkileşime geç, projelerini paylaş ve kendi modlarını yayınla.",
         "account.welcomeRegister": "Kayıt ol",
@@ -20097,6 +20149,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "profile.cropHint": "Sleep de afbeelding en pas de zoom aan om het gebied te kiezen.",
+        "profile.cropZoom": "Zoom",
+        "profile.cropApply": "Deze afbeelding gebruiken",
+        "profile.cropInvalid": "De gekozen afbeelding kon niet worden gelezen.",
         "account.welcomeTitle": "Word lid van Prisma Creator Network!",
         "account.welcomeText": "Werk samen met anderen, deel je projecten en publiceer je eigen mods.",
         "account.welcomeRegister": "Registreren",
@@ -21641,6 +21697,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "profile.cropHint": "اسحب الصورة واضبط التكبير لاختيار المنطقة.",
+        "profile.cropZoom": "تكبير",
+        "profile.cropApply": "استخدام هذه الصورة",
+        "profile.cropInvalid": "تعذّرت قراءة الصورة المحددة.",
         "account.welcomeTitle": "انضم إلى Prisma Creator Network!",
         "account.welcomeText": "تفاعل مع المستخدمين وشارك مشاريعك وانشر mods الخاصة بك.",
         "account.welcomeRegister": "إنشاء حساب",

@@ -2660,3 +2660,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Verificación en vivo (TiDB):** registro, login por @tag y por correo, primer cambio de Public ID OK y segundo bloqueado (429) contra `prisma-main`; la fila de prueba se borró después y se confirmó que la privacidad inicial (`show_bio=0`, `allow_group_invites=0`) se guardó.
 - **Contratos:** nuevo `tests/accountsIdentity.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 263. Recorte interactivo de las imágenes de perfil (18/12)
+
+- **Pedido:** en vez de rechazar una foto de perfil por no ser 1:1 (o un banner fuera de proporción), abrir un selector de área.
+- **Implementación:** nuevo `ImageCropperDialog.jsx` (sin dependencias nuevas): marco con la proporción del destino (avatar 1:1 → salida 512×512; banner 16:9 → 1280×720), arrastre para mover, zoom 1–4× y confirmación que dibuja el recorte en canvas y devuelve el data URL ya encuadrado. `ProfileEditor` abre el recorte al elegir o soltar un archivo y valida el resultado con la misma `validateProfileImage` de siempre (el rechazo por proporción queda como último seguro).
+- **i18n:** 4 claves nuevas en los 15 idiomas.
+- **Contratos:** `accountPrivacy.test.mjs` cubre que el editor recorta antes de validar y las proporciones de salida.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
