@@ -2827,6 +2827,15 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Siguiente paso propuesto:** modo cola (`--accounts=N`) con directorios de salida por cuenta y reanudación entre corridas; y del lado Worker, un watchdog que reencuele leases vencidos sin intervención.
 - **Verificación:** `node --check` ✅ (el flujo real necesita Edge, red y el servicio de captcha, no ejecutables acá).
 
+## 285. Subidas fallidas: causa a la vista y menú para reintentar, editar o eliminar (18/12)
+
+- **Bug:** `uploadPackage` referenciaba `resume`/`onCheckpoint` sin declararlos entre sus opciones → «resume not defined» al iniciar una subida. Se agregaron a la firma.
+- **Seguimiento:** la card pendiente conserva el registro tras un error (con `lastError`) en vez de perderlo; el auto-resume al abrir ignora las que fallaron y sólo retoma las interrumpidas por cierre.
+- **UI:** la fila muestra el error (o el paso) como tooltip al pasar el mouse, y con clic derecho abre el menú: Reintentar subida, Editar subida (reabre el formulario con lo básico del payload) y Eliminar (descarta el registro y la card).
+- **i18n:** 2 claves nuevas en los 15 idiomas.
+- **Contratos:** `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).

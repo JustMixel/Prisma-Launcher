@@ -349,7 +349,9 @@ export async function uploadPackage(localPath, {
     onProgress = () => {},
     onStep = () => {},
     signal = null,
-    waitIfPaused = null
+    waitIfPaused = null,
+    resume = null,
+    onCheckpoint = null
 } = {}) {
     if (!isStorageConfigured()) {
         fail("Falta configurar VITE_STORAGE_WORKER_URL.", "configuración");

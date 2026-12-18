@@ -9,6 +9,7 @@ import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
 import WorldTimesPanel from "./WorldTimesPanel.jsx";
+import ContextMenu from "./ContextMenu.jsx";
 import UpdateMod from "./UpdateMod/UpdateMod.jsx";
 import Testing from "./UpdateMod/Testing.jsx";
 import ProjectStats from "./ProjectStats.jsx";
@@ -262,7 +263,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [coverPath, setCoverPath] = useState("");
     const [assets, setAssets] = useState({ ...EMPTY_ASSETS });
     const [screenshots, setScreenshots] = useState([]);
-    const { uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload } = useUploads();
+    const { uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload, getUploadRecord } = useUploads();
     const [formDlcs, setFormDlcs] = useState([]);
     const [assetDialog, setAssetDialog] = useState(null);
     const [shotsDialog, setShotsDialog] = useState(false);
@@ -294,6 +295,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [archiveDialog, setArchiveDialog] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [worldTimesOpen, setWorldTimesOpen] = useState(false);
+    const [uploadMenu, setUploadMenu] = useState(null);
     const [videoInputOpen, setVideoInputOpen] = useState(false);
     const [videoDraft, setVideoDraft] = useState("");
     const [groups, setGroups] = useState([]);
@@ -1097,6 +1099,40 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         setShotEditIndex(null);
         setPreviewOpen(false);
         setError("");
+        setView("form");
+    }
+
+    // Vuelve a abrir el formulario con lo básico de una subida fallida o
+    // interrumpida; la media/portada se re-elige (el payload no las trae).
+    function editUpload(upload) {
+        const record = getUploadRecord(upload.id);
+        const payload = record?.payload || {};
+        setEditingId(null);
+        setForm({
+            ...EMPTY_FORM,
+            name: payload.name || upload.title || "",
+            description: payload.description || "",
+            category: payload.category || EMPTY_FORM.category,
+            version: payload.version || EMPTY_FORM.version,
+            packagePath: payload.packagePath || record?.filePath || "",
+            tags: Array.isArray(payload.tags) ? payload.tags.join(", ") : "",
+            links: Array.isArray(payload.links) ? payload.links.join("\n") : "",
+            requirements: payload.requirements || "",
+            downloadMain: payload.downloadMain || "",
+            downloadUpdate: payload.downloadUpdate || "",
+            releaseMode: payload.releasedate ? "scheduled" : "today",
+            releaseDate: payload.releasedate ? isoToLocalInput(payload.releasedate) : "",
+            releaseTimezone: payload.releaseTimezone || defaultTimezone()
+        });
+        setCoverDataUrl("");
+        setCoverPath("");
+        setAssets({ ...EMPTY_ASSETS });
+        setScreenshots([]);
+        setFormDlcs([]);
+        setShotEditIndex(null);
+        setPreviewOpen(false);
+        setError("");
+        discardUpload(upload.id);
         setView("form");
     }
 
@@ -3300,7 +3336,15 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                 {uploads.length > 0 && (
                     <div className={styles["project-list"]}>
                         {uploads.map((upload) => (
-                            <div key={upload.id} className={styles["project-row"]}>
+                            <div
+                                key={upload.id}
+                                className={styles["project-row"]}
+                                title={upload.error || upload.step || upload.title}
+                                onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    setUploadMenu({ x: event.clientX, y: event.clientY, upload });
+                                }}
+                            >
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{upload.title}</p>
                                     <p className={styles["row-meta"]}>
@@ -3350,6 +3394,37 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             </div>
                         ))}
                     </div>
+                )}
+
+                {uploadMenu && (
+                    <ContextMenu
+                        x={uploadMenu.x}
+                        y={uploadMenu.y}
+                        onClose={() => setUploadMenu(null)}
+                        items={[
+                            ...(["error", "interrupted", "cancelled", "paused"].includes(uploadMenu.upload.status)
+                                && getUploadRecord(uploadMenu.upload.id)
+                                ? [
+                                    {
+                                        key: "retry-upload",
+                                        label: t("pcn.retryUpload"),
+                                        onClick: () => resumeUpload(uploadMenu.upload.id)
+                                    },
+                                    {
+                                        key: "edit-upload",
+                                        label: t("pcn.editUpload"),
+                                        onClick: () => editUpload(uploadMenu.upload)
+                                    }
+                                ]
+                                : []),
+                            {
+                                key: "remove-upload",
+                                label: t("pcn.discardUpload"),
+                                danger: true,
+                                onClick: () => discardUpload(uploadMenu.upload.id)
+                            }
+                        ]}
+                    />
                 )}
 
                 {filteredOwnMods.length > 0 ? (

@@ -136,9 +136,12 @@ function UploadsProvider({ children }) {
         } catch (error) {
             const cancelled = controller.signal.aborted;
             const record = recordsRef.current.get(id);
-            // Se conserva para reanudar sólo si hay partes ya subidas.
-            if (cancelled || !record?.checkpoint) {
+            if (cancelled) {
                 recordsRef.current.delete(id);
+                persistRecords();
+            } else if (record) {
+                // No se descarta: queda para reintentar o editar desde la card.
+                recordsRef.current.set(id, { ...record, lastError: String(error?.message || error) });
                 persistRecords();
             }
             patchUpload(id, { status: cancelled ? "cancelled" : "error", error: String(error?.message || error) });
@@ -159,7 +162,7 @@ function UploadsProvider({ children }) {
             return;
         }
         for (const record of [...recordsRef.current.values()]) {
-            if (startedRef.current.has(record.id)) {
+            if (startedRef.current.has(record.id) || record.lastError) {
                 continue;
             }
             startedRef.current.add(record.id);
@@ -208,6 +211,9 @@ function UploadsProvider({ children }) {
         if (!record) {
             return;
         }
+        // Reintento manual: se limpia el error y se sigue desde el punto de control.
+        recordsRef.current.set(id, { ...record, lastError: null });
+        persistRecords();
         startedRef.current.add(id);
         startProjectUpload({
             id,
@@ -224,9 +230,11 @@ function UploadsProvider({ children }) {
         setUploads((previous) => previous.filter((entry) => entry.id !== id));
     }, [persistRecords]);
 
+    const getUploadRecord = useCallback((id) => recordsRef.current.get(id) || null, []);
+
     const value = useMemo(
-        () => ({ uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload }),
-        [uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload]
+        () => ({ uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload, getUploadRecord }),
+        [uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload, getUploadRecord]
     );
 
     return <UploadsContext.Provider value={value}>{children}</UploadsContext.Provider>;
@@ -243,7 +251,8 @@ function useUploads() {
         cancelUpload: () => {},
         pauseUpload: () => {},
         resumeUpload: () => {},
-        discardUpload: () => {}
+        discardUpload: () => {},
+        getUploadRecord: () => null
     };
 }
 

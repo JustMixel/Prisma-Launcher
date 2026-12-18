@@ -432,6 +432,16 @@ record("una subida cerrada con el launcher se reanuda al abrir",
     && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint?.({")
     && source("../src/utils/fileserver/storageManager.js").includes("completedNumbers.has(part.partNumber)"));
 
+record("una subida fallida se puede reintentar, editar o eliminar",
+    source("../src/utils/fileserver/storageManager.js").includes("resume = null,")
+    && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint = null")
+    && source("../src/context/UploadsContext.jsx").includes("lastError")
+    && source("../src/context/UploadsContext.jsx").includes("getUploadRecord")
+    && creator.includes('t("pcn.retryUpload")')
+    && creator.includes('t("pcn.editUpload")')
+    && creator.includes("function editUpload(upload)")
+    && creator.includes("setUploadMenu({ x: event.clientX, y: event.clientY, upload })"));
+
 record("borrar un mod guarda antes un reporte con su data", (() => {
     const moderationRoutes = source("../server/Routes/mysqlModerationRoutes.js");
     return moderationRoutes.includes("mod_deletion_reports")
@@ -440,6 +450,14 @@ record("borrar un mod guarda antes un reporte con su data", (() => {
         && moderationRoutes.includes("reportId: reportResult.insertId")
         && moderationRoutes.includes("router.get('/creator/store-mods/:id/report'")
         && source("../server/db/mysql/migrations/026_mod_deletion_reports.sql").includes("payload             JSON NOT NULL");
+})());
+
+record("el reporte de borrado sólo lo ve la administración del reino", (() => {
+    const moderationRoutes = source("../server/Routes/mysqlModerationRoutes.js");
+    const start = moderationRoutes.indexOf("'/creator/store-mods/:id/report'");
+    const route = start === -1 ? "" : moderationRoutes.slice(start, start + 700);
+    return route.includes("isAdminRole(req.sessionUser.role)")
+        && route.includes("WHERE server_id = ? AND mod_public_id = ?");
 })());
 
 if (failed) {

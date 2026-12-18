@@ -25,6 +25,8 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "pcn.retryUpload": "Reintentar subida",
+        "pcn.editUpload": "Editar subida",
         "pcn.uploadInterrupted": "Subida interrumpida",
         "pcn.discardUpload": "Descartar",
         "accountSettings.autoResumeUploads": "Reanudar subidas al abrir",
@@ -1609,6 +1611,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "pcn.retryUpload": "Retry upload",
+        "pcn.editUpload": "Edit upload",
         "pcn.uploadInterrupted": "Upload interrupted",
         "pcn.discardUpload": "Discard",
         "accountSettings.autoResumeUploads": "Resume uploads on launch",
@@ -3193,6 +3197,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "pcn.retryUpload": "Repetir envio",
+        "pcn.editUpload": "Editar envio",
         "pcn.uploadInterrupted": "Envio interrompido",
         "pcn.discardUpload": "Descartar",
         "accountSettings.autoResumeUploads": "Retomar envios ao abrir",
@@ -4777,6 +4783,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "pcn.retryUpload": "Réessayer l'envoi",
+        "pcn.editUpload": "Modifier l'envoi",
         "pcn.uploadInterrupted": "Envoi interrompu",
         "pcn.discardUpload": "Abandonner",
         "accountSettings.autoResumeUploads": "Reprendre les envois au démarrage",
@@ -6361,6 +6369,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "pcn.retryUpload": "Upload erneut versuchen",
+        "pcn.editUpload": "Upload bearbeiten",
         "pcn.uploadInterrupted": "Upload unterbrochen",
         "pcn.discardUpload": "Verwerfen",
         "accountSettings.autoResumeUploads": "Uploads beim Start fortsetzen",
@@ -7945,6 +7955,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "pcn.retryUpload": "Riprova caricamento",
+        "pcn.editUpload": "Modifica caricamento",
         "pcn.uploadInterrupted": "Caricamento interrotto",
         "pcn.discardUpload": "Scarta",
         "accountSettings.autoResumeUploads": "Riprendi i caricamenti all'avvio",
@@ -9529,6 +9541,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "pcn.retryUpload": "Повторить загрузку",
+        "pcn.editUpload": "Изменить загрузку",
         "pcn.uploadInterrupted": "Загрузка прервана",
         "pcn.discardUpload": "Отменить",
         "accountSettings.autoResumeUploads": "Продолжать загрузки при запуске",
@@ -11113,6 +11127,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "pcn.retryUpload": "アップロードを再試行",
+        "pcn.editUpload": "アップロードを編集",
         "pcn.uploadInterrupted": "アップロード中断",
         "pcn.discardUpload": "破棄",
         "accountSettings.autoResumeUploads": "起動時にアップロードを再開",
@@ -12697,6 +12713,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "pcn.retryUpload": "업로드 재시도",
+        "pcn.editUpload": "업로드 편집",
         "pcn.uploadInterrupted": "업로드 중단됨",
         "pcn.discardUpload": "버리기",
         "accountSettings.autoResumeUploads": "실행 시 업로드 재개",
@@ -14281,6 +14299,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "pcn.retryUpload": "重试上传",
+        "pcn.editUpload": "编辑上传",
         "pcn.uploadInterrupted": "上传中断",
         "pcn.discardUpload": "放弃",
         "accountSettings.autoResumeUploads": "启动时继续上传",
@@ -15865,6 +15885,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "pcn.retryUpload": "重試上傳",
+        "pcn.editUpload": "編輯上傳",
         "pcn.uploadInterrupted": "上傳中斷",
         "pcn.discardUpload": "放棄",
         "accountSettings.autoResumeUploads": "啟動時繼續上傳",
@@ -17449,6 +17471,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "pcn.retryUpload": "Ponów wysyłkę",
+        "pcn.editUpload": "Edytuj wysyłkę",
         "pcn.uploadInterrupted": "Wysyłka przerwana",
         "pcn.discardUpload": "Odrzuć",
         "accountSettings.autoResumeUploads": "Wznawiaj wysyłki po starcie",
@@ -19033,6 +19057,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "pcn.retryUpload": "Yüklemeyi yeniden dene",
+        "pcn.editUpload": "Yüklemeyi düzenle",
         "pcn.uploadInterrupted": "Yükleme kesildi",
         "pcn.discardUpload": "Vazgeç",
         "accountSettings.autoResumeUploads": "Açılışta yüklemeleri sürdür",
@@ -20617,6 +20643,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "pcn.retryUpload": "Upload opnieuw proberen",
+        "pcn.editUpload": "Upload bewerken",
         "pcn.uploadInterrupted": "Upload onderbroken",
         "pcn.discardUpload": "Verwijderen",
         "accountSettings.autoResumeUploads": "Uploads hervatten bij starten",
@@ -22201,6 +22229,8 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "pcn.retryUpload": "إعادة محاولة الرفع",
+        "pcn.editUpload": "تعديل الرفع",
         "pcn.uploadInterrupted": "انقطع الرفع",
         "pcn.discardUpload": "تجاهل",
         "accountSettings.autoResumeUploads": "متابعة الرفع عند التشغيل",
