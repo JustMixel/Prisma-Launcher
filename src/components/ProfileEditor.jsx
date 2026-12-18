@@ -104,8 +104,8 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                 const profile = result?.profile || {};
                 setDisplayName(profile.displayName || profile.alias || profile.username || "");
                 setUsername(profile.username || "");
-                setPublicId(profile.publicId || profile.username || "");
-                setNewPublicId(profile.publicId || profile.username || "");
+                setPublicId(profile.publicId || profile.id || profile.username || "");
+                setNewPublicId(profile.publicId || profile.id || profile.username || "");
                 setPublicIdChangedAt(profile.publicIdChangedAt || null);
                 setBio(profile.bio || "");
                 setImages({ avatar: profile.avatar || "", banner: profile.banner || "" });

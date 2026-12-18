@@ -2669,3 +2669,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `accountPrivacy.test.mjs` cubre que el editor recorta antes de validar y las proporciones de salida.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 - **Ajuste posterior (18/12):** «Cargando perfil…» dejó de compartir el estilo rojo de los errores; ahora es texto neutro con borde gris.
+
+## 264. Guardado de perfil roto por columnas de 2048 y handle interno visible (18/12)
+
+- **Síntoma:** guardar el perfil daba `internal_error`; el log del server: `[error] PATCH /api/users/mixelz/profile: Data Too Long, field len 2048, data len 18875`.
+- **Causa:** la foto y el banner viajan como data URL (hasta 9 MB validados) pero `users.avatar_url`/`banner_url` eran `VARCHAR(2048)`.
+- **Arreglo:** migración `024_profile_image_columns.sql` → `MEDIUMTEXT` en ambas. Verificado en vivo: PATCH con avatar de 18.822 caracteres responde 200 y lo devuelve completo (fila de prueba borrada después).
+- **Public ID:** no hubo reseteo: `mixelz` es el Public ID real (cambiado el 18/12 a las 04:38) y el bloqueo hasta el 17/01 es la regla mensual pedida. Lo que se veía como «dev» era el username interno: el GET del perfil no exponía `publicId` y el editor caía a `profile.username`. Ahora la respuesta incluye `publicId` y la UI muestra ese, no el handle de login (que sigue siendo el de las rutas y el sujeto del fundador global).
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

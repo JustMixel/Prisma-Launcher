@@ -181,7 +181,7 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
                     <h3 className={styles.panelTitle} id="account-session-title">{t("accountSettings.sessionTitle")}</h3>
                     <p className={styles.hint}>
                         {t("accountSettings.signedInAs", { name: session?.displayName || t("accountSettings.yourAccountFallback") })}
-                        {session?.username ? ` (@${session.username})` : ""}.
+                        {profile?.publicId || session?.username ? ` (@${profile?.publicId || session.username})` : ""}.
                     </p>
                     <div className={styles.sessionActions}>
                         <button type="button" className={styles.secondaryButton} onClick={onEditProfile}>

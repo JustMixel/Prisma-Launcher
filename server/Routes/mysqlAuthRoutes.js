@@ -373,7 +373,7 @@ export default function createMysqlAuthRouter(getTenant) {
             query('SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?', [user.id])
         ]);
         return res.json({
-            profile: { ...toPublicUser(user), privacy: profilePrivacyOf(user), publicIdChangedAt: user.public_id_changed_at },
+            profile: { ...toPublicUser(user), publicId: user.public_id, privacy: profilePrivacyOf(user), publicIdChangedAt: user.public_id_changed_at },
             stats: { followers: followers.n, following: following.n, mods: 0 },
             following: false
         });
