@@ -1,9 +1,53 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CREATOR_API, fetchJson, jsonOptions } from "../utils/creatorApi.js";
+import { readSetting, SETTINGS_KEYS } from "../utils/settings.js";
 import { uploadPackage } from "../utils/fileserver/storageManager.js";
 import { useNotifications } from "./NotificationsContext.jsx";
 
 const UploadsContext = createContext(null);
+const RESUME_KEY = "prisma-resumable-uploads";
+
+// Subidas de mods en segundo plano: sobreviven a cambiar de vista y, con su
+// punto de control persistido, a cerrar el launcher. Al volver a abrir se
+// reanudan solas (salvo que el usuario lo desactive en PCN) o quedan como
+// «interrumpidas» con Reanudar/Descartar.
+
+function readResumeRecords() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(RESUME_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeResumeRecords(records) {
+    try {
+        localStorage.setItem(RESUME_KEY, JSON.stringify(records));
+        return true;
+    } catch {
+        // sin espacio: la subida no sobrevive al cierre, pero sigue en curso
+        return false;
+    }
+}
+
+function progressOf(checkpoint) {
+    if (!checkpoint?.size) {
+        return 0;
+    }
+    const sent = (checkpoint.completedParts || []).reduce((sum, part) => sum + Number(part.sizeBytes || 0), 0);
+    return Math.round((sent / Number(checkpoint.size)) * 100);
+}
+
+function interruptedEntry(record) {
+    return {
+        id: record.id,
+        title: record.title,
+        status: "interrupted",
+        progress: progressOf(record.checkpoint),
+        error: ""
+    };
+}
 
 // Control de pausa de una subida: el orquestador espera entre partes mientras
 // está en pausa; reanudar resuelve la espera y cancelar también la libera (el
@@ -21,39 +65,56 @@ function createPauseControl() {
     };
 }
 
-// Subidas de mods en segundo plano: sobreviven a cambiar de vista. Cada tarea
-// crea su card pendiente en el PCN, actualiza progreso y estado, y avisa por
-// toast (inicio, avance, fin, error o cancelación). El proyecto real se crea
-// recién cuando el paquete terminó de subir.
 function UploadsProvider({ children }) {
-    const [uploads, setUploads] = useState([]);
+    const recordsRef = useRef(null);
+    if (recordsRef.current === null) {
+        recordsRef.current = new Map(readResumeRecords().map((record) => [record.id, record]));
+    }
+    const [uploads, setUploads] = useState(() => [...recordsRef.current.values()].map(interruptedEntry));
     const { notify, updateNotification } = useNotifications();
-    const controllersRef = useRef(new Map());
     const tasksRef = useRef(new Map());
+    const startedRef = useRef(new Set());
+
+    const persistRecords = useCallback(() => {
+        writeResumeRecords([...recordsRef.current.values()]);
+    }, []);
 
     const patchUpload = useCallback((id, patch) => {
         setUploads((previous) => previous.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
     }, []);
 
-    const startProjectUpload = useCallback(async ({ id, payload, filePath, title, onFinished }) => {
+    const startProjectUpload = useCallback(async ({ id, payload, filePath, title, onFinished, resume = null }) => {
         const controller = new AbortController();
         const pauseControl = createPauseControl();
-        controllersRef.current.set(id, controller);
-        setUploads((previous) => [{ id, title, status: "uploading", progress: 0, error: "" }, ...previous]);
+        tasksRef.current.set(id, { controller, pauseControl, toastId: null });
+        setUploads((previous) => [
+            { id, title, status: "uploading", progress: progressOf(resume), error: "" },
+            ...previous.filter((entry) => entry.id !== id)
+        ]);
+        recordsRef.current.set(id, { id, title, filePath, payload, checkpoint: resume });
+        persistRecords();
         const toastId = notify({
             type: "progress",
             category: "mods",
             eventId: "mod_created",
             title,
-            description: "Iniciando subida…",
-            progress: 0
+            description: resume ? "Reanudando subida…" : "Iniciando subida…",
+            progress: progressOf(resume)
         });
-        tasksRef.current.set(id, { controller, pauseControl, toastId });
+        tasksRef.current.get(id).toastId = toastId;
         try {
             const uploaded = await uploadPackage(filePath, {
                 title,
                 signal: controller.signal,
                 waitIfPaused: pauseControl.wait,
+                resume,
+                onCheckpoint: (checkpoint) => {
+                    const record = recordsRef.current.get(id);
+                    if (record) {
+                        recordsRef.current.set(id, { ...record, checkpoint });
+                        persistRecords();
+                    }
+                },
                 onProgress: (percent) => {
                     patchUpload(id, { progress: percent, status: "uploading" });
                     updateNotification(toastId, { progress: percent, description: `Subiendo… ${percent}%` });
@@ -63,16 +124,23 @@ function UploadsProvider({ children }) {
             patchUpload(id, { status: "saving", progress: 100 });
             updateNotification(toastId, { progress: null, description: "Guardando en el servidor…" });
             const data = await fetchJson(`${CREATOR_API}/creator/projects`, jsonOptions("POST", {
-                ...payload,
+                ...(recordsRef.current.get(id)?.payload || payload),
                 downloadMain: uploaded?.downloadUrl || payload.downloadMain || null
             }));
             patchUpload(id, { status: "done", project: data.project });
             updateNotification(toastId, { type: "success", progress: null, description: "Subida completa." });
+            recordsRef.current.delete(id);
+            persistRecords();
             onFinished?.(data.project);
-            // La card pendiente se retira: la real ya está en la lista.
             setTimeout(() => setUploads((previous) => previous.filter((entry) => entry.id !== id)), 4000);
         } catch (error) {
             const cancelled = controller.signal.aborted;
+            const record = recordsRef.current.get(id);
+            // Se conserva para reanudar sólo si hay partes ya subidas.
+            if (cancelled || !record?.checkpoint) {
+                recordsRef.current.delete(id);
+                persistRecords();
+            }
             patchUpload(id, { status: cancelled ? "cancelled" : "error", error: String(error?.message || error) });
             updateNotification(toastId, {
                 type: cancelled ? "info" : "error",
@@ -80,17 +148,43 @@ function UploadsProvider({ children }) {
                 description: cancelled ? "Subida cancelada." : String(error?.message || error)
             });
         } finally {
-            controllersRef.current.delete(id);
             tasksRef.current.delete(id);
         }
-    }, [notify, patchUpload, updateNotification]);
+    }, [notify, patchUpload, persistRecords, updateNotification]);
+
+    // Al abrir el launcher: reanudar solas las subidas interrumpidas, salvo que
+    // el usuario lo haya desactivado en PCN.
+    useEffect(() => {
+        if (readSetting(SETTINGS_KEYS.pcnAutoResumeUploads) === "false") {
+            return;
+        }
+        for (const record of [...recordsRef.current.values()]) {
+            if (startedRef.current.has(record.id)) {
+                continue;
+            }
+            startedRef.current.add(record.id);
+            startProjectUpload({
+                id: record.id,
+                title: record.title,
+                filePath: record.filePath,
+                payload: record.payload,
+                resume: record.checkpoint || null
+            });
+        }
+    }, [startProjectUpload]);
 
     const cancelUpload = useCallback((id) => {
         const task = tasksRef.current.get(id);
+        if (!task) {
+            recordsRef.current.delete(id);
+            persistRecords();
+            setUploads((previous) => previous.filter((entry) => entry.id !== id));
+            return;
+        }
         // Si estaba en pausa, se libera para que el abort se procese.
-        task?.pauseControl.resume();
-        task?.controller.abort();
-    }, []);
+        task.pauseControl.resume();
+        task.controller.abort();
+    }, [persistRecords]);
 
     const pauseUpload = useCallback((id) => {
         const task = tasksRef.current.get(id);
@@ -104,20 +198,36 @@ function UploadsProvider({ children }) {
 
     const resumeUpload = useCallback((id) => {
         const task = tasksRef.current.get(id);
-        if (!task) {
+        if (task) {
+            task.pauseControl.resume();
+            patchUpload(id, { status: "uploading" });
+            updateNotification(task.toastId, { description: "Reanudando subida…" });
             return;
         }
-        task.pauseControl.resume();
-        patchUpload(id, { status: "uploading" });
-        updateNotification(task.toastId, { description: "Reanudando subida…" });
-    }, [patchUpload, updateNotification]);
+        const record = recordsRef.current.get(id);
+        if (!record) {
+            return;
+        }
+        startedRef.current.add(id);
+        startProjectUpload({
+            id,
+            title: record.title,
+            filePath: record.filePath,
+            payload: record.payload,
+            resume: record.checkpoint || null
+        });
+    }, [patchUpload, startProjectUpload, updateNotification]);
 
-    const dismissUpload = useCallback((id) => {
+    const discardUpload = useCallback((id) => {
+        recordsRef.current.delete(id);
+        persistRecords();
         setUploads((previous) => previous.filter((entry) => entry.id !== id));
-    }, []);
+    }, [persistRecords]);
 
-    const value = useMemo(() => ({ uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, dismissUpload }),
-        [uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, dismissUpload]);
+    const value = useMemo(
+        () => ({ uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload }),
+        [uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload]
+    );
 
     return <UploadsContext.Provider value={value}>{children}</UploadsContext.Provider>;
 }
@@ -133,7 +243,7 @@ function useUploads() {
         cancelUpload: () => {},
         pauseUpload: () => {},
         resumeUpload: () => {},
-        dismissUpload: () => {}
+        discardUpload: () => {}
     };
 }
 

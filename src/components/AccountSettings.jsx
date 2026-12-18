@@ -47,6 +47,9 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
     const [badgeNotifications, setBadgeNotifications] = useState(
         () => readSetting(SETTINGS_KEYS.pcnBadgeNotifications) !== "false"
     );
+    const [autoResumeUploads, setAutoResumeUploads] = useState(
+        () => readSetting(SETTINGS_KEYS.pcnAutoResumeUploads) !== "false"
+    );
 
     useEffect(() => {
         if (targetId == null) {
@@ -96,6 +99,11 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
         writeSetting(SETTINGS_KEYS.pcnBadgeNotifications, String(next));
         setBadgeNotifications(next);
         window.dispatchEvent(new CustomEvent("prisma-pcn-badge-setting", { detail: next }));
+    }
+
+    function toggleAutoResumeUploads(next) {
+        writeSetting(SETTINGS_KEYS.pcnAutoResumeUploads, String(next));
+        setAutoResumeUploads(next);
     }
 
     function renderPrivacyToggle(key, label, hint) {
@@ -183,6 +191,17 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
                         <span>
                             <strong>{t("accountSettings.badgeNotifications")}</strong>
                             <small>{t("accountSettings.badgeNotificationsHint")}</small>
+                        </span>
+                    </label>
+                    <label className={styles["privacy-row"]}>
+                        <input
+                            type="checkbox"
+                            checked={autoResumeUploads}
+                            onChange={(event) => toggleAutoResumeUploads(event.target.checked)}
+                        />
+                        <span>
+                            <strong>{t("accountSettings.autoResumeUploads")}</strong>
+                            <small>{t("accountSettings.autoResumeUploadsHint")}</small>
                         </span>
                     </label>
                     {privacyError && <p className={styles.error} role="alert">{privacyError}</p>}

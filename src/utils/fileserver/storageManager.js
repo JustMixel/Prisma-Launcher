@@ -380,14 +380,26 @@ export async function uploadPackage(localPath, {
         const check = checkUploadSize(size, usedBytes, usage.limit);
         if (!check.ok) failSize(check);
 
-        onStep("Calculando SHA-256...");
-        const hashed = await hashLocalFile(localPath);
-        if (Number(hashed.size) !== size) {
-            fail("El archivo local cambió de tamaño durante el cálculo del hash.", "lectura");
+        // Reanudación tras cerrar el launcher (§): se retoma el multipart ya
+        // iniciado con las partes completadas persistidas, sin rehashear.
+        const resumed = resume && resume.uploadId ? resume : null;
+        let sha256Hex = "";
+        if (resumed) {
+            onStep("Reanudando la subida interrumpida...");
+            if (!resumed.partSize || !resumed.sha256 || Number(resumed.size) !== size) {
+                fail("La subida guardada no coincide con el archivo: no se puede reanudar.", "lectura");
+            }
+            sha256Hex = String(resumed.sha256);
+        } else {
+            onStep("Calculando SHA-256...");
+            const hashed = await hashLocalFile(localPath);
+            if (Number(hashed.size) !== size) {
+                fail("El archivo local cambió de tamaño durante el cálculo del hash.", "lectura");
+            }
+            sha256Hex = hashed.sha256Hex;
         }
-        const sha256Hex = hashed.sha256Hex;
 
-        if (size > MAX_SINGLE_FILE_BYTES) {
+        if (!resumed && size > MAX_SINGLE_FILE_BYTES) {
             onStep("Repartiendo el archivo entre los buckets con espacio disponible...");
             const initiatedDistributed = await initiateDistributedUpload({
                 fileName,
@@ -459,35 +471,49 @@ export async function uploadPackage(localPath, {
             };
         }
 
-        onStep("Solicitando la reserva de capacidad al backend...");
-        const initiated = await initiateUpload({
-            fileName,
-            title: title || fileName,
-            contentType,
-            sizeBytes: size,
-            sha256: sha256Hex
-        }, { signal: controller.signal });
+        let initiated = null;
+        let partSize;
+        let totalParts;
+        let completedParts = [];
+        let uploadedBytes = 0;
+        if (resumed) {
+            uploadId = resumed.uploadId;
+            partSize = Number(resumed.partSize);
+            totalParts = Number(resumed.totalParts || Math.ceil(size / partSize));
+            completedParts = Array.isArray(resumed.completedParts) ? [...resumed.completedParts] : [];
+            uploadedBytes = completedParts.reduce((sum, part) => sum + Number(part.sizeBytes || 0), 0);
+            onProgress(Math.round((uploadedBytes / size) * 100), uploadedBytes, size);
+        } else {
+            onStep("Solicitando la reserva de capacidad al backend...");
+            initiated = await initiateUpload({
+                fileName,
+                title: title || fileName,
+                contentType,
+                sizeBytes: size,
+                sha256: sha256Hex
+            }, { signal: controller.signal });
 
-        if (initiated.duplicate) {
-            onStep("El archivo ya estaba almacenado. Reutilizando el enlace permanente.");
-            onProgress(100, size, size);
-            return {
-                duplicate: true,
-                publicId: initiated.publicId,
-                downloadUrl: initiated.downloadUrl,
-                fileName: initiated.fileName || fileName,
-                sizeBytes: Number(initiated.sizeBytes || size),
-                sha256: sha256Hex,
-                integrity: "duplicate"
-            };
-        }
+            if (initiated.duplicate) {
+                onStep("El archivo ya estaba almacenado. Reutilizando el enlace permanente.");
+                onProgress(100, size, size);
+                return {
+                    duplicate: true,
+                    publicId: initiated.publicId,
+                    downloadUrl: initiated.downloadUrl,
+                    fileName: initiated.fileName || fileName,
+                    sizeBytes: Number(initiated.sizeBytes || size),
+                    sha256: sha256Hex,
+                    integrity: "duplicate"
+                };
+            }
 
-        uploadId = initiated.uploadId;
-        const partSize = Number(initiated.partSize || PART_SIZE_BYTES);
-        const totalParts = Number(initiated.totalParts || Math.ceil(size / partSize));
+            uploadId = initiated.uploadId;
+            partSize = Number(initiated.partSize || PART_SIZE_BYTES);
+            totalParts = Number(initiated.totalParts || Math.ceil(size / partSize));
 
-        if (totalParts !== Math.ceil(size / partSize)) {
-            fail("El backend y el archivo no coinciden en la cantidad de partes.", "backend");
+            if (totalParts !== Math.ceil(size / partSize)) {
+                fail("El backend y el archivo no coinciden en la cantidad de partes.", "backend");
+            }
         }
 
         onStep("Calculando el SHA-256 de cada parte...");
@@ -499,13 +525,17 @@ export async function uploadPackage(localPath, {
             fail("El cálculo de partes no coincide con la reserva.", "lectura");
         }
 
-        const completedParts = [];
-        let uploadedBytes = 0;
+        const completedNumbers = new Set(completedParts.map((part) => Number(part.partNumber)));
 
         for (let start = 0; start < parts.length; start += SIGN_BATCH_SIZE) {
             if (controller.signal.aborted) fail("Subida cancelada.", "cancel");
             await waitIfPaused?.();
-            const batch = parts.slice(start, start + SIGN_BATCH_SIZE);
+            const batch = parts
+                .slice(start, start + SIGN_BATCH_SIZE)
+                .filter((part) => !completedNumbers.has(part.partNumber));
+            if (batch.length === 0) {
+                continue;
+            }
             onStep(`Firmando partes ${batch[0].partNumber}-${batch[batch.length - 1].partNumber} de ${totalParts}...`);
             const signed = await signUploadParts(uploadId, batch.map((part) => ({
                 partNumber: part.partNumber,
@@ -537,12 +567,22 @@ export async function uploadPackage(localPath, {
                     checksumSha256: checksumBase64,
                     sizeBytes: part.sizeBytes
                 });
+                completedNumbers.add(part.partNumber);
                 uploadedBytes += part.sizeBytes;
                 onProgress(
                     Math.round((uploadedBytes / size) * 100),
                     uploadedBytes,
                     size
                 );
+                // Punto de control para sobrevivir a un cierre del launcher.
+                onCheckpoint?.({
+                    uploadId,
+                    partSize,
+                    totalParts,
+                    sha256: sha256Hex,
+                    size,
+                    completedParts: [...completedParts]
+                });
             }
         }
 
@@ -557,14 +597,17 @@ export async function uploadPackage(localPath, {
         return {
             duplicate: false,
             distributed: false,
-            publicId: result.publicId || initiated.publicId,
-            downloadUrl: result.downloadUrl || initiated.downloadUrl,
+            publicId: result.publicId || initiated?.publicId,
+            downloadUrl: result.downloadUrl || initiated?.downloadUrl,
             sizeBytes: Number(result.sizeBytes || size),
             sha256: result.sha256 || sha256Hex,
             integrity: result.integrity || "part-checksums"
         };
     } catch (error) {
-        if (uploadId && !completed) {
+        // Con puntos de control la subida queda reanudable: sólo se aborta si
+        // se canceló explícitamente o si no hay estado persistido.
+        const keepForResume = typeof onCheckpoint === "function" && !controller.signal.aborted;
+        if (uploadId && !completed && !keepForResume) {
             try {
                 await abortUpload(uploadId);
             } catch {}

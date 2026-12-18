@@ -262,7 +262,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [coverPath, setCoverPath] = useState("");
     const [assets, setAssets] = useState({ ...EMPTY_ASSETS });
     const [screenshots, setScreenshots] = useState([]);
-    const { uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload } = useUploads();
+    const { uploads, startProjectUpload, cancelUpload, pauseUpload, resumeUpload, discardUpload } = useUploads();
     const [formDlcs, setFormDlcs] = useState([]);
     const [assetDialog, setAssetDialog] = useState(null);
     const [shotsDialog, setShotsDialog] = useState(false);
@@ -3314,7 +3314,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                                         ? t("pcn.uploadDone")
                                                         : upload.status === "cancelled"
                                                             ? t("pcn.uploadCancelled")
-                                                            : t("pcn.uploadFailed")}
+                                                            : upload.status === "interrupted"
+                                                                ? t("pcn.uploadInterrupted")
+                                                                : t("pcn.uploadFailed")}
                                     </p>
                                     <div className={styles["upload-bar"]}>
                                         <div className={styles["upload-bar-fill"]} style={{ width: `${upload.progress}%` }} />
@@ -3325,17 +3327,23 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                         ? t("pcn.uploading")
                                         : upload.status === "paused" ? t("pcn.uploadPaused") : upload.status}
                                 </span>
-                                {(upload.status === "uploading" || upload.status === "paused") && (
+                                {(upload.status === "uploading" || upload.status === "paused" || upload.status === "interrupted") && (
                                     <div className={styles["row-actions"]}>
+                                        {upload.status === "uploading" ? (
+                                            <button type="button" className={styles["row-action-btn"]} onClick={() => pauseUpload(upload.id)}>
+                                                {t("pcn.pauseUpload")}
+                                            </button>
+                                        ) : (
+                                            <button type="button" className={styles["row-action-btn"]} onClick={() => resumeUpload(upload.id)}>
+                                                {t("pcn.resumeUpload")}
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             className={styles["row-action-btn"]}
-                                            onClick={() => (upload.status === "paused" ? resumeUpload(upload.id) : pauseUpload(upload.id))}
+                                            onClick={() => (upload.status === "interrupted" ? discardUpload(upload.id) : cancelUpload(upload.id))}
                                         >
-                                            {upload.status === "paused" ? t("pcn.resumeUpload") : t("pcn.pauseUpload")}
-                                        </button>
-                                        <button type="button" className={styles["row-action-btn"]} onClick={() => cancelUpload(upload.id)}>
-                                            {t("pcn.cancelUpload")}
+                                            {upload.status === "interrupted" ? t("pcn.discardUpload") : t("pcn.cancelUpload")}
                                         </button>
                                     </div>
                                 )}

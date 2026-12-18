@@ -2796,6 +2796,15 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contratos:** `pcnMedia.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
 
+## 281. Subidas que sobreviven al cierre del launcher (18/12)
+
+- **Punto de control:** `uploadPackage` acepta `resume` (uploadId, partSize, sha256, size, partes completadas) y `onCheckpoint`, que se emite tras cada parte subida. Al reanudar no se rehashea ni se reinicia el multipart: se saltan las partes ya subidas y se continúa firmando/subiendo el resto.
+- **Persistencia:** `UploadsContext` guarda `{ id, title, filePath, payload, checkpoint }` en `prisma-resumable-uploads` (localStorage). Al reabrir, la card aparece como «Subida interrumpida» con el progreso de lo ya enviado y, si `pcnAutoResumeUploads` está activo (default sí), se reanuda sola; si el usuario lo desactiva en PCN › Configuración › Privacidad, quedan con Reanudar/Descartar.
+- **Límites honestos:** sólo aplica a subidas de un archivo (no a las distribuidas >5 GB), requiere el mismo archivo intacto, la sesión de almacenamiento vigente y que el payload quepa en localStorage; si no, la subida sigue pero no sobrevive al cierre. Un error de red conserva el multipart para reintentar; cancelar sí lo aborta.
+- **i18n:** 4 claves nuevas en los 15 idiomas.
+- **Contratos:** `pcnMedia.test.mjs`.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
 ## 280. Aviso de prueba con progreso real en Notificaciones (18/12)
 
 - El panel de Notificaciones suma «Probar aviso con progreso»: crea un toast de tipo progreso y lo actualiza de 0 a 100 % cada ~120 ms por el mismo camino que usan las subidas y descargas (`notify` + `updateNotification`), terminando en éxito. Respeta la configuración activa (si las notificaciones están apagadas, no muestra nada).

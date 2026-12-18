@@ -25,6 +25,10 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "pcn.uploadInterrupted": "Subida interrumpida",
+        "pcn.discardUpload": "Descartar",
+        "accountSettings.autoResumeUploads": "Reanudar subidas al abrir",
+        "accountSettings.autoResumeUploadsHint": "Si cierras el launcher durante una subida, continúa sola al volver a abrirlo.",
         "notifications.testProgress": "Probar aviso con progreso",
         "notifications.testRunning": "Probando…",
         "pcn.uploadPaused": "Subida en pausa",
@@ -1605,6 +1609,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "pcn.uploadInterrupted": "Upload interrupted",
+        "pcn.discardUpload": "Discard",
+        "accountSettings.autoResumeUploads": "Resume uploads on launch",
+        "accountSettings.autoResumeUploadsHint": "If you close the launcher mid-upload, it resumes on its own next time.",
         "notifications.testProgress": "Test a progress toast",
         "notifications.testRunning": "Testing…",
         "pcn.uploadPaused": "Upload paused",
@@ -3185,6 +3193,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "pcn.uploadInterrupted": "Envio interrompido",
+        "pcn.discardUpload": "Descartar",
+        "accountSettings.autoResumeUploads": "Retomar envios ao abrir",
+        "accountSettings.autoResumeUploadsHint": "Se fechares o launcher durante um envio, retoma sozinho na próxima abertura.",
         "notifications.testProgress": "Testar aviso com progresso",
         "notifications.testRunning": "A testar…",
         "pcn.uploadPaused": "Envio em pausa",
@@ -4765,6 +4777,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "pcn.uploadInterrupted": "Envoi interrompu",
+        "pcn.discardUpload": "Abandonner",
+        "accountSettings.autoResumeUploads": "Reprendre les envois au démarrage",
+        "accountSettings.autoResumeUploadsHint": "Si vous fermez le launcher pendant un envoi, il reprend seul à la prochaine ouverture.",
         "notifications.testProgress": "Tester un avis avec progression",
         "notifications.testRunning": "Test en cours…",
         "pcn.uploadPaused": "Envoi en pause",
@@ -6345,6 +6361,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "pcn.uploadInterrupted": "Upload unterbrochen",
+        "pcn.discardUpload": "Verwerfen",
+        "accountSettings.autoResumeUploads": "Uploads beim Start fortsetzen",
+        "accountSettings.autoResumeUploadsHint": "Wenn du den Launcher während eines Uploads schließt, läuft er beim nächsten Start weiter.",
         "notifications.testProgress": "Fortschritts-Hinweis testen",
         "notifications.testRunning": "Wird getestet…",
         "pcn.uploadPaused": "Upload pausiert",
@@ -7925,6 +7945,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "pcn.uploadInterrupted": "Caricamento interrotto",
+        "pcn.discardUpload": "Scarta",
+        "accountSettings.autoResumeUploads": "Riprendi i caricamenti all'avvio",
+        "accountSettings.autoResumeUploadsHint": "Se chiudi il launcher durante un caricamento, riprende da solo alla prossima apertura.",
         "notifications.testProgress": "Prova avviso con progresso",
         "notifications.testRunning": "Prova in corso…",
         "pcn.uploadPaused": "Caricamento in pausa",
@@ -9505,6 +9529,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "pcn.uploadInterrupted": "Загрузка прервана",
+        "pcn.discardUpload": "Отменить",
+        "accountSettings.autoResumeUploads": "Продолжать загрузки при запуске",
+        "accountSettings.autoResumeUploadsHint": "Если закрыть лаунчер во время загрузки, она продолжится при следующем запуске.",
         "notifications.testProgress": "Проверить уведомление с прогрессом",
         "notifications.testRunning": "Проверка…",
         "pcn.uploadPaused": "Загрузка на паузе",
@@ -11085,6 +11113,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "pcn.uploadInterrupted": "アップロード中断",
+        "pcn.discardUpload": "破棄",
+        "accountSettings.autoResumeUploads": "起動時にアップロードを再開",
+        "accountSettings.autoResumeUploadsHint": "アップロード中にランチャーを閉じても、次回起動時に自動で再開します。",
         "notifications.testProgress": "進捗付き通知を試す",
         "notifications.testRunning": "テスト中…",
         "pcn.uploadPaused": "アップロード一時停止中",
@@ -12665,6 +12697,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "pcn.uploadInterrupted": "업로드 중단됨",
+        "pcn.discardUpload": "버리기",
+        "accountSettings.autoResumeUploads": "실행 시 업로드 재개",
+        "accountSettings.autoResumeUploadsHint": "업로드 중 런처를 닫아도 다음 실행 때 자동으로 이어집니다.",
         "notifications.testProgress": "진행률 알림 테스트",
         "notifications.testRunning": "테스트 중…",
         "pcn.uploadPaused": "업로드 일시정지됨",
@@ -14245,6 +14281,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "pcn.uploadInterrupted": "上传中断",
+        "pcn.discardUpload": "放弃",
+        "accountSettings.autoResumeUploads": "启动时继续上传",
+        "accountSettings.autoResumeUploadsHint": "上传中关闭启动器，下次打开会自动继续。",
         "notifications.testProgress": "测试进度提醒",
         "notifications.testRunning": "测试中…",
         "pcn.uploadPaused": "上传已暂停",
@@ -15825,6 +15865,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "pcn.uploadInterrupted": "上傳中斷",
+        "pcn.discardUpload": "放棄",
+        "accountSettings.autoResumeUploads": "啟動時繼續上傳",
+        "accountSettings.autoResumeUploadsHint": "上傳中關閉啟動器，下次開啟會自動繼續。",
         "notifications.testProgress": "測試進度提醒",
         "notifications.testRunning": "測試中…",
         "pcn.uploadPaused": "上傳已暫停",
@@ -17405,6 +17449,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "pcn.uploadInterrupted": "Wysyłka przerwana",
+        "pcn.discardUpload": "Odrzuć",
+        "accountSettings.autoResumeUploads": "Wznawiaj wysyłki po starcie",
+        "accountSettings.autoResumeUploadsHint": "Jeśli zamkniesz launcher podczas wysyłania, wznowi się samo przy następnym otwarciu.",
         "notifications.testProgress": "Przetestuj powiadomienie z postępem",
         "notifications.testRunning": "Testowanie…",
         "pcn.uploadPaused": "Wysyłka wstrzymana",
@@ -18985,6 +19033,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "pcn.uploadInterrupted": "Yükleme kesildi",
+        "pcn.discardUpload": "Vazgeç",
+        "accountSettings.autoResumeUploads": "Açılışta yüklemeleri sürdür",
+        "accountSettings.autoResumeUploadsHint": "Yükleme sırasında launcher'ı kapatırsan bir dahaki açılışta kendi devam eder.",
         "notifications.testProgress": "İlerlemeli bildirimi dene",
         "notifications.testRunning": "Deneniyor…",
         "pcn.uploadPaused": "Yükleme duraklatıldı",
@@ -20565,6 +20617,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "pcn.uploadInterrupted": "Upload onderbroken",
+        "pcn.discardUpload": "Verwijderen",
+        "accountSettings.autoResumeUploads": "Uploads hervatten bij starten",
+        "accountSettings.autoResumeUploadsHint": "Sluit je de launcher tijdens een upload, dan gaat die bij de volgende start verder.",
         "notifications.testProgress": "Melding met voortgang testen",
         "notifications.testRunning": "Aan het testen…",
         "pcn.uploadPaused": "Upload gepauzeerd",
@@ -22145,6 +22201,10 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "pcn.uploadInterrupted": "انقطع الرفع",
+        "pcn.discardUpload": "تجاهل",
+        "accountSettings.autoResumeUploads": "متابعة الرفع عند التشغيل",
+        "accountSettings.autoResumeUploadsHint": "إذا أغلقت المشغّل أثناء الرفع فسيُستأنف تلقائياً عند فتحه مجدداً.",
         "notifications.testProgress": "تجربة تنبيه مع تقدم",
         "notifications.testRunning": "جارٍ الاختبار…",
         "pcn.uploadPaused": "الرفع متوقف مؤقتاً",

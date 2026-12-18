@@ -422,6 +422,16 @@ record("el badge del PCN también avisa novedades de mods en testing",
     && source("../src/App.jsx").includes("setTestingNews")
     && source("../src/App.jsx").includes("pcnBadgeCount = activeUploadCount + pendingRequests + testingNews"));
 
+record("una subida cerrada con el launcher se reanuda al abrir",
+    source("../src/context/UploadsContext.jsx").includes("prisma-resumable-uploads")
+    && source("../src/context/UploadsContext.jsx").includes("onCheckpoint")
+    && source("../src/context/UploadsContext.jsx").includes("resume: record.checkpoint")
+    && source("../src/context/UploadsContext.jsx").includes("pcnAutoResumeUploads")
+    && source("../src/context/UploadsContext.jsx").includes('status: "interrupted"')
+    && source("../src/utils/fileserver/storageManager.js").includes("const resumed = resume && resume.uploadId")
+    && source("../src/utils/fileserver/storageManager.js").includes("onCheckpoint?.({")
+    && source("../src/utils/fileserver/storageManager.js").includes("completedNumbers.has(part.partNumber)"));
+
 if (failed) {
     console.log("\nfallaron checks de PCN media");
     process.exit(1);
