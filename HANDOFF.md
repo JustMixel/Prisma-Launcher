@@ -2592,3 +2592,13 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Cliente:** la aserción firmada se persiste aparte de la sesión (`prisma-founder-assertion`) para que sobreviva al logout y al cambio de reino; el login abre el modo de activación cuando el backend lo pide y envía la cabecera. 7 claves nuevas en los 15 idiomas.
 - **Contratos:** `tests/protectedFounder.test.mjs` cubre siembra inactiva, gate de aserción, CLI y persistencia de la aserción. `node --check` ✅ en los cinco archivos; `npm test` completo ✅ (exit 0); `npm run build` ✅.
 - **Verificación en vivo (17/12):** reino `prisma-main` («Servidor Principal») sembrado en TiDB Cloud Starter con perfil `prod`: 1 usuario fundador `dev` (nace inactivo), 2 mods de catálogo con métricas en cero, sin grupos ni usuarios demo. La contraseña se fijó desde el host con `set-founder-password.mjs` (prompt sin eco, fuera del chat y del repo). Smoke real contra TiDB: el server arranca (`/health` ok, backend mysql) y el login con clave incorrecta responde 401 `invalid` (ya no 403 `founder_activation_required`), lo que confirma la cuenta activa.
+
+## 255. PCN y Configuración caían por t() en scope de módulo (17/12)
+
+- **Síntoma:** al abrir la pestaña PCN (y también Configuración) el ErrorBoundary mostraba «algo salió mal en esta vista».
+- **Diagnóstico:** el registro local `prisma-crash-log` del WebView (`%LOCALAPPDATA%\com.jm.prisma-launcher\EBWebView\Default\Local Storage\leveldb`) decía `t is not defined` con stack en `Lazy`: el error ocurría al evaluar el chunk lazy, no al interactuar. Un barrido de identificadores `t` sin binding en `src` (Babel, temporal) encontró tres referencias: `FontSettings.jsx:16-17` y `PostEditor.jsx:101`.
+- **Causa:** `FONT_FILTERS` y la entrada «quote» de `TOOLS` se definían en el scope del módulo llamando `t()`, que sólo existe dentro de un componente (`useLanguage`).
+- **Arreglo:** los filtros de fuente se arman en render dentro de `FontSettings`; la herramienta de cita usa `labelKey` como sus vecinas y el toolbar resuelve `labelKey` o el `label` fijo.
+- **Regresión:** nuevo `tests/moduleScopeI18n.test.mjs` (sin dependencias nuevas): recorre `src` y falla si un inicializador top-level `const/let/var` llama `t()`. Agregado al script `npm test`.
+- **Checklist §4:** el ítem de i18n pendiente suma los rótulos fijos de `TOOLS` en `PostEditor.jsx`.
+- **Verificación:** `npm test` completo ✅ (exit 0, 41 suites) y `npm run build` ✅.

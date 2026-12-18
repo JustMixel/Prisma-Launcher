@@ -98,7 +98,7 @@ const TOOLS = [
     { id: "list", label: "Lista", symbol: "•" },
     { id: "ordered", label: "Lista numerada", symbol: "1." },
     { id: "task", labelKey: "post.toolbarTask", symbol: "☑" },
-    { id: "quote", label: t("post.insertQuote"), symbol: "❝" },
+    { id: "quote", labelKey: "post.insertQuote", symbol: "❝" },
     { id: "code", labelKey: "post.toolbarCode", symbol: "</>" },
     { id: "link", label: "Enlace", symbol: "↗" },
     { id: "image", labelKey: "post.toolbarImage", symbol: "▧" },
@@ -657,8 +657,8 @@ function PostEditor({
                         key={tool.id}
                         type="button"
                         className={styles.toolButton}
-                        title={t(tool.labelKey)}
-                        aria-label={t(tool.labelKey)}
+                        title={tool.labelKey ? t(tool.labelKey) : tool.label}
+                        aria-label={tool.labelKey ? t(tool.labelKey) : tool.label}
                         onClick={() => runTool(tool.id)}
                     >
                         {tool.symbol}

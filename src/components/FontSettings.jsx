@@ -12,16 +12,16 @@ import {
 import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./FontSettings.module.css";
 
-const FONT_FILTERS = [
-    { label: t("fonts.fontsFilter"), extensions: ["ttf", "otf", "woff", "woff2"] },
-    { label: t("dlcPublish.allFilesFilter"), extensions: [] }
-];
-
 const WINDOWS_FONTS_DIR = "C:\\Windows\\Fonts";
 
 function FontSettings({ settings, onSettingChange })
 {
     const { t } = useLanguage();
+    // Los filtros se traducen en render: no pueden vivir en el scope del módulo.
+    const fontFilters = [
+        { label: t("fonts.fontsFilter"), extensions: ["ttf", "otf", "woff", "woff2"] },
+        { label: t("dlcPublish.allFilesFilter"), extensions: [] }
+    ];
     const current = parseStoredFont(settings.uiFont);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [installed, setInstalled] = useState([]);
@@ -154,7 +154,7 @@ function FontSettings({ settings, onSettingChange })
             {dialogOpen && (
                 <CustomFileDialog
                     title={t("fonts.fontDialogTitle")}
-                    filters={FONT_FILTERS}
+                    filters={fontFilters}
                     validateSelection={async (path) => (isFontFile(path) ? null : t("fonts.invalidFont"))}
                     onSelect={(path) => {
                         setDialogOpen(false);

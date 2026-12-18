@@ -26,7 +26,7 @@
 ## 4. Datos y assets reales
 
 - [ ] Arte final del catálogo: portadas, multimedia y covers definitivos servidos desde el fileserver (hoy placeholders SVG locales de §186; el pipeline de subida de paquetes ya existe desde §224, falta el arte y su carga).
-- [ ] i18n de componentes hijos restantes: `CreatorPreview.jsx` (preview del mod dentro de Creator: tabs, paneles de Store, hints y acciones de media) y `CustomFileDialog.jsx` (diálogo de archivos compartido) siguen sin `useLanguage` y con textos fijos en español. Evidencia: ambas fuentes sin `useLanguage` al cerrar §251-252 del HANDOFF. Aceptación: mismos criterios que las tandas anteriores (claves en los 15 diccionarios con paridad, contratos de tests actualizados, muestreo por idioma y sin español fijo visible).
+- [ ] i18n de componentes hijos restantes: `CreatorPreview.jsx` (preview del mod dentro de Creator: tabs, paneles de Store, hints y acciones de media) y `CustomFileDialog.jsx` (diálogo de archivos compartido) siguen sin `useLanguage` y con textos fijos en español. Se suma `PostEditor.jsx`: los rótulos de `TOOLS` (Negrita, Cursiva, Tachado…) están fijos en español (el título ya resuelve `labelKey` cuando existe). Evidencia: ambas fuentes sin `useLanguage` al cerrar §251-252 del HANDOFF. Aceptación: mismos criterios que las tandas anteriores (claves en los 15 diccionarios con paridad, contratos de tests actualizados, muestreo por idioma y sin español fijo visible).
 
 ## 5. PCN (Prisma Creator Network) en forma real
 
