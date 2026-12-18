@@ -3,13 +3,17 @@
 -- catálogo (el detalle lo usa hasta que existan reseñas reales),
 -- m_update como JSON, y los campos de autor que el servicio de reseñas
 -- guarda hoy como texto (autores semilla que aún no son usuarios).
+-- Las claves únicas van en ALTER aparte: TiDB no resuelve en el mismo
+-- ALTER un índice sobre una columna que ese ALTER recién agrega.
 
 ALTER TABLE producers
-    ADD COLUMN legacy_id BIGINT UNSIGNED NULL,
+    ADD COLUMN legacy_id BIGINT UNSIGNED NULL;
+ALTER TABLE producers
     ADD UNIQUE KEY uq_producers_server_legacy (server_id, legacy_id);
 
 ALTER TABLE devgroups
-    ADD COLUMN legacy_id BIGINT UNSIGNED NULL,
+    ADD COLUMN legacy_id BIGINT UNSIGNED NULL;
+ALTER TABLE devgroups
     ADD UNIQUE KEY uq_devgroups_server_legacy (server_id, legacy_id);
 
 ALTER TABLE project_versions
@@ -18,7 +22,8 @@ ALTER TABLE project_versions
     ADD COLUMN dependencies JSON NULL;
 
 ALTER TABLE mod_assets
-    ADD COLUMN legacy_id BIGINT UNSIGNED NULL,
+    ADD COLUMN legacy_id BIGINT UNSIGNED NULL;
+ALTER TABLE mod_assets
     ADD UNIQUE KEY uq_asset_server_legacy (mod_id, legacy_id);
 
 ALTER TABLE mods
