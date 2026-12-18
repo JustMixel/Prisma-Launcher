@@ -2869,3 +2869,10 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Secuencial:** `provision_config.batch_size = 1` en la D1: las cuentas se trabajan de a una y cada creación entra al historial.
 - **Pendiente:** desplegar el Worker con el límite nuevo (`wrangler deploy`).
 - **Verificación:** checks de sintaxis ✅, `npm run build` ✅ y `worker.test.mjs` ✅.
+
+## 290. «Ejecutar ahora» sin efecto: faltaba la sesión de storage y su login (18/12)
+
+- **Causa:** no había token de storage en la app (`prisma-storage-token` inexistente), así que las llamadas del panel respondían 401 y no se encolaba ni arrancaba nada; además no existía ninguna pantalla para iniciar sesión (`loginStorage` estaba sin uso).
+- **Cambio:** el panel de storage muestra un login (usuario/contraseña) cuando no hay sesión; al entrar guarda el token y recarga. Con la sesión de fundador, «Ejecutar ahora» vuelve a encolar el batch y a lanzar `provision-agent.cjs` (que ya vive en `tools/tigris/`).
+- **Nota operativa:** el agente local escribe su salida en `F:\Games\Zelda Remake\Triforce\Temp\opencode\provision-launcher.out.log`; ahí queda el detalle si algo falla.
+- **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.

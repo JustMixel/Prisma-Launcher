@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     clearProvisionHistory,
+    loginStorage,
     patchProvisionConfig,
     provisionStatus,
     reviveProvisionAgent,
     retryProvisionItem,
     runProvision,
     stopProvision,
+    storageSession,
     storageWorkerUrl
 } from "../utils/fileserver/storageManager.js";
 import {
@@ -119,6 +121,10 @@ export default function PrismaStorageManager({
     const [rateLimit, setRateLimit] = useState(null);
     const [rateLimitClock, setRateLimitClock] = useState(() => Date.now());
     const [agentAvailable] = useState(() => provisionAgentAvailable());
+    // Sesión del storage: sin token no se puede administrar el pool.
+    const [storageUser, setStorageUser] = useState(null);
+    const [loginForm, setLoginForm] = useState({ username: "founder", password: "" });
+    const [loginBusy, setLoginBusy] = useState(false);
     const runningRef = useRef(false);
     const reviveLockRef = useRef(false);
     const lastReviveRef = useRef(0);
@@ -145,6 +151,37 @@ export default function PrismaStorageManager({
         if (notify) onDataChanged();
         return status;
     }, [onConfigHydrated, onDataChanged, syncRunning]);
+
+    useEffect(() => {
+        let cancelled = false;
+        storageSession()
+            .then((data) => {
+                if (!cancelled) setStorageUser(data?.user || data || null);
+            })
+            .catch(() => {
+                if (!cancelled) setStorageUser(null);
+            });
+        return () => { cancelled = true; };
+    }, []);
+
+    async function handleStorageLogin(event) {
+        event.preventDefault();
+        if (loginBusy || !loginForm.username.trim() || !loginForm.password) {
+            return;
+        }
+        setLoginBusy(true);
+        setError("");
+        try {
+            const user = await loginStorage({ username: loginForm.username.trim(), password: loginForm.password });
+            setStorageUser(user || { username: loginForm.username.trim() });
+            setLoginForm((previous) => ({ ...previous, password: "" }));
+            await load();
+        } catch (loginError) {
+            setError(loginError.message);
+        } finally {
+            setLoginBusy(false);
+        }
+    }
 
     useEffect(() => {
         let cancelled = false;
@@ -534,6 +571,35 @@ export default function PrismaStorageManager({
             <p className={styles["hint"]}>
                 {t("storage.hint")}
             </p>
+
+            {!storageUser && (
+                <form onSubmit={handleStorageLogin}>
+                    <div className={styles["buttonRow"]}>
+                        <label className={styles["field"]}>
+                            {t("account.username")}
+                            <input
+                                className={styles["input"]}
+                                value={loginForm.username}
+                                onChange={(event) => setLoginForm((previous) => ({ ...previous, username: event.target.value }))}
+                                autoComplete="username"
+                            />
+                        </label>
+                        <label className={styles["field"]}>
+                            {t("account.password")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={loginForm.password}
+                                onChange={(event) => setLoginForm((previous) => ({ ...previous, password: event.target.value }))}
+                                autoComplete="current-password"
+                            />
+                        </label>
+                        <button type="submit" className={styles["btn"]} disabled={loginBusy || !loginForm.password}>
+                            {loginBusy ? t("account.connecting") : t("account.signIn")}
+                        </button>
+                    </div>
+                </form>
+            )}
 
             {error && <p className={styles["error"]}>{error}</p>}
             {notice && <p className={styles["notice"]}>{notice}</p>}
