@@ -2717,3 +2717,8 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 
 - `Creator.module.css` → `.welcome`: `flex: 1` + `text-align: center` (queda centrada entre el botón Volver y los botones de la derecha) y `font-size` de 36px a 30px.
 - **Verificación:** `npm run build` ✅.
+
+## 271. Medidor de reseñas sin promedio inventado (18/12)
+
+- `ReviewGauge` (ModView): con 0 reseñas ya no muestra 0.0/10 ni «Not there yet»; muestra explícitamente «Este mod todavía no tiene reseñas.».
+- **Verificación:** `modReviews` y `modView` ✅; `npm run build` ✅.

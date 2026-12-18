@@ -107,6 +107,16 @@ function videoThumbnailSrc(video)
 
 export function ReviewGauge({ average, count })
 {
+    const reviewCount = Number(count) || 0;
+    if (reviewCount === 0) {
+        // Sin reseñas no hay promedio que mostrar: nada de 0.0 ni etiquetas
+        // de calidad inventadas.
+        return (
+            <div className={styles["review-gauge"]} role="status">
+                <p className={styles["review-gauge-quality"]}>Este mod todavía no tiene reseñas.</p>
+            </div>
+        );
+    }
     const value = Math.max(0, Math.min(10, Number(average) || 0));
     const qualityLabel = getReviewQuality(value);
     const percent = value * 10;
@@ -154,7 +164,7 @@ export function ReviewGauge({ average, count })
                 <span>/10</span>
             </div>
             <span className={styles["review-gauge-caption"]}>
-                {count === 1 ? "1 reseña" : `${count} reseñas`}
+                {reviewCount === 1 ? "1 reseña" : `${reviewCount} reseñas`}
             </span>
             <p className={styles["review-gauge-quality"]}>{qualityLabel}</p>
         </div>
