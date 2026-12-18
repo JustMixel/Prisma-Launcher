@@ -292,7 +292,13 @@ export function buildRecentActivity(projects, groups) {
 }
 
 export function defaultProfilePrivacy() {
-    return { showBio: true, showFollowers: true, allowComments: true };
+    return {
+        showBio: true,
+        showFollowers: true,
+        allowComments: true,
+        allowGroupInvites: true,
+        allowTestingInvites: true
+    };
 }
 
 export function normalizedPrivacy(privacy) {
@@ -303,7 +309,9 @@ export function normalizedPrivacy(privacy) {
     return {
         showBio: typeof privacy.showBio === "boolean" ? privacy.showBio : defaults.showBio,
         showFollowers: typeof privacy.showFollowers === "boolean" ? privacy.showFollowers : defaults.showFollowers,
-        allowComments: typeof privacy.allowComments === "boolean" ? privacy.allowComments : defaults.allowComments
+        allowComments: typeof privacy.allowComments === "boolean" ? privacy.allowComments : defaults.allowComments,
+        allowGroupInvites: typeof privacy.allowGroupInvites === "boolean" ? privacy.allowGroupInvites : defaults.allowGroupInvites,
+        allowTestingInvites: typeof privacy.allowTestingInvites === "boolean" ? privacy.allowTestingInvites : defaults.allowTestingInvites
     };
 }
 

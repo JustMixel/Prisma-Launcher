@@ -523,6 +523,10 @@ const authenticate = sessionAuth(getTenant);
             if (!user.activated_at) {
                 return res.status(400).json({ error: 'not_activated' });
             }
+            // Preferencia de privacidad del invitado a testeo (§7.2).
+            if (user.id !== req.sessionUser.id && user.allow_testing_invites === 0) {
+                return res.status(403).json({ error: 'invites_blocked' });
+            }
             await query(
                 'INSERT IGNORE INTO project_testers (project_id, user_id, added_by) VALUES (?, ?, ?)',
                 [project.id, user.id, project.creator_id]

@@ -2642,3 +2642,11 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Gradientes:** con parallax activo el fondo se agranda a 160% para que el desplazamiento no muestre costuras; en imágenes se mantiene `cover`.
 - **Contratos:** `tests/backgroundParallax.test.mjs`.
 - **Verificación:** `npm test` completo ✅ (exit 0) y `npm run build` ✅.
+
+## 261. small_notes §7: privacidad real y estado de cuenta (17/12)
+
+- **§7.1 Contraseña:** sale de PCN › Configuración y entra en la edición de perfil (única ubicación, sin duplicar); la sección de la cuenta queda para privacidad, interacción y sesión.
+- **§7.2 Privacidad:** la migración `022_privacy_invites.sql` suma `allow_group_invites` y `allow_testing_invites`; `server/utils/profilePrivacy.js` centraliza la forma y la validación que comparten auth (GET del perfil, que ahora devuelve la privacidad real en vez de `null`) y social (PATCH). El backend las aplica: invitación a grupo (`invites_blocked`, 403) y alta como tester. La UI suma ambos controles en PCN › Configuración.
+- **§7.3 Estado de cuenta:** se quitaron USUARIO, ID PÚBLICO y MIEMBRO DESDE; se muestra «Creador desde» con la fecha del primer proyecto real (`ownProjects`), sólo si existe (nunca la fecha de registro).
+- **Contratos:** nuevo `tests/accountPrivacy.test.mjs`; actualizados `profile.test.mjs` (defaults de privacidad de 5 claves, editor con contraseña) y `pcnMedia.test.mjs` (la contraseña ya no vive en la cuenta).
+- **Verificación:** migración 022 aplicada en TiDB; `npm test` completo ✅ (exit 0, 44 suites) y `npm run build` ✅.

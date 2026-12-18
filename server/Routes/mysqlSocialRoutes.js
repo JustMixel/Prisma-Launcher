@@ -2,6 +2,7 @@ import express from 'express';
 import { marked } from 'marked';
 import { getPool, query } from '../db/mysql/pool.js';
 import { validFounderAssertionFromRequest } from '../utils/globalFounder.js';
+import { PROFILE_PRIVACY_COLUMNS, profilePrivacyOf } from '../utils/profilePrivacy.js';
 import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRole } from '../utils/sessionAuth.js';
 import { hashPassword, toPublicUser, verifyPassword } from '../services/authService.js';
 import { socialErrorStatus } from '../services/socialService.js';
@@ -1307,14 +1308,6 @@ const authenticate = sessionAuth(getTenant);
     const PROFILE_IMAGE_MAX_LENGTH = 9_000_000;
     const PROFILE_AVATAR_PATTERN = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/;
 
-    function profilePrivacyOf(row) {
-        return {
-            showBio: !row || row.show_bio !== 0,
-            showFollowers: !row || row.show_followers !== 0,
-            allowComments: !row || row.allow_comments !== 0
-        };
-    }
-
     function canManageProfile(target, viewer) {
         if (!target || !viewer) return false;
         if (viewer.id === target.id) return true;
@@ -1507,7 +1500,7 @@ const authenticate = sessionAuth(getTenant);
             return res.status(400).json({ error: 'invalid_banner' });
         }
         const nextPrivacy = privacy && typeof privacy === 'object' ? privacy : {};
-        for (const key of ['showBio', 'showFollowers', 'allowComments']) {
+        for (const key of Object.keys(PROFILE_PRIVACY_COLUMNS)) {
             if (nextPrivacy[key] !== undefined && typeof nextPrivacy[key] !== 'boolean') {
                 return res.status(400).json({ error: 'invalid_privacy' });
             }
@@ -1532,7 +1525,7 @@ const authenticate = sessionAuth(getTenant);
             sets.push('banner_url = ?');
             params.push(banner || null);
         }
-        const privacyColumns = { showBio: 'show_bio', showFollowers: 'show_followers', allowComments: 'allow_comments' };
+        const privacyColumns = PROFILE_PRIVACY_COLUMNS;
         for (const [key, column] of Object.entries(privacyColumns)) {
             if (nextPrivacy[key] !== undefined) {
                 sets.push(`${column} = ?`);

@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { useLanguage } from "../hooks/useLanguage.js";
 import { invoke } from "@tauri-apps/api/core";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
-import { fetchProfile, mapApiError, updateProfile } from "../utils/creatorApi.js";
+import { fetchProfile, mapApiError, updateAccountPassword, updateProfile } from "../utils/creatorApi.js";
 import { getSession, saveSession } from "../utils/session.js";
 import { writeStoredPicture } from "../utils/profilePicture.js";
-import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, initialsFor, normalizedPrivacy } from "../utils/profile.js";
+import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, initialsFor } from "../utils/profile.js";
 import {
     PROFILE_IMAGE_READ_ERROR,
     readImageFile,
@@ -52,8 +52,15 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
     const [imageNames, setImageNames] = useState({ avatar: "", banner: "" });
     const [imageErrors, setImageErrors] = useState({ avatar: "", banner: "" });
     const [avatarDirty, setAvatarDirty] = useState(false);
-    const [privacy, setPrivacy] = useState(normalizedPrivacy(null));
     const [assetDialog, setAssetDialog] = useState(null);
+    // Cambio de contraseña (§7.1 small_notes): vive acá, en la edición de
+    // perfil, no en la configuración del PCN.
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [passwordBusy, setPasswordBusy] = useState(false);
+    const [passwordError, setPasswordError] = useState("");
+    const [passwordNotice, setPasswordNotice] = useState("");
 
     useEffect(() => {
         if (targetId == null) {
@@ -79,7 +86,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                 setImageNames({ avatar: "", banner: "" });
                 setImageErrors({ avatar: "", banner: "" });
                 setAvatarDirty(false);
-                setPrivacy(normalizedPrivacy(profile.privacy));
             } catch (loadError) {
                 if (!cancelled) {
                     setError(mapApiError(loadError));
@@ -172,8 +178,7 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                 displayName: nextName,
                 avatar: images.avatar || null,
                 banner: images.banner || null,
-                bio: bio.slice(0, PROFILE_BIO_MAX),
-                privacy
+                bio: bio.slice(0, PROFILE_BIO_MAX)
             });
             const current = getSession();
             if (current && String(current.id) === String(targetId)) {
@@ -187,6 +192,37 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
             setError(mapApiError(saveError));
         } finally {
             setBusy(false);
+        }
+    }
+
+    async function handlePasswordSubmit(event) {
+        event.preventDefault();
+        if (passwordBusy) {
+            return;
+        }
+        if (newPassword.length < 6) {
+            setPasswordError(t("accountSettings.newPasswordTooShort"));
+            setPasswordNotice("");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            setPasswordError(t("accountSettings.passwordMismatch"));
+            setPasswordNotice("");
+            return;
+        }
+        setPasswordBusy(true);
+        setPasswordError("");
+        setPasswordNotice("");
+        try {
+            await updateAccountPassword(targetId, session.username, { currentPassword, newPassword });
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setPasswordNotice(t("accountSettings.passwordUpdated"));
+        } catch (saveError) {
+            setPasswordError(mapApiError(saveError));
+        } finally {
+            setPasswordBusy(false);
         }
     }
 
@@ -230,22 +266,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         );
     }
 
-    function renderToggle(key, label, hint) {
-        return (
-            <label className={styles.toggleRow}>
-                <input
-                    type="checkbox"
-                    checked={privacy[key]}
-                    onChange={(event) => setPrivacy((previous) => ({ ...previous, [key]: event.target.checked }))}
-                />
-                <span>
-                    <strong>{label}</strong>
-                    <small>{hint}</small>
-                </span>
-            </label>
-        );
-    }
-
     if (loading) {
         return <div className={styles.page} aria-busy="true"><p className={styles.loading}>Cargando perfil…</p></div>;
     }
@@ -285,6 +305,7 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                     </section>
                 </aside>
 
+                <div className={styles.formColumn}>
                 <form className={styles.formColumn} onSubmit={handleSave}>
                     <div className={styles.assetRow}>
                         {renderDropzone("avatar", t("profile.profilePhoto"), t("profile.imageFormatsSquare"))}
@@ -318,10 +339,54 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                     </label>
 
                     <section className={styles.privacySection}>
-                        <h3 className={styles.sectionTitle}>Privacidad</h3>
-                        {renderToggle("showBio", t("profile.showBio"), t("profile.showBioHint"))}
-                        {renderToggle("showFollowers", t("profile.showFollowers"), t("profile.showFollowersHint"))}
-                        {renderToggle("allowComments", t("profile.allowComments"), t("profile.allowCommentsHint"))}
+                        <h3 className={styles.sectionTitle}>Seguridad</h3>
+                        <p>{t("accountSettings.passwordHint")}</p>
+                        <form className={styles.formColumn} onSubmit={handlePasswordSubmit}>
+                            <label className={styles.field}>
+                                <span className={styles.fieldLabel}>{t("accountSettings.currentPassword")}</span>
+                                <input
+                                    className={styles.input}
+                                    type="password"
+                                    autoComplete="current-password"
+                                    value={currentPassword}
+                                    onChange={(event) => setCurrentPassword(event.target.value)}
+                                    placeholder={t("accountSettings.currentPassword")}
+                                />
+                            </label>
+                            <label className={styles.field}>
+                                <span className={styles.fieldLabel}>{t("accountSettings.newPassword")}</span>
+                                <input
+                                    className={styles.input}
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={newPassword}
+                                    onChange={(event) => setNewPassword(event.target.value)}
+                                    placeholder={t("accountSettings.minCharsPlaceholder")}
+                                />
+                            </label>
+                            <label className={styles.field}>
+                                <span className={styles.fieldLabel}>{t("accountSettings.confirmNewPassword")}</span>
+                                <input
+                                    className={styles.input}
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={confirmPassword}
+                                    onChange={(event) => setConfirmPassword(event.target.value)}
+                                    placeholder={t("accountSettings.repeatNewPlaceholder")}
+                                />
+                            </label>
+                            {passwordError && <p className={styles.error} role="alert">{passwordError}</p>}
+                            {passwordNotice && <p className={styles.notice} role="status">{passwordNotice}</p>}
+                            <div className={styles.formActions}>
+                                <button
+                                    type="submit"
+                                    className={styles.saveButton}
+                                    disabled={passwordBusy || !currentPassword || !newPassword || !confirmPassword}
+                                >
+                                    {passwordBusy ? t("modconfig.saving") : t("accountSettings.savePassword")}
+                                </button>
+                            </div>
+                        </form>
                     </section>
 
                     <div className={styles.formActions}>
@@ -331,6 +396,7 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                         </button>
                     </div>
                 </form>
+                </div>
             </div>
 
             {assetDialog && (

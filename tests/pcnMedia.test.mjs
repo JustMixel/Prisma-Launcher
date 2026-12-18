@@ -235,6 +235,7 @@ const creatorApi = source("../src/utils/creatorApi.js");
 const versionHistoryUi = source("../src/components/UpdateMod/VersionHistory.jsx");
 const updateModCss = source("../src/components/UpdateMod/UpdateMod.module.css");
 const accountSettings = source("../src/components/AccountSettings.jsx");
+const profileEditor = source("../src/components/ProfileEditor.jsx");
 const store = source("../src/components/Store.jsx");
 const userProfileUi = source("../src/components/UserProfile.jsx");
 
@@ -268,7 +269,8 @@ record("el engranaje del PCN abre la configuración de la cuenta sin duplicar el
     creator.includes('setView("accountSettings")')
     && creator.includes('aria-label={t("creator.accountSettings")}')
     && creator.includes("<AccountSettings")
-    && accountSettings.includes("updateAccountPassword")
+    && !accountSettings.includes("updateAccountPassword")
+    && profileEditor.includes("updateAccountPassword")
     && accountSettings.includes('t("accountSettings.statusTitle")')
     && accountSettings.includes('t("accountSettings.editPublicProfile")')
     && !accountSettings.includes("Foto de Perfil")

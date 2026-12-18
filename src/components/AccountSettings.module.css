@@ -224,3 +224,27 @@
     flex-wrap: wrap;
     gap: 10px;
 }
+
+.privacy-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    cursor: pointer;
+}
+
+.privacy-row input {
+    margin-top: 3px;
+    accent-color: var(--accent, #d9cd00);
+}
+
+.privacy-row span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.privacy-row small {
+    font-size: 11px;
+    color: var(--c-gris-10, #8a8a8a);
+}

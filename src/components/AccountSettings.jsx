@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "../hooks/useLanguage.js";
-import { fetchProfile, mapApiError, updateAccountPassword } from "../utils/creatorApi.js";
+import { fetchProfile, mapApiError, updateProfile } from "../utils/creatorApi.js";
 import { resolveDynamicRole, roleLabel } from "../utils/roles.js";
+import { normalizedPrivacy } from "../utils/profile.js";
 import styles from "./AccountSettings.module.css";
 
 const STATUS_LABELS = {
@@ -27,21 +28,20 @@ function formatDate(value, language = "es") {
     return new Date(time).toLocaleDateString(language, { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-// Configuración de la cuenta del PCN: estado de la cuenta, contraseña y
-// sesión. La identidad pública (nombre, foto, banner, descripción y
-// privacidad del perfil) NO vive acá: se edita desde el perfil.
-export default function AccountSettings({ session, onBack, onLogout, onEditProfile, hasPublishedProject = false, isTesting = false }) {
+// Configuración de la cuenta del PCN: estado, privacidad e interacción y
+// sesión. La identidad pública y la contraseña se editan desde el perfil
+// (§7 small_notes): acá no se duplica ninguna de las dos.
+export default function AccountSettings({ session, onBack, onLogout, onEditProfile, hasPublishedProject = false, isTesting = false, creatorSince = null }) {
 
-    const { t, language } = useLanguage();    const targetId = session?.id ?? null;
+    const { t, language } = useLanguage();
+    const targetId = session?.id ?? null;
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState("");
-    const [currentPassword, setCurrentPassword] = useState("");
-    const [newPassword, setNewPassword] = useState("");
-    const [confirmPassword, setConfirmPassword] = useState("");
-    const [busy, setBusy] = useState(false);
-    const [passwordError, setPasswordError] = useState("");
-    const [notice, setNotice] = useState("");
+    const [privacy, setPrivacy] = useState(() => normalizedPrivacy(null));
+    const [privacyBusy, setPrivacyBusy] = useState(false);
+    const [privacyError, setPrivacyError] = useState("");
+    const [privacyNotice, setPrivacyNotice] = useState("");
 
     useEffect(() => {
         if (targetId == null) {
@@ -54,6 +54,7 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
             .then((result) => {
                 if (!cancelled) {
                     setProfile(result?.profile || null);
+                    setPrivacy(normalizedPrivacy(result?.profile?.privacy));
                 }
             })
             .catch((loadError) => {
@@ -69,35 +70,37 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
         return () => { cancelled = true; };
     }, [targetId, session?.username]);
 
-    async function handlePasswordSubmit(event) {
-        event.preventDefault();
-        if (busy) {
+    async function handlePrivacySave() {
+        if (privacyBusy || targetId == null) {
             return;
         }
-        if (newPassword.length < 6) {
-            setPasswordError(t("accountSettings.newPasswordTooShort"));
-            setNotice("");
-            return;
-        }
-        if (newPassword !== confirmPassword) {
-            setPasswordError(t("accountSettings.passwordMismatch"));
-            setNotice("");
-            return;
-        }
-        setBusy(true);
-        setPasswordError("");
-        setNotice("");
+        setPrivacyBusy(true);
+        setPrivacyError("");
+        setPrivacyNotice("");
         try {
-            await updateAccountPassword(targetId, session.username, { currentPassword, newPassword });
-            setCurrentPassword("");
-            setNewPassword("");
-            setConfirmPassword("");
-            setNotice(t("accountSettings.passwordUpdated"));
+            await updateProfile(targetId, session.username, { privacy });
+            setPrivacyNotice(t("accountSettings.privacySaved"));
         } catch (saveError) {
-            setPasswordError(mapApiError(saveError));
+            setPrivacyError(mapApiError(saveError));
         } finally {
-            setBusy(false);
+            setPrivacyBusy(false);
         }
+    }
+
+    function renderPrivacyToggle(key, label, hint) {
+        return (
+            <label className={styles["privacy-row"]} key={key}>
+                <input
+                    type="checkbox"
+                    checked={privacy[key]}
+                    onChange={(event) => setPrivacy((previous) => ({ ...previous, [key]: event.target.checked }))}
+                />
+                <span>
+                    <strong>{label}</strong>
+                    <small>{hint}</small>
+                </span>
+            </label>
+        );
     }
 
     const statusKey = String(profile?.status || (profile?.activated === false ? "inactive" : "active")).toLowerCase();
@@ -132,10 +135,6 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
                     ) : (
                         <dl className={styles.statusGrid}>
                             <div>
-                                <dt>Usuario</dt>
-                                <dd>{profile?.username ? `@${profile.username}` : session?.username ? `@${session.username}` : "—"}</dd>
-                            </div>
-                            <div>
                                 <dt>Rol</dt>
                                 <dd>{roleLabel(resolveDynamicRole(session, { hasPublishedProject, isTesting }))}</dd>
                             </div>
@@ -147,67 +146,35 @@ export default function AccountSettings({ session, onBack, onLogout, onEditProfi
                                     </span>
                                 </dd>
                             </div>
-                            <div>
-                                <dt>{t("accountSettings.publicId")}</dt>
-                                <dd>{profile?.publicId || "—"}</dd>
-                            </div>
-                            <div>
-                                <dt>Miembro desde</dt>
-                                <dd>{formatDate(profile?.createdAt, language)}</dd>
-                            </div>
+                            {creatorSince && (
+                                <div>
+                                    <dt>{t("accountSettings.creatorSince")}</dt>
+                                    <dd>{formatDate(creatorSince, language)}</dd>
+                                </div>
+                            )}
                         </dl>
                     )}
                 </section>
 
-                <section className={styles.panel} aria-labelledby="account-security-title">
-                    <h3 className={styles.panelTitle} id="account-security-title">Seguridad</h3>
-                    <p className={styles.hint}>{t("accountSettings.passwordHint")}</p>
-                    <form className={styles.form} onSubmit={handlePasswordSubmit}>
-                        <label className={styles.field}>
-                            <span className={styles.fieldLabel}>{t("accountSettings.currentPassword")}</span>
-                            <input
-                                className={styles.input}
-                                type="password"
-                                autoComplete="current-password"
-                                value={currentPassword}
-                                onChange={(event) => setCurrentPassword(event.target.value)}
-                                placeholder={t("accountSettings.currentPassword")}
-                            />
-                        </label>
-                        <label className={styles.field}>
-                            <span className={styles.fieldLabel}>{t("accountSettings.newPassword")}</span>
-                            <input
-                                className={styles.input}
-                                type="password"
-                                autoComplete="new-password"
-                                value={newPassword}
-                                onChange={(event) => setNewPassword(event.target.value)}
-                                placeholder={t("accountSettings.minCharsPlaceholder")}
-                            />
-                        </label>
-                        <label className={styles.field}>
-                            <span className={styles.fieldLabel}>{t("accountSettings.confirmNewPassword")}</span>
-                            <input
-                                className={styles.input}
-                                type="password"
-                                autoComplete="new-password"
-                                value={confirmPassword}
-                                onChange={(event) => setConfirmPassword(event.target.value)}
-                                placeholder={t("accountSettings.repeatNewPlaceholder")}
-                            />
-                        </label>
-                        {passwordError && <p className={styles.error} role="alert">{passwordError}</p>}
-                        {notice && <p className={styles.notice} role="status">{notice}</p>}
-                        <div className={styles.formActions}>
-                            <button
-                                type="submit"
-                                className={styles.saveButton}
-                                disabled={busy || !currentPassword || !newPassword || !confirmPassword}
-                            >
-                                {busy ? t("modconfig.saving") : t("accountSettings.savePassword")}
-                            </button>
-                        </div>
-                    </form>
+                <section className={styles.panel} aria-labelledby="account-privacy-title">
+                    <h3 className={styles.panelTitle} id="account-privacy-title">{t("accountSettings.privacyTitle")}</h3>
+                    {renderPrivacyToggle("showBio", t("profile.showBio"), t("profile.showBioHint"))}
+                    {renderPrivacyToggle("showFollowers", t("profile.showFollowers"), t("profile.showFollowersHint"))}
+                    {renderPrivacyToggle("allowComments", t("profile.allowComments"), t("profile.allowCommentsHint"))}
+                    {renderPrivacyToggle("allowGroupInvites", t("profile.allowGroupInvites"), t("profile.allowGroupInvitesHint"))}
+                    {renderPrivacyToggle("allowTestingInvites", t("profile.allowTestingInvites"), t("profile.allowTestingInvitesHint"))}
+                    {privacyError && <p className={styles.error} role="alert">{privacyError}</p>}
+                    {privacyNotice && <p className={styles.notice} role="status">{privacyNotice}</p>}
+                    <div className={styles.formActions}>
+                        <button
+                            type="button"
+                            className={styles.saveButton}
+                            onClick={handlePrivacySave}
+                            disabled={privacyBusy || loading}
+                        >
+                            {privacyBusy ? t("modconfig.saving") : t("accountSettings.privacySave")}
+                        </button>
+                    </div>
                 </section>
 
                 <section className={styles.panel} aria-labelledby="account-session-title">

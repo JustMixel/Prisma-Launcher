@@ -183,9 +183,11 @@ record("Los permisos de comentario respetan autor, dueño y privacidad",
     && canCommentOn({ id: 1, status: "active", activated: true, privacy: { allowComments: false } }, viewerSession));
 
 record("normalizedPrivacy aplica defaults reales",
-    JSON.stringify(normalizedPrivacy(null)) === JSON.stringify({ showBio: true, showFollowers: true, allowComments: true })
+    JSON.stringify(normalizedPrivacy(null)) === JSON.stringify({ showBio: true, showFollowers: true, allowComments: true, allowGroupInvites: true, allowTestingInvites: true })
     && normalizedPrivacy({ showBio: false }).showBio === false
-    && normalizedPrivacy({ showBio: false }).allowComments === true);
+    && normalizedPrivacy({ showBio: false }).allowComments === true
+    && normalizedPrivacy({ allowGroupInvites: false }).allowGroupInvites === false
+    && normalizedPrivacy({ allowGroupInvites: false }).allowTestingInvites === true);
 
 record("buildRecentActivity deriva eventos de proyectos y grupos",
     buildRecentActivity(
@@ -383,9 +385,9 @@ record("El editor usa diálogo nativo, Stronghold-free y validación de imagen",
     profileEditor.includes("CustomFileDialog")
     && profileEditor.includes('invoke("read_file_as_data_url", { path })')
     && profileEditor.includes("updateProfile(targetId, session.username")
-    && profileEditor.includes("renderToggle(\"showBio\"")
-    && profileEditor.includes("renderToggle(\"showFollowers\"")
-    && profileEditor.includes("renderToggle(\"allowComments\"")
+    && !profileEditor.includes("renderToggle(")
+    && profileEditor.includes("updateAccountPassword")
+    && profileEditor.includes("handlePasswordSubmit")
     && profileAssets.includes("readImageDimensions(dataUrl)")
     && profileAssets.includes("PROFILE_AVATAR_MIN_SIZE = 128")
     && profileAssets.includes("PROFILE_BANNER_MIN_RATIO = 1.3")
@@ -396,8 +398,7 @@ record("El editor usa diálogo nativo, Stronghold-free y validación de imagen",
     && profileEditor.includes("if (avatarDirty)")
     && backendSource.includes("const PROFILE_NAME_MAX = 80;")
     && backendSource.includes("invalid_display_name")
-    && !profileEditor.includes("localStorage")
-    && !profileEditor.includes("password"));
+    && !profileEditor.includes("localStorage"));
 
 record("El CSS del editor sigue el patrón sin violeta ni sombras",
     !/#7c3aed|#8b5cf6|box-shadow/i.test(profileEditorCss)

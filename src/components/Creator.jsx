@@ -1901,12 +1901,20 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled })
     }
 
     if (view === "accountSettings") {
+        // Fecha real de creador (§7.3): el proyecto más antiguo del usuario,
+        // no la fecha de registro.
+        const creatorSinceTime = ownProjects.reduce((oldest, project) => {
+            const time = Date.parse(project.createdAt || "");
+            if (!Number.isFinite(time)) return oldest;
+            return oldest === null || time < oldest ? time : oldest;
+        }, null);
         return (
             <div className={`${styles["creator"]} ${styles["creatorProfile"]}`}>
                 <AccountSettings
                     session={session}
                     hasPublishedProject={ownProjects.some((entry) => entry.visibility === "published")}
                     isTesting={testingProjects.length > 0}
+                    creatorSince={creatorSinceTime === null ? null : new Date(creatorSinceTime).toISOString()}
                     onBack={() => { reload(); setView(accountReturnView); }}
                     onLogout={handleLogout}
                     onEditProfile={() => { setProfileId(session?.id ?? null); setView("profileEdit"); }}

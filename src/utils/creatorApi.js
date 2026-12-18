@@ -37,6 +37,7 @@ export const API_ERRORS = {
     not_a_member: "No pertenecés a ese grupo.",
     forbidden: "No tenés permiso para esta acción.",
     unauthorized: "Tu sesión expiró: inicia sesión de nuevo.",
+    invites_blocked: "Ese usuario no acepta invitaciones.",
     request_not_found: "La invitación ya no está disponible.",
     invalid_publish_as: "No podés publicar con ese grupo.",
     invalid_logo: "El logo del grupo no es válido.",

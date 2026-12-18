@@ -5,6 +5,7 @@ import { createSession, hashPassword, resolveSession, revokeSession, toPublicUse
 import { sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
 import { mintGlobalFounderAssertion, validFounderAssertionFromRequest } from '../utils/globalFounder.js';
+import { profilePrivacyOf } from '../utils/profilePrivacy.js';
 
 // Rutas de autenticación y usuarios sobre MySQL (Etapa 5). Sólo se montan
 // con PRISMA_DATA_BACKEND=mysql; el resto de rutas siguen en el router
@@ -294,7 +295,7 @@ export default function createMysqlAuthRouter(getTenant) {
             query('SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?', [user.id])
         ]);
         return res.json({
-            profile: { ...toPublicUser(user), privacy: null },
+            profile: { ...toPublicUser(user), privacy: profilePrivacyOf(user) },
             stats: { followers: followers.n, following: following.n, mods: 0 },
             following: false
         });

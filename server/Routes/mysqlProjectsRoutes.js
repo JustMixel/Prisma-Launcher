@@ -840,6 +840,9 @@ const authenticate = sessionAuth(getTenant);
         const target = await findUserFlexible(serverId, rawUserId);
         if (!target) return { error: 'user_not_found' };
         if (!target.activated_at || target.status !== 'active') return { error: 'not_activated' };
+        // Preferencia de privacidad del invitado (§7.2 small_notes): se aplica
+        // en el backend, no sólo en la UI.
+        if (target.allow_group_invites === 0) return { error: 'invites_blocked' };
         if (target.id === senderRow.id || target.id === groupRow.owner_id) return { error: 'creator_cannot_be_invited' };
         const members = await loadGroupMembers(groupRow.id);
         if (members.some((m) => m.id === target.id)) return { error: 'already_member' };
@@ -969,7 +972,8 @@ const authenticate = sessionAuth(getTenant);
         const senderRow = (await query('SELECT * FROM users WHERE id = ? LIMIT 1', [req.sessionUser.id]))[0];
         const outcome = await registerGroupInvitation(req.tenant.id, group, senderRow, (req.body || {}).userId);
         if (outcome.error) {
-            return res.status(outcome.error === 'user_not_found' ? 404 : 400).json({ error: outcome.error });
+            const status = outcome.error === 'user_not_found' ? 404 : outcome.error === 'invites_blocked' ? 403 : 400;
+            return res.status(status).json({ error: outcome.error });
         }
         return res.status(201).json({ request: await serializeRequest(outcome.request) });
     });

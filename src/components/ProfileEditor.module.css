@@ -89,6 +89,12 @@
     font-size: 13px;
 }
 
+.notice {
+    margin: 0;
+    color: var(--c-green-4, #7fbf7f);
+    font-size: 13px;
+}
+
 .columns {
     display: grid;
     grid-template-columns: minmax(260px, 30%) minmax(0, 1fr);

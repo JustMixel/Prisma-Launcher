@@ -25,6 +25,14 @@ export const LANGUAGES = [
 
 export const DICTIONARIES = {
     "es": {
+        "accountSettings.privacyTitle": "Privacidad e interacción",
+        "accountSettings.privacySave": "Guardar privacidad",
+        "accountSettings.privacySaved": "Privacidad actualizada.",
+        "accountSettings.creatorSince": "Creador desde",
+        "profile.allowGroupInvites": "Aceptar invitaciones a grupos",
+        "profile.allowGroupInvitesHint": "Si lo desactivas, nadie podrá invitarte a un grupo.",
+        "profile.allowTestingInvites": "Aceptar invitaciones a testeo",
+        "profile.allowTestingInvitesHint": "Si lo desactivas, no podrán sumarte como tester a un proyecto.",
         "config.backgroundParallax": "Parallax del fondo",
         "config.backgroundParallaxHint": "El fondo se mueve suavemente al desplazarte. Se desactiva con «reducir movimiento» del sistema.",
         "library.ignoreUpdate": "Ignorar actualización (v{version})",
@@ -1546,6 +1554,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Cambiar a ese servidor"
     },
     en: {
+        "accountSettings.privacyTitle": "Privacy and interaction",
+        "accountSettings.privacySave": "Save privacy",
+        "accountSettings.privacySaved": "Privacy updated.",
+        "accountSettings.creatorSince": "Creator since",
+        "profile.allowGroupInvites": "Accept group invites",
+        "profile.allowGroupInvitesHint": "When off, nobody can invite you to a group.",
+        "profile.allowTestingInvites": "Accept testing invites",
+        "profile.allowTestingInvitesHint": "When off, you can't be added as a tester to a project.",
         "config.backgroundParallax": "Background parallax",
         "config.backgroundParallaxHint": "The background moves gently as you scroll. Turned off by the system's reduced-motion setting.",
         "library.ignoreUpdate": "Ignore update (v{version})",
@@ -3067,6 +3083,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Switch to that server"
     },
     pt: {
+        "accountSettings.privacyTitle": "Privacidade e interação",
+        "accountSettings.privacySave": "Guardar privacidade",
+        "accountSettings.privacySaved": "Privacidade atualizada.",
+        "accountSettings.creatorSince": "Criador desde",
+        "profile.allowGroupInvites": "Aceitar convites para grupos",
+        "profile.allowGroupInvitesHint": "Se o desativares, ninguém te poderá convidar para um grupo.",
+        "profile.allowTestingInvites": "Aceitar convites para testes",
+        "profile.allowTestingInvitesHint": "Se o desativares, não te podem adicionar como tester a um projeto.",
         "config.backgroundParallax": "Parallax do fundo",
         "config.backgroundParallaxHint": "O fundo move-se suavemente ao deslizar. Desativa-se com «reduzir movimento» do sistema.",
         "library.ignoreUpdate": "Ignorar atualização (v{version})",
@@ -4588,6 +4612,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Mudar para esse servidor"
     },
     fr: {
+        "accountSettings.privacyTitle": "Confidentialité et interaction",
+        "accountSettings.privacySave": "Enregistrer la confidentialité",
+        "accountSettings.privacySaved": "Confidentialité mise à jour.",
+        "accountSettings.creatorSince": "Créateur depuis",
+        "profile.allowGroupInvites": "Accepter les invitations de groupe",
+        "profile.allowGroupInvitesHint": "Si désactivé, personne ne peut vous inviter dans un groupe.",
+        "profile.allowTestingInvites": "Accepter les invitations de test",
+        "profile.allowTestingInvitesHint": "Si désactivé, on ne peut plus vous ajouter comme testeur à un projet.",
         "config.backgroundParallax": "Parallaxe de l'arrière-plan",
         "config.backgroundParallaxHint": "L'arrière-plan bouge doucement au défilement. Désactivé par « réduire les animations » du système.",
         "library.ignoreUpdate": "Ignorer la mise à jour (v{version})",
@@ -6109,6 +6141,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passer à ce serveur"
     },
     de: {
+        "accountSettings.privacyTitle": "Privatsphäre und Interaktion",
+        "accountSettings.privacySave": "Privatsphäre speichern",
+        "accountSettings.privacySaved": "Privatsphäre aktualisiert.",
+        "accountSettings.creatorSince": "Ersteller seit",
+        "profile.allowGroupInvites": "Gruppen-Einladungen annehmen",
+        "profile.allowGroupInvitesHint": "Wenn aus, kann dich niemand in eine Gruppe einladen.",
+        "profile.allowTestingInvites": "Test-Einladungen annehmen",
+        "profile.allowTestingInvitesHint": "Wenn aus, kann man dich keinem Projekt als Tester hinzufügen.",
         "config.backgroundParallax": "Hintergrund-Parallaxe",
         "config.backgroundParallaxHint": "Der Hintergrund bewegt sich sanft beim Scrollen. Wird durch «Bewegung reduzieren» des Systems abgeschaltet.",
         "library.ignoreUpdate": "Update ignorieren (v{version})",
@@ -7630,6 +7670,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Zu diesem Server wechseln"
     },
     it: {
+        "accountSettings.privacyTitle": "Privacy e interazione",
+        "accountSettings.privacySave": "Salva privacy",
+        "accountSettings.privacySaved": "Privacy aggiornata.",
+        "accountSettings.creatorSince": "Creatore dal",
+        "profile.allowGroupInvites": "Accetta inviti ai gruppi",
+        "profile.allowGroupInvitesHint": "Se disattivato, nessuno può invitarti in un gruppo.",
+        "profile.allowTestingInvites": "Accetta inviti ai test",
+        "profile.allowTestingInvitesHint": "Se disattivato, non possono aggiungerti come tester a un progetto.",
         "config.backgroundParallax": "Parallasse dello sfondo",
         "config.backgroundParallaxHint": "Lo sfondo si muove delicatamente durante lo scorrimento. Si disattiva con «riduci movimento» di sistema.",
         "library.ignoreUpdate": "Ignora aggiornamento (v{version})",
@@ -9151,6 +9199,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Passa a quel server"
     },
     ru: {
+        "accountSettings.privacyTitle": "Приватность и взаимодействие",
+        "accountSettings.privacySave": "Сохранить приватность",
+        "accountSettings.privacySaved": "Приватность обновлена.",
+        "accountSettings.creatorSince": "Создатель с",
+        "profile.allowGroupInvites": "Принимать приглашения в группы",
+        "profile.allowGroupInvitesHint": "Если выключено, никто не сможет пригласить вас в группу.",
+        "profile.allowTestingInvites": "Принимать приглашения на тестирование",
+        "profile.allowTestingInvitesHint": "Если выключено, вас не смогут добавить тестировщиком в проект.",
         "config.backgroundParallax": "Параллакс фона",
         "config.backgroundParallaxHint": "Фон плавно смещается при прокрутке. Отключается системным «уменьшить движение».",
         "library.ignoreUpdate": "Игнорировать обновление (v{version})",
@@ -10672,6 +10728,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Переключиться на этот сервер"
     },
     ja: {
+        "accountSettings.privacyTitle": "プライバシーと交流",
+        "accountSettings.privacySave": "プライバシーを保存",
+        "accountSettings.privacySaved": "プライバシーを更新しました。",
+        "accountSettings.creatorSince": "クリエイター登録日",
+        "profile.allowGroupInvites": "グループへの招待を受け取る",
+        "profile.allowGroupInvitesHint": "オフにすると、グループへ招待されなくなります。",
+        "profile.allowTestingInvites": "テストへの招待を受け取る",
+        "profile.allowTestingInvitesHint": "オフにすると、プロジェクトのテスト担当として追加されなくなります。",
         "config.backgroundParallax": "背景のパララックス",
         "config.backgroundParallaxHint": "スクロールに合わせて背景がゆるやかに動きます。システムの「視差効果を減らす」で無効になります。",
         "library.ignoreUpdate": "アップデートを無視 (v{version})",
@@ -12193,6 +12257,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "そのサーバーに切り替える"
     },
     ko: {
+        "accountSettings.privacyTitle": "공개 범위 및 상호작용",
+        "accountSettings.privacySave": "공개 범위 저장",
+        "accountSettings.privacySaved": "공개 범위를 업데이트했습니다.",
+        "accountSettings.creatorSince": "크리에이터 시작일",
+        "profile.allowGroupInvites": "그룹 초대 받기",
+        "profile.allowGroupInvitesHint": "끄면 아무도 그룹으로 초대할 수 없습니다.",
+        "profile.allowTestingInvites": "테스트 초대 받기",
+        "profile.allowTestingInvitesHint": "끄면 프로젝트 테스터로 추가될 수 없습니다.",
         "config.backgroundParallax": "배경 패럴랙스",
         "config.backgroundParallaxHint": "스크롤할 때 배경이 부드럽게 움직입니다. 시스템의 '동작 줄이기' 설정에서는 꺼집니다.",
         "library.ignoreUpdate": "업데이트 무시 (v{version})",
@@ -13714,6 +13786,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "그 서버로 전환"
     },
     "zh-Hans": {
+        "accountSettings.privacyTitle": "隐私与互动",
+        "accountSettings.privacySave": "保存隐私设置",
+        "accountSettings.privacySaved": "隐私设置已更新。",
+        "accountSettings.creatorSince": "创作者始于",
+        "profile.allowGroupInvites": "接受群组邀请",
+        "profile.allowGroupInvitesHint": "关闭后，任何人都无法邀请你加入群组。",
+        "profile.allowTestingInvites": "接受测试邀请",
+        "profile.allowTestingInvitesHint": "关闭后，无法将你添加为项目的测试者。",
         "config.backgroundParallax": "背景视差",
         "config.backgroundParallaxHint": "滚动时背景会轻微移动。系统开启「减少动态效果」时自动关闭。",
         "library.ignoreUpdate": "忽略更新 (v{version})",
@@ -15235,6 +15315,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "切换到该服务器"
     },
     "zh-Hant": {
+        "accountSettings.privacyTitle": "隱私與互動",
+        "accountSettings.privacySave": "儲存隱私設定",
+        "accountSettings.privacySaved": "隱私設定已更新。",
+        "accountSettings.creatorSince": "創作者始於",
+        "profile.allowGroupInvites": "接受群組邀請",
+        "profile.allowGroupInvitesHint": "關閉後，任何人都無法邀請你加入群組。",
+        "profile.allowTestingInvites": "接受測試邀請",
+        "profile.allowTestingInvitesHint": "關閉後，無法將你加入為專案的測試者。",
         "config.backgroundParallax": "背景視差",
         "config.backgroundParallaxHint": "捲動時背景會輕微移動。系統開啟「減少動態效果」時自動關閉。",
         "library.ignoreUpdate": "忽略更新 (v{version})",
@@ -16756,6 +16844,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "切換到該伺服器"
     },
     pl: {
+        "accountSettings.privacyTitle": "Prywatność i interakcje",
+        "accountSettings.privacySave": "Zapisz prywatność",
+        "accountSettings.privacySaved": "Prywatność zaktualizowana.",
+        "accountSettings.creatorSince": "Twórca od",
+        "profile.allowGroupInvites": "Przyjmuj zaproszenia do grup",
+        "profile.allowGroupInvitesHint": "Po wyłączeniu nikt nie zaprosi cię do grupy.",
+        "profile.allowTestingInvites": "Przyjmuj zaproszenia do testów",
+        "profile.allowTestingInvitesHint": "Po wyłączeniu nie dodadzą cię jako testera do projektu.",
         "config.backgroundParallax": "Paralaksa tła",
         "config.backgroundParallaxHint": "Tło delikatnie przesuwa się przy przewijaniu. Wyłącza się przy systemowym „ograniczeniu animacji”.",
         "library.ignoreUpdate": "Ignoruj aktualizację (v{version})",
@@ -18277,6 +18373,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Przełącz na ten serwer"
     },
     tr: {
+        "accountSettings.privacyTitle": "Gizlilik ve etkileşim",
+        "accountSettings.privacySave": "Gizliliği kaydet",
+        "accountSettings.privacySaved": "Gizlilik güncellendi.",
+        "accountSettings.creatorSince": "Yapımcı olduğu tarih",
+        "profile.allowGroupInvites": "Grup davetlerini kabul et",
+        "profile.allowGroupInvitesHint": "Kapatırsan kimse seni bir gruba davet edemez.",
+        "profile.allowTestingInvites": "Test davetlerini kabul et",
+        "profile.allowTestingInvitesHint": "Kapatırsan seni bir projeye test edici olarak ekleyemezler.",
         "config.backgroundParallax": "Arka plan paralaksı",
         "config.backgroundParallaxHint": "Kaydırdıkça arka plan hafifçe hareket eder. Sistemin «hareketi azalt» ayarıyla kapanır.",
         "library.ignoreUpdate": "Güncellemeyi yoksay (v{version})",
@@ -19798,6 +19902,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "O sunucuya geç"
     },
     nl: {
+        "accountSettings.privacyTitle": "Privacy en interactie",
+        "accountSettings.privacySave": "Privacy opslaan",
+        "accountSettings.privacySaved": "Privacy bijgewerkt.",
+        "accountSettings.creatorSince": "Maker sinds",
+        "profile.allowGroupInvites": "Groepsuitnodigingen accepteren",
+        "profile.allowGroupInvitesHint": "Uit: niemand kan je meer uitnodigen voor een groep.",
+        "profile.allowTestingInvites": "Testuitnodigingen accepteren",
+        "profile.allowTestingInvitesHint": "Uit: je kunt niet als tester aan een project worden toegevoegd.",
         "config.backgroundParallax": "Achtergrond-parallax",
         "config.backgroundParallaxHint": "De achtergrond beweegt zachtjes mee tijdens scrollen. Wordt uitgeschakeld door de systeeminstelling 'beweging verminderen'.",
         "library.ignoreUpdate": "Update negeren (v{version})",
@@ -21319,6 +21431,14 @@ export const DICTIONARIES = {
         "lib.switchServer": "Schakel naar die server"
     },
     ar: {
+        "accountSettings.privacyTitle": "الخصوصية والتفاعل",
+        "accountSettings.privacySave": "حفظ الخصوصية",
+        "accountSettings.privacySaved": "تم تحديث الخصوصية.",
+        "accountSettings.creatorSince": "منشئ منذ",
+        "profile.allowGroupInvites": "قبول دعوات المجموعات",
+        "profile.allowGroupInvitesHint": "عند إيقافه لن يتمكن أحد من دعوتك إلى مجموعة.",
+        "profile.allowTestingInvites": "قبول دعوات الاختبار",
+        "profile.allowTestingInvitesHint": "عند إيقافه لا يمكن إضافتك كمختبِر إلى مشروع.",
         "config.backgroundParallax": "بارالاكس الخلفية",
         "config.backgroundParallaxHint": "تتحرك الخلفية بلطف عند التمرير. تُعطَّل عند تفعيل «تقليل الحركة» في النظام.",
         "library.ignoreUpdate": "تجاهل التحديث (v{version})",
