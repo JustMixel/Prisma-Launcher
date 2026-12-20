@@ -5578,17 +5578,39 @@ async function cliDeviceLogin(itemId, state, proxy = null) {
     }
 }
 
-// Organización propia por item: se crea y se selecciona y luego se renueva el
-// token con un device flow, porque el access token en caché pertenece a la
-// organización anterior (el CLI no refresca al cambiar de organización y el
-// endpoint responde Access Denied). El nombre es único: el namespace de
-// organizaciones también es global.
-async function cliOrgForItem(itemId, poolIndex, state, proxy) {
+// Organización propia por item: una sola por bucket, reutilizada en los
+// reintentos. El token en caché pertenece a la organización seleccionada al
+// iniciar sesión, así que tras cada selección se comprueba cuál es la
+// organización activa del token y se renueva con device flow sólo si no
+// coincide. El nombre es único: el namespace de organizaciones es global.
+async function cliOrgForItem(item, state, proxy) {
+    const itemId = item.id;
     const whoami = await cliRun(itemId, ["whoami", "--format", "json"]);
     if (!/"authMethod"\s*:\s*"oauth"/.test(whoami)) {
         throw new StageError("cli", "la sesión compartida de la CLI no está autenticada; inicia sesión una vez en ese HOME");
     }
-    const orgName = `prisma-${Number(poolIndex) || 0}-${Date.now().toString(36)}`;
+    let orgName = String(state.orgName || "").trim();
+    if (orgName) {
+        const previous = orgName;
+        const selected = await cliRun(itemId, ["organizations", "select", previous]);
+        if (selected.code === 0) {
+            log("org", `organización ${previous} reutilizada del intento anterior`);
+            await cliEnsureOrgToken(itemId, state, proxy, previous);
+            return previous;
+        }
+        log("org", `organización ${previous} no disponible; se crea otra`);
+        delete state.orgName;
+        saveState(itemId, state);
+        orgName = "";
+    }
+    // Un nombre condenado (deshabilitado en el namespace) no debe gastar una
+    // organización: se sondea el bucket antes de crear nada.
+    const probe = await cliRun(itemId, ["buckets", "get", item.bucket, "--format", "json"])
+        .catch((error) => ({ code: 1, stderr: String(error?.message || error) }));
+    if (probe.code !== 0 && /disabled/i.test(String(probe.stderr || ""))) {
+        throw new StageError("bucket", `nombre de bucket globalmente ocupado: ${item.bucket}`);
+    }
+    orgName = `prisma-${Number(item.poolIndex) || 0}-${Date.now().toString(36)}`;
     const create = () => cliRun(itemId, ["organizations", "create", orgName]);
     try {
         await create();
@@ -5605,10 +5627,22 @@ async function cliOrgForItem(itemId, poolIndex, state, proxy) {
     await cliRun(itemId, ["organizations", "select", orgName]).catch(() => {
         throw new StageError("cli", "organización no seleccionada");
     });
-    // La selección cambió: el token debe renovarse para operar dentro de ella.
-    await cliDeviceLogin(itemId, state, proxy);
-    log("org", `organización ${orgName} creada, seleccionada y sesión renovada`);
+    state.orgName = orgName;
+    saveState(itemId, state);
+    await cliEnsureOrgToken(itemId, state, proxy, orgName);
+    log("org", `organización ${orgName} lista para el bucket`);
     return orgName;
+}
+
+// Renueva el device flow sólo si el token activo no es de la organización
+// seleccionada (la CLI no refresca al cambiar de selección y el IAM responde
+// Access Denied).
+async function cliEnsureOrgToken(itemId, state, proxy, orgName) {
+    const whoami = await cliRun(itemId, ["whoami", "--format", "json"]).catch(() => "");
+    let active = "";
+    try { active = String(JSON.parse(whoami)?.activeOrganization || ""); } catch { active = ""; }
+    if (active === orgName) return;
+    await cliDeviceLogin(itemId, state, proxy);
 }
 
 // La key se crea con permisos por bucket y sin operaciones por defecto. El
@@ -5623,7 +5657,14 @@ async function cliProvisionBucket(itemId, bucket, poolIndex, state) {
         // lo puede leer en la organización seleccionada, es nuestro y se sigue
         // con la key; si no, el error original manda.
         const inspection = await cliRun(itemId, ["buckets", "get", bucket, "--format", "json"]).catch(() => null);
-        if (!inspection) throw error;
+        if (!inspection) {
+            // Un nombre deshabilitado en el namespace no se recupera: se cierra
+            // como bloqueante para que el Worker avance el índice.
+            if (/disabled/i.test(String(error?.message || error))) {
+                throw new StageError("bucket", `nombre de bucket globalmente ocupado: ${bucket}`);
+            }
+            throw error;
+        }
         log("bucket", "bucket ya existente en esta organización; se reutiliza");
     }
     const inspection = await cliRun(itemId, ["buckets", "get", bucket, "--format", "json"]);
@@ -6106,7 +6147,7 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
                 // la consola: se abre con sesión limpia para que /device/confirmation
                 // derive al /u/login correcto y no reutilice un cookie ajeno.
                 if (ORG_PER_ITEM) {
-                    await cliOrgForItem(item.id, item.poolIndex, state, proxy);
+                    await cliOrgForItem(item, state, proxy);
                     log("org", "organización del item lista; bucket y key por CLI");
                 } else {
                     await cliDeviceLogin(item.id, state, proxy);
