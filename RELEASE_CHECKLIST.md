@@ -68,3 +68,12 @@
 - [ ] Exponer en el Launcher la configuración del modo organización por item (identidad y ruta de la CLI): hoy sólo se pasa por entorno (`PROVISION_IDENTITY_EMAIL/PASSWORD`, `PROVISION_CLI_ENTRY`, `PROVISION_CLI_SHARED_HOME`). Aceptación: la UI permite elegir el modo y guardar la identidad sin imprimirla.
 - [ ] Retirar o recuperar las cuentas de los buckets borrados por error: `prisma-mods-5` está deshabilitada en el pool y `prisma-mods-1797583543` ya no pertenecía al pool; los nombres están en cuarentena de Tigris. Aceptación: cuentas sin bucket eliminadas del pool o buckets recreados y verificados por S3.
 - [ ] Eliminar la organización de prueba `prisma-vanta-mxw4y2t9`: `organizations delete` la rechaza porque contiene `prisma-vanta-test2-1797788942`, que `buckets list` no muestra. Aceptación: organización eliminada con la CLI.
+
+## 14. OPSEC del aprovisionamiento (20/12)
+
+- [ ] Una organización por item, no por intento: persistir el nombre en el estado y reutilizarla en reintentos (hoy cada intento crea otra org). Evidencia: corrida del 20/12, 3 orgs por item fallido; `docs/APROVISIONAMIENTO_TIGRIS_OPSEC.md` §2.8. Aceptación: un item con 3 intentos deja 1 sola organización.
+- [ ] No crear organización si el bucket está bloqueado: consultar `bucketNameStatus` antes del paso de org (hoy `buckets create` falla con `The bucket you are looking for is disabled` y la org ya se gastó). Aceptación: cero organizaciones creadas para buckets sin nombre disponible.
+- [ ] Repartir identidades y limitar organizaciones por identidad por día (hoy una sola identidad crea todo el lote). Evidencia: `docs/APROVISIONAMIENTO_TIGRIS_OPSEC.md` §3-4. Aceptación: ≤ 3 orgs por identidad por día.
+- [ ] Nombres neutros sin prefijo compartido en organización y key, y prefijo de bucket por lote o identidad. Aceptación: ningún nombre derivable de otro recurso.
+- [ ] Una salida de red por organización y jitter temporal entre orgs (hoy todas por la misma salida y en ráfaga). Aceptación: sin dos orgs por IP ni por /64; intervalos aleatorios.
+- [ ] Reducir a un login de device flow por organización (explorar refresh token con `organization`). Aceptación: sin segundo device flow por org.
