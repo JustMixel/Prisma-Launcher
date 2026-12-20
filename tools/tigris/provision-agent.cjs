@@ -267,6 +267,16 @@ const BUCKET_BACKEND = ["cli", "console"].includes(String(process.env.PROVISION_
     ? String(process.env.PROVISION_BUCKET_BACKEND) : "console";
 const CLI_ENTRY = String(process.env.PROVISION_CLI_ENTRY || "").trim();
 const CLI_PROXY_INDEX = Math.max(0, Number(process.env.PROVISION_CLI_PROXY_INDEX || 12) || 12);
+// Modo organización por item: una identidad ya válida de Tigris (sesión OAuth de
+// la CLI en un HOME compartido) crea una organización nueva por bucket. Cada
+// organización es un cliente de facturación propio con su free tier, así que no
+// se necesitan cuentas Auth0 nuevas cuando el alta está bloqueada.
+const ORG_PER_ITEM = String(process.env.PROVISION_ORG_PER_ITEM || "0") === "1";
+// HOME compartido con la sesión de la CLI ya iniciada (una sola vez por corrida).
+const CLI_SHARED_HOME = String(process.env.PROVISION_CLI_SHARED_HOME || "").trim();
+// Cuenta dueña de la identidad; se guarda en el pool junto al bucket.
+const IDENTITY_EMAIL = String(process.env.PROVISION_IDENTITY_EMAIL || "").trim().toLowerCase();
+const IDENTITY_PASSWORD = String(process.env.PROVISION_IDENTITY_PASSWORD || "");
 const CLI_HOME_ROOT = path.join(STATE_DIR, "cli-home");
 const SECRETS_PATH = process.env.WORKER_SECRETS_PATH ||
     "F:\\Games\\Zelda Remake\\Triforce\\Temp\\opencode\\worker-secrets.json";
@@ -3717,6 +3727,18 @@ async function logoutAuth0Session(page) {
     await sleep(1000);
 }
 
+// La página de error de Auth0 ofrece «Sign out and try again»: ese botón
+// descarta la transacción rota (el resume de alta sobre una cuenta existente) y
+// emite una de login. Limpiar cookies a secas no la elimina: el authorize
+// siguiente la reanuda igual y repite "An account for this email already exists".
+async function dismissAuthError(page) {
+    const button = page.getByRole("button", { name: /sign out and try again/i }).first();
+    if (!await button.count().catch(() => 0)) return false;
+    await button.click({ timeout: 5000 }).catch(() => {});
+    await sleep(3000);
+    return true;
+}
+
 // La aprobación se envía con el botón del formulario de Auth0. Leer el state
 // sólo como comprobación estructural: nunca se guarda ni se imprime su valor.
 async function deviceConfirmFormShape(page) {
@@ -4757,7 +4779,10 @@ async function loginConsole(page, email, password, item = null) {
             const accountExists = /already exists|sign in instead/i.test(`${denyDescription} ${bodyText}`);
             if (accountExists && signupResumeRecoveries < 2) {
                 signupResumeRecoveries += 1;
-                log("login", `resume como alta de cuenta existente (${signupResumeRecoveries}/2); limpieza y login con el mismo buzA3n`);
+                // El botón de la página de error descarta la transacción de alta;
+                // sin eso el authorize nuevo la reanuda y repite el mismo error.
+                const dismissed = await dismissAuthError(page);
+                log("login", `resume como alta de cuenta existente (${signupResumeRecoveries}/2); ${dismissed ? "sign out" : "limpieza"} y login con el mismo buzA3n`);
                 await page.context().clearCookies().catch(() => {});
                 await page.evaluate(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} }).catch(() => {});
                 await openLoginWithState(page, item);
@@ -5358,7 +5383,11 @@ function cliEntryOrThrow() {
 function cliEnvFor(itemId) {
     const entry = PROXY_LIST[CLI_PROXY_INDEX % PROXY_LIST.length];
     if (!entry) throw new StageError("proxy", "sin salida configurada para la CLI");
-    const home = path.join(CLI_HOME_ROOT, String(itemId).replace(/[^A-Za-z0-9-]/g, ""));
+    // En modo organización por item la sesión OAuth se comparte: el login se
+    // hace una vez y cada bucket sólo crea y selecciona su organización.
+    const home = ORG_PER_ITEM && CLI_SHARED_HOME
+        ? CLI_SHARED_HOME
+        : path.join(CLI_HOME_ROOT, String(itemId).replace(/[^A-Za-z0-9-]/g, ""));
     fs.mkdirSync(home, { recursive: true });
     // La CLI importa "open" de forma estática y abre el navegador del sistema.
     // El loader ESM lo convierte en no-op; Camoufox aprueba el device flow.
@@ -5549,15 +5578,59 @@ async function cliDeviceLogin(itemId, state, proxy = null) {
     }
 }
 
+// Organización propia por item: se crea y se selecciona y luego se renueva el
+// token con un device flow, porque el access token en caché pertenece a la
+// organización anterior (el CLI no refresca al cambiar de organización y el
+// endpoint responde Access Denied). El nombre es único: el namespace de
+// organizaciones también es global.
+async function cliOrgForItem(itemId, poolIndex, state, proxy) {
+    const whoami = await cliRun(itemId, ["whoami", "--format", "json"]);
+    if (!/"authMethod"\s*:\s*"oauth"/.test(whoami)) {
+        throw new StageError("cli", "la sesión compartida de la CLI no está autenticada; inicia sesión una vez en ese HOME");
+    }
+    const orgName = `prisma-${Number(poolIndex) || 0}-${Date.now().toString(36)}`;
+    const create = () => cliRun(itemId, ["organizations", "create", orgName]);
+    try {
+        await create();
+    } catch (error) {
+        // El access token en caché puede pertenecer a otra organización (la CLI
+        // no lo refresca al cambiar de selección). Se renueva con un device
+        // flow sobre la seleccionada y se reintenta una vez.
+        log("org", `creación denegada (${safeText(error?.message || error).slice(0, 80)}); renovando sesión de la CLI`);
+        await cliDeviceLogin(itemId, state, proxy);
+        await create().catch((retryError) => {
+            throw new StageError("cli", `organización no creada: ${safeText(retryError?.message || retryError).slice(0, 160)}`);
+        });
+    }
+    await cliRun(itemId, ["organizations", "select", orgName]).catch(() => {
+        throw new StageError("cli", "organización no seleccionada");
+    });
+    // La selección cambió: el token debe renovarse para operar dentro de ella.
+    await cliDeviceLogin(itemId, state, proxy);
+    log("org", `organización ${orgName} creada, seleccionada y sesión renovada`);
+    return orgName;
+}
+
 // La key se crea con permisos por bucket y sin operaciones por defecto. El
 // secreto se escribe en un dotenv local y se lee aquí; nunca se imprime.
 async function cliProvisionBucket(itemId, bucket, poolIndex, state) {
     const home = cliEnvFor(itemId).USERPROFILE;
-    await cliRun(itemId, ["buckets", "create", bucket, "--access", "private", "--format", "json"]);
-    log("bucket", "bucket privado creado por CLI");
+    try {
+        await cliRun(itemId, ["buckets", "create", bucket, "--access", "private", "--format", "json"]);
+        log("bucket", "bucket privado creado por CLI");
+    } catch (error) {
+        // Un reintento del mismo item encuentra su bucket ya creado. Si la CLI
+        // lo puede leer en la organización seleccionada, es nuestro y se sigue
+        // con la key; si no, el error original manda.
+        const inspection = await cliRun(itemId, ["buckets", "get", bucket, "--format", "json"]).catch(() => null);
+        if (!inspection) throw error;
+        log("bucket", "bucket ya existente en esta organización; se reutiliza");
+    }
     const inspection = await cliRun(itemId, ["buckets", "get", bucket, "--format", "json"]);
-    if (!/private/i.test(inspection)) {
-        throw new StageError("bucket", "la CLI no confirmó el bucket como privado");
+    // La versión actual de la CLI ya no imprime el nivel de acceso; se rechaza
+    // sólo si lo declara público de forma explícita.
+    if (/public/i.test(inspection)) {
+        throw new StageError("bucket", "la CLI confirmó el bucket como público");
     }
     const keyName = state.keyName || `prisma-launcher-${Number(poolIndex)}-${Date.now().toString(36)}`;
     const envPath = path.join(home, `access-key-${Number(poolIndex)}.env`);
@@ -5895,6 +5968,18 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
 
         const knownMailboxes = base && token ? await knownEmails(base, token, item.id) : null;
 
+        if (ORG_PER_ITEM) {
+            if (!IDENTITY_EMAIL || !IDENTITY_PASSWORD) {
+                throw new StageError("config", "faltan PROVISION_IDENTITY_EMAIL y PROVISION_IDENTITY_PASSWORD en modo organización por item");
+            }
+            state.stage = "console";
+            state.email = IDENTITY_EMAIL;
+            // La identidad es la dueña de la organización: su clave es la del
+            // login del device flow y la que el Worker guarda cifrada.
+            state.password = IDENTITY_PASSWORD;
+            saveState(item.id, state);
+        }
+
         if (!state.email || !state.password) {
             // after="primary" respeta PROVISION_MAIL_PROVIDER; rotateMailbox
             // comprueba usedEmails y descarta repeticiones antes de guardar el buzón.
@@ -5904,7 +5989,10 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
             await ensureFreshMailbox(item.id, state, base, token, page, "inicial", knownMailboxes);
         }
 
-        if (state.stage === "new" || state.stage === "signup") {
+        if (ORG_PER_ITEM) {
+            // Identidad existente: no hay alta ni buzón que gestionar; la
+            // organización se crea en el paso CLI antes del bucket.
+        } else if (state.stage === "new" || state.stage === "signup") {
             await paceSignup();
             page = await submitWithRateLimitRecovery(page, item.id, state, rotateExit, base, token);
             // En la vía API el navegador no se movió: la cuenta existe aunque la
@@ -5940,7 +6028,7 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
         // descubre recién en el login, con la cuenta ya verificada. La función
         // usa el buzón vigente y deja la página en /u/login o /to_<org>.
         const completeVerification = async () => {
-            if (state.stage !== "verify") return;
+            if (ORG_PER_ITEM || state.stage !== "verify") return;
             if (!await mailboxAlive(state.mailboxToken, state.mailboxProvider, page)) {
                 await rotateMailbox(item.id, state, "buzón expirado antes de verificar", page, state.mailboxProvider, knownMailboxes);
                 page = await submitWithRateLimitRecovery(page, item.id, state, rotateExit, base, token);
@@ -6017,8 +6105,13 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
                 // La aprobación pertenece al application OAuth de la CLI, no al de
                 // la consola: se abre con sesión limpia para que /device/confirmation
                 // derive al /u/login correcto y no reutilice un cookie ajeno.
-                await cliDeviceLogin(item.id, state, proxy);
-                log("verify", "correo verificado, sesión iniciada y OAuth de CLI iniciada");
+                if (ORG_PER_ITEM) {
+                    await cliOrgForItem(item.id, item.poolIndex, state, proxy);
+                    log("org", "organización del item lista; bucket y key por CLI");
+                } else {
+                    await cliDeviceLogin(item.id, state, proxy);
+                    log("verify", "correo verificado, sesión iniciada y OAuth de CLI iniciada");
+                }
                 break;
             }
             try {

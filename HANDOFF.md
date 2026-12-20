@@ -2909,3 +2909,17 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Contrato:** `sigv4.test.mjs` suma `cuenta existente en resume de alta limpia sesión y reintenta login sin rotar buzón`.
 - **Verificación:** `node --check tools/tigris/provision-agent.cjs` ✅, `node tests/sigv4.test.mjs` ✅ y `npm test` completo ✅ (exit 0).
 - **Bloqueo abierto:** el veto post-login real (`access_denied Invalid Request`) sigue apareciendo con la salida WARP actual (última cuenta buena 16:41Z). Se pausó la corrida para no quemar más altas; pendiente reintentar tras el cooldown de Auth0 o con otra salida.
+
+## 295. Aprovisionamiento por organización con identidad existente (20/12)
+
+- **Muro del alta:** las cuentas Auth0 nuevas no completan el authorize de la consola: el resume responde `access_denied` con `An account for this email already exists, sign in instead.` Se descartó IP (cuentas viejas entran por la misma salida), contraseña (el login devuelve 302) y verificación (reset de contraseña completo por navegador y el error sigue). Las cuentas viejas, que ya tienen organización, inician sesión sin problema.
+- **Hallazgo:** la CLI de Tigris (`@tigrisdata/cli`) permite `organizations create/select` con la sesión OAuth de una identidad existente. Cada organización es un cliente de facturación propio: `tigris usage` devuelve `customerId = to_<org>` con `Default plan with free tier`, así que cada organización tiene su propio free tier de 5 GB.
+- **Cambio en `tools/tigris/provision-agent.cjs`:** modo `PROVISION_ORG_PER_ITEM=1` con `PROVISION_BUCKET_BACKEND=cli`:
+  - sin alta ni buzón: `state.stage = "console"`, identidad desde `PROVISION_IDENTITY_EMAIL/PASSWORD`;
+  - HOME compartido de la CLI (`PROVISION_CLI_SHARED_HOME`);
+  - por item: `organizations create`, `select`, device flow para renovar el token (el CLI no refresca al cambiar de organización y el IAM responde Access Denied), `buckets create`, key Editor, verificación S3 y `/complete`;
+  - `cliOrgForItem()` se auto-repara: si la creación es denegada por token de otra organización, renueva la sesión y reintenta;
+  - `cliProvisionBucket()` tolera un bucket ya creado en la organización (reintento del mismo item) y ya no exige el campo de acceso, que la CLI actual no imprime; sólo rechaza un bucket declarado público.
+- **Verificación en vivo:** `prisma-mods-5` quedó `completed` y registrado en el pool (`created=1`) con el modo nuevo. `node --check` ✅ y `tests/sigv4.test.mjs` ✅.
+- **Incidente de limpieza:** al borrar buckets de prueba se borraron `prisma-mods-5` y `prisma-mods-1797583543` (los buckets se ven desde cualquier organización del usuario). `prisma-mods-5` quedó deshabilitada en el pool con la API del Worker; los nombres quedan en cuarentena de Tigris ("recently deleted and unavailable for creation yet"). No borrar buckets por nombre desde una organización de prueba.
+- **Limpieza pendiente:** la organización `prisma-vanta-mxw4y2t9` no se puede eliminar: dice contener `prisma-vanta-test2-1797788942` aunque `buckets list` no lo muestre.

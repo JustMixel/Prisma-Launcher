@@ -61,3 +61,11 @@
 
 - [ ] Provisionar el hosting real del backend (servidor, dominio y TLS): el empaquetado ya está listo (Dockerfile + Compose con reinicio automático, logs rotados, validación de entorno y `/health`, §230; runbook en `deploy/README.md`). Falta la decisión/compra de host y dominio de dj, terminar TLS delante (Caddy/Cloudflare Tunnel/Nginx) y conectar el monitoreo externo de `/health`.
 - [ ] Asignar la primera versión pública y publicar sus notas: el sistema ya existe (`scripts/bump-version.mjs` fija package.json + tauri.conf.json + Cargo.toml —hoy 0.1.0 alineadas— y `CHANGELOG.md` con [Unreleased] acumulado, §230). Falta que dj decida el número de la primera release; al publicar se renombra la sección y se firma el binario (§7).
+
+## 13. Aprovisionamiento por organización (20/12)
+
+- [ ] Verificar el free tier por organización con una subida real: la facturación muestra cada organización como cliente propio (`tigris usage`, customerId `to_<org>`), pero falta comprobar con más de 5 GB subidos en una organización nueva que el límite es por organización y no por identidad. Evidencia: `tools/tigris/provision-agent.cjs` modo `PROVISION_ORG_PER_ITEM`. Aceptación: una organización nueva acepta más de 5 GB sin cargo.
+- [ ] Exponer en el Launcher la configuración del modo organización por item (identidad y ruta de la CLI): hoy sólo se pasa por entorno (`PROVISION_IDENTITY_EMAIL/PASSWORD`, `PROVISION_CLI_ENTRY`, `PROVISION_CLI_SHARED_HOME`). Aceptación: la UI permite elegir el modo y guardar la identidad sin imprimirla.
+- [ ] Contrato automatizado para el modo organización por item: `cliOrgForItem` (crear, seleccionar, renovar token, reintento tras Access Denied) y el guard de alta en `processItem`. Aceptación: `sigv4.test.mjs` cubre el orden y la ausencia de buzón/alta en ese modo.
+- [ ] Retirar o recuperar las cuentas de los buckets borrados por error: `prisma-mods-5` está deshabilitada en el pool y `prisma-mods-1797583543` ya no pertenecía al pool; los nombres están en cuarentena de Tigris. Aceptación: cuentas sin bucket eliminadas del pool o buckets recreados y verificados por S3.
+- [ ] Eliminar la organización de prueba `prisma-vanta-mxw4y2t9`: `organizations delete` la rechaza porque contiene `prisma-vanta-test2-1797788942`, que `buckets list` no muestra. Aceptación: organización eliminada con la CLI.
