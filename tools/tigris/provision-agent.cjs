@@ -1863,7 +1863,10 @@ async function workerRequest(base, pathname, { token = "", method = "GET", body 
                 try { data = JSON.parse(text); } catch { data = {}; }
             }
             if (!response.ok) {
-                const error = new Error(`HTTP ${response.status}`);
+                // El detalle del Worker (motivo real del 409/500) no se pierde:
+                // viaja en la alerta y en el estado del item.
+                const detail = safeText(String(data?.message || data?.error || "")).slice(0, 140);
+                const error = new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
                 error.status = response.status;
                 error.data = data;
                 throw error;
@@ -5645,6 +5648,14 @@ async function cliEnsureOrgToken(itemId, state, proxy, orgName) {
     await cliDeviceLogin(itemId, state, proxy);
 }
 
+// El Worker admite un solo item por email: la cuenta de una organización usa
+// una variante +etiqueta de la identidad para no chocar con la cuenta original.
+function orgAccountEmail(poolIndex) {
+    const at = IDENTITY_EMAIL.lastIndexOf("@");
+    if (at <= 0) return IDENTITY_EMAIL;
+    return `${IDENTITY_EMAIL.slice(0, at)}+prisma-${Number(poolIndex) || 0}@${IDENTITY_EMAIL.slice(at + 1)}`;
+}
+
 // La key se crea con permisos por bucket y sin operaciones por defecto. El
 // secreto se escribe en un dotenv local y se lee aquí; nunca se imprime.
 async function cliProvisionBucket(itemId, bucket, poolIndex, state) {
@@ -6199,7 +6210,7 @@ async function processItem(base, token, item, warmed = null, opts = {}) {
             await ensureAccessKey(page, org, item.bucket, item.poolIndex, item.id, state);
         }
         const completeBody = {
-            email: state.email,
+            email: ORG_PER_ITEM ? orgAccountEmail(item.poolIndex) : state.email,
             password: state.password,
             accessKeyId: state.accessKeyId,
             secretAccessKey: state.secretAccessKey
