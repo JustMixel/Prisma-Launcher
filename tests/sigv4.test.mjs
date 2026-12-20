@@ -2262,6 +2262,24 @@ record("backend CLI crea bucket y key sin sesión de consola en el browser",
     !cliProvisionSource.includes("loginConsole(") &&
     !cliProvisionSource.includes("/to_"));
 
+const cliOrgSource = agentSource.slice(
+    agentSource.indexOf("async function cliOrgForItem("),
+    agentSource.indexOf("async function cliProvisionBucket(")
+);
+
+record("modo organización por item crea, selecciona y renueva la sesión antes del bucket",
+    agentSource.includes("PROVISION_ORG_PER_ITEM") &&
+    agentSource.includes("PROVISION_CLI_SHARED_HOME") &&
+    agentSource.includes("PROVISION_IDENTITY_EMAIL") &&
+    cliOrgSource.includes('["organizations", "create", orgName]') &&
+    cliOrgSource.includes('["organizations", "select", orgName]') &&
+    cliOrgSource.indexOf('["organizations", "create", orgName]') < cliOrgSource.indexOf('["organizations", "select", orgName]') &&
+    cliOrgSource.indexOf('["organizations", "select", orgName]') < cliOrgSource.lastIndexOf("await cliDeviceLogin(itemId, state, proxy);") &&
+    // El token en caché puede pertenecer a otra organización: se renueva y se reintenta.
+    (cliOrgSource.match(/await cliDeviceLogin\(itemId, state, proxy\);/g) || []).length >= 2 &&
+    agentSource.includes("if (ORG_PER_ITEM) {") &&
+    agentSource.includes('if (ORG_PER_ITEM || state.stage !== "verify") return;'));
+
 if (failed) {
     process.exitCode = 1;
 }
