@@ -76,10 +76,6 @@
 - [ ] Una salida de red por organización y jitter temporal entre orgs (hoy todas por la misma salida y en ráfaga). Aceptación: sin dos orgs por IP ni por /64; intervalos aleatorios.
 - [ ] Reducir a un login de device flow por organización (explorar refresh token con `organization`). Aceptación: sin segundo device flow por org.
 
-## 15. Respaldo del pool (21/12)
-
-- [ ] Restauración del pool desde el export: el export diario ya está programado (`Prisma Pool Export`, 04:00, registrado con `tools/tigris/ops/register-pool-export.ps1`; corrida manual verificada con 103 activas y 103 credenciales), pero falta probar una restauración desde `%APPDATA%\.prisma\pool-exports\pool-latest.json` sobre D1 limpio. Aceptación: al menos una cuenta restaurada con su key operativa.
-
 ## 16. Herramientas del aprovisionamiento (21/12)
 
 - [ ] Instalar `@tigrisdata/cli` en una ruta estable: hoy vive en `F:\Games\Zelda Remake\Triforce\Temp\opencode\tigris-cli-full` y el supervisor la referencia ahí. Evidencia: `tools/tigris/ops/provision-supervisor.ps1`. Aceptación: el supervisor corre igual después de borrar el directorio temporal.
