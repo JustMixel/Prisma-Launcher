@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     clearProvisionHistory,
+    getStorageToken,
     loginStorage,
     patchProvisionConfig,
     provisionStatus,
@@ -66,6 +67,11 @@ export function claimIsLive(item, nowMs = Date.now()) {
     if (Number.isFinite(lease)) return nowMs < lease + STUCK_LEASE_GRACE_MS;
     const claimed = Date.parse(item.claimedAt || "");
     return Number.isFinite(claimed) && nowMs - claimed < REVIVE_CLAIM_ACTIVE_MS;
+}
+
+/** Un 401 significa sesión vencida: se vuelve a la vista de login. */
+function isSessionExpired(error) {
+    return Number(error?.status) === 401;
 }
 
 export const EMPTY_CONFIG = {
@@ -171,6 +177,15 @@ export default function PrismaStorageManager({
         return () => { cancelled = true; };
     }, []);
 
+    // Cualquier llamada al Worker que reciba 401 descarta el token y avisa acá:
+    // sin esto el panel seguía mostrando la interfaz con la sesión muerta y el
+    // login nunca reaparecía.
+    useEffect(() => {
+        const onExpired = () => setStorageUser(null);
+        window.addEventListener("prisma-storage-session-expired", onExpired);
+        return () => window.removeEventListener("prisma-storage-session-expired", onExpired);
+    }, []);
+
     async function handleStorageLogin(event) {
         event.preventDefault();
         if (loginBusy || !loginForm.username.trim() || !loginForm.password) {
@@ -191,17 +206,22 @@ export default function PrismaStorageManager({
     }
 
     useEffect(() => {
+        if (!storageUser) return undefined;
         let cancelled = false;
         setBusy(true);
         load()
             .catch((loadError) => {
-                if (!cancelled) setError(loadError.message);
+                if (cancelled) return;
+                setError(loadError.message);
+                // La sesión venció: se limpia el usuario para que reaparezca el
+                // formulario de login en vez de quedar atrapado en 401.
+                if (isSessionExpired(loadError)) setStorageUser(null);
             })
             .finally(() => {
                 if (!cancelled) setBusy(false);
             });
         return () => { cancelled = true; };
-    }, [load]);
+    }, [load, storageUser]);
 
     useEffect(() => {
         let cancelled = false;
@@ -220,7 +240,7 @@ export default function PrismaStorageManager({
         () => load({ syncConfig: false, notify: false }),
         [load]
     );
-    useStorageWatch(pollHistory, { intervalMs: 4000, immediate: false });
+    useStorageWatch(pollHistory, { intervalMs: 4000, immediate: false, enabled: Boolean(storageUser) });
 
     // La barra de rate limit muestra una cuenta regresiva: sin este tick sólo
     // se refrescaría con el sondeo del historial cada 2 s.
@@ -231,7 +251,7 @@ export default function PrismaStorageManager({
     }, [rateLimit?.until]);
 
     useEffect(() => {
-        if (!provisionAgentAvailable()) return undefined;
+        if (!provisionAgentAvailable() || !storageUser) return undefined;
         let cancelled = false;
         async function tick() {
             if (cancelled || reviveLockRef.current) return;
@@ -271,7 +291,9 @@ export default function PrismaStorageManager({
                 // Modo seguro: no auto-spawnear loops; el operador decide.
                 setNotice(t("storage.pendingNoAgent"));
             } catch (reviveError) {
-                if (!cancelled) setError(reviveError.message);
+                if (cancelled) return;
+                setError(reviveError.message);
+                if (isSessionExpired(reviveError)) setStorageUser(null);
             } finally {
                 reviveLockRef.current = false;
             }
@@ -281,7 +303,7 @@ export default function PrismaStorageManager({
             cancelled = true;
             clearInterval(timer);
         };
-    }, [load]);
+    }, [load, storageUser]);
 
     useEffect(() => {
         if (!contextMenu) return undefined;
@@ -538,6 +560,45 @@ export default function PrismaStorageManager({
     const rateLimitActive = Boolean(rateLimit) &&
         (!rateLimit.until || rateLimit.until > rateLimitClock);
 
+    // Sin usuario y token vigentes sólo se ofrece el login: el resto del panel
+    // necesita sesión y mostraría errores de API en cada sección.
+    const signedIn = Boolean(storageUser) && Boolean(getStorageToken());
+    if (!signedIn) {
+        return (
+            <div className={styles["section"]}>
+                <h3 className={styles["sectionTitle"]}>{t("storage.title")}</h3>
+                <p className={styles["hint"]}>{t("storage.hint")}</p>
+                <form onSubmit={handleStorageLogin}>
+                    <div className={styles["buttonRow"]}>
+                        <label className={styles["field"]}>
+                            {t("account.username")}
+                            <input
+                                className={styles["input"]}
+                                value={loginForm.username}
+                                onChange={(event) => setLoginForm((previous) => ({ ...previous, username: event.target.value }))}
+                                autoComplete="username"
+                            />
+                        </label>
+                        <label className={styles["field"]}>
+                            {t("account.password")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={loginForm.password}
+                                onChange={(event) => setLoginForm((previous) => ({ ...previous, password: event.target.value }))}
+                                autoComplete="current-password"
+                            />
+                        </label>
+                        <button type="submit" className={styles["btn"]} disabled={loginBusy || !loginForm.password}>
+                            {loginBusy ? t("account.connecting") : t("account.signIn")}
+                        </button>
+                    </div>
+                </form>
+                {error && <p className={styles["error"]}>{error}</p>}
+            </div>
+        );
+    }
+
     return (
         <div className={styles["section"]}>
             {proxyStop && (
@@ -578,35 +639,6 @@ export default function PrismaStorageManager({
             <p className={styles["hint"]}>
                 {t("storage.hint")}
             </p>
-
-            {!storageUser && (
-                <form onSubmit={handleStorageLogin}>
-                    <div className={styles["buttonRow"]}>
-                        <label className={styles["field"]}>
-                            {t("account.username")}
-                            <input
-                                className={styles["input"]}
-                                value={loginForm.username}
-                                onChange={(event) => setLoginForm((previous) => ({ ...previous, username: event.target.value }))}
-                                autoComplete="username"
-                            />
-                        </label>
-                        <label className={styles["field"]}>
-                            {t("account.password")}
-                            <input
-                                className={styles["input"]}
-                                type="password"
-                                value={loginForm.password}
-                                onChange={(event) => setLoginForm((previous) => ({ ...previous, password: event.target.value }))}
-                                autoComplete="current-password"
-                            />
-                        </label>
-                        <button type="submit" className={styles["btn"]} disabled={loginBusy || !loginForm.password}>
-                            {loginBusy ? t("account.connecting") : t("account.signIn")}
-                        </button>
-                    </div>
-                </form>
-            )}
 
             {error && <p className={styles["error"]}>{error}</p>}
             {notice && <p className={styles["notice"]}>{notice}</p>}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
     checkStorageUsage,
+    getStorageToken,
     provisionStatus,
     storageAccounts
 } from "../utils/fileserver/storageManager.js";
@@ -116,7 +117,9 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
 
     const refresh = useCallback(() => runLoad(), [runLoad]);
     const pollStats = useCallback(() => load().catch(() => {}), [load]);
-    useStorageWatch(pollStats, { enabled: tab === "stats", intervalMs: 4000, immediate: false });
+    // Sin token de storage no hay nada que sondear: el 401 sólo repetiría el
+    // banner cada 4 s. Al vencer la sesión el token se limpia y esto se apaga.
+    useStorageWatch(pollStats, { enabled: tab === "stats" && Boolean(getStorageToken()), intervalMs: 4000, immediate: false });
 
     // El formulario del Worker vive en el dashboard: cambiar de tab desmonta
     // el panel, pero no debe descartar lo que el usuario está editando.

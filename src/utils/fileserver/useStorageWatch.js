@@ -20,7 +20,9 @@ export function useStorageWatch(load, {
         const hasWindow = typeof window !== "undefined";
         let disposed = false;
         const pollMs = Math.max(500, Number(intervalMs) || 2000);
-        // Si el Worker responde 429, se frena el sondeo en vez de insistir.
+        // Si el Worker responde 429 (rate limit) o 401 (sesión vencida), se
+        // frena el sondeo en vez de insistir: el 401 ya descartó el token y la
+        // UI muestra el login.
         let backoffUntil = 0;
 
         async function run() {
@@ -31,7 +33,8 @@ export function useStorageWatch(load, {
             try {
                 await loadRef.current();
             } catch (error) {
-                if (Number(error?.status) === 429) {
+                const status = Number(error?.status);
+                if (status === 429 || status === 401) {
                     backoffUntil = Date.now() + Math.min(30000, pollMs * 5);
                 }
             }

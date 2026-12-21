@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLanguage } from "../hooks/useLanguage.js";
 import {
+    getStorageToken,
     provisionStatus,
     revealProvisionSecrets,
     revealStorageCredentials,
@@ -85,7 +86,8 @@ export default function PrismaBucketsManager({ onDataChanged = () => {} }) {
         () => load({ notify: false }),
         [load]
     );
-    useStorageWatch(pollBuckets, { intervalMs: 4000, immediate: false });
+    // Sin token de storage el sondeo sólo repetiría el 401 cada 4 s.
+    useStorageWatch(pollBuckets, { intervalMs: 4000, immediate: false, enabled: Boolean(getStorageToken()) });
 
     async function refresh() {
         setBusy(true);

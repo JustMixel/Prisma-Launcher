@@ -106,6 +106,14 @@ export async function storageRequest(path, {
         }
     }
     if (!response.ok) {
+        // Un 401 con token significa que la sesión venció: se descarta para que
+        // la UI vuelva al login en vez de seguir sondeando con un token muerto.
+        if (response.status === 401 && auth && token) {
+            clearStorageToken();
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("prisma-storage-session-expired"));
+            }
+        }
         // La ruta y el estado viajan en el mensaje: el banner de la UI dice
         // exactamente qué llamada falló, no sólo el texto del servidor.
         fail(`${path} (HTTP ${response.status}): ${String(data.message || `El backend respondió HTTP ${response.status}.`)}`, response.status);

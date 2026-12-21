@@ -19,6 +19,7 @@ import { useLanguage } from "./hooks/useLanguage.js";
 import { consumeReturnToConnection } from "./utils/serverConnection.js";
 import CustomFileDialog, { IMAGE_FILTERS } from "./components/CustomFileDialog.jsx";
 const PrismaDashboardManager = lazy(() => import("./components/PrismaDashboardManager.jsx"));
+import StorageSessionGate from "./components/StorageSessionGate.jsx";
 import FirstRunSetup from "./components/FirstRunSetup.jsx";
 import TermsOfService from "./components/TermsOfService.jsx";
 import { SETTINGS_KEYS, TABS, readSetting, writeSetting } from "./utils/settings.js";
@@ -668,12 +669,14 @@ function AppContent({ userName, onNameChange })
         />
       )}
       {activeTab === "dashboard" && dashboardUser && (
-        <PrismaDashboardManager
-          role={activeRole}
-          fsUser={dashboardUser}
-          session={session}
-          onClose={() => setActiveTab("home")}
-        />
+        <StorageSessionGate>
+          <PrismaDashboardManager
+            role={activeRole}
+            fsUser={dashboardUser}
+            session={session}
+            onClose={() => setActiveTab("home")}
+          />
+        </StorageSessionGate>
       )}
       </Suspense>
       </ErrorBoundary>
