@@ -8,6 +8,8 @@ import testCrop from "../assets/placeholders/generic-landscape.svg";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
+import AuthBackdrop from "./pcn/AuthBackdrop.jsx";
+import VersionInput from "./VersionInput.jsx";
 import WorldTimesPanel from "./WorldTimesPanel.jsx";
 import ContextMenu from "./ContextMenu.jsx";
 import UpdateMod from "./UpdateMod/UpdateMod.jsx";
@@ -1459,6 +1461,12 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                 : t("creator.invalidReleaseDate"));
             return;
         }
+        // La fecha programada no puede estar en el pasado: se compara el
+        // instante real, así vale igual para año, mes, semana, día u hora.
+        if (scheduled && release.instant <= Date.now()) {
+            setError(t("common.scheduledInPast"));
+            return;
+        }
 
         // Subida real (§224, misma regla que Actualizar Mod): si se eligió un
         // paquete, se sube al fileserver antes de guardar y la «Descarga
@@ -1576,6 +1584,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
         setSaving(true);
         setError("");
+
+        // Guard check: una versión programada no puede nacer en el pasado
+        // (hora, día, semana, mes o año), se compara el instante ingresado.
+        if (formData.releaseDate && Date.parse(formData.releaseDate) <= Date.now()) {
+            setError(t("common.scheduledInPast"));
+            setSaving(false);
+            return;
+        }
 
         const existingAssets = project.assets || {};
         // Upload real (§224): el paquete local elegido se sube primero
@@ -1855,7 +1871,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
     if (!session) {
         return (
-            <div className={styles["creator"]}>
+            <div className={`${styles["creator"]} ${styles["authView"]}`}>
+                <AuthBackdrop />
                 <div className={styles["login-panel"]}>
                     <h1 className={styles["title"]}>PRISMA CREATOR NETWORK</h1>
                     <p className={styles["subtitle"]}>
@@ -2349,7 +2366,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
                     <label className={styles["label"]}>
                         {t("creator.versionLabel")}
-                        <input className={styles["input"]} type="text" name="version" value={form.version} onChange={handleFormChange} placeholder="0.1.0" />
+                        <VersionInput value={form.version} onChange={(version) => setForm((previous) => ({ ...previous, version }))} />
                     </label>
 
                     <label className={styles["label"]}>
@@ -2388,6 +2405,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     className={styles["input"]}
                                     type="datetime-local"
                                     name="releaseDate"
+                                    min={nowLocalInput()}
                                     value={form.releaseDate}
                                     onChange={handleFormChange}
                                 />

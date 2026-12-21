@@ -6,19 +6,13 @@
 import { useEffect, useState } from "react";
 import {
     getStorageToken,
-    loginStorage,
     storageSession
 } from "../utils/fileserver/storageManager.js";
-import { useLanguage } from "../hooks/useLanguage.js";
-import styles from "./PrismaDashboard.module.css";
+import StorageLoginForm from "./StorageLoginForm.jsx";
 
 export default function StorageSessionGate({ children }) {
-    const { t } = useLanguage();
     const [user, setUser] = useState(null);
     const [checking, setChecking] = useState(() => Boolean(getStorageToken()));
-    const [form, setForm] = useState({ username: "founder", password: "" });
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState("");
 
     // Un 401 en cualquier llamada descarta el token y avisa: se vuelve al login.
     useEffect(() => {
@@ -41,57 +35,8 @@ export default function StorageSessionGate({ children }) {
         return () => { cancelled = true; };
     }, []);
 
-    async function submit(event) {
-        event.preventDefault();
-        if (busy || !form.password || !form.username.trim()) return;
-        setBusy(true);
-        setError("");
-        try {
-            const logged = await loginStorage({ username: form.username.trim(), password: form.password });
-            setUser(logged || { username: form.username.trim() });
-            setForm((previous) => ({ ...previous, password: "" }));
-        } catch (loginError) {
-            setError(loginError.message);
-        } finally {
-            setBusy(false);
-        }
-    }
-
     // Mientras se valida el token guardado no se muestra ni login ni módulo.
     if (checking) return null;
     if (user && getStorageToken()) return children;
-
-    return (
-        <div className={styles["section"]}>
-            <h3 className={styles["sectionTitle"]}>{t("storage.title")}</h3>
-            <p className={styles["hint"]}>{t("storage.hint")}</p>
-            <form onSubmit={submit}>
-                <div className={styles["buttonRow"]}>
-                    <label className={styles["field"]}>
-                        {t("account.username")}
-                        <input
-                            className={styles["input"]}
-                            value={form.username}
-                            onChange={(event) => setForm((previous) => ({ ...previous, username: event.target.value }))}
-                            autoComplete="username"
-                        />
-                    </label>
-                    <label className={styles["field"]}>
-                        {t("account.password")}
-                        <input
-                            className={styles["input"]}
-                            type="password"
-                            value={form.password}
-                            onChange={(event) => setForm((previous) => ({ ...previous, password: event.target.value }))}
-                            autoComplete="current-password"
-                        />
-                    </label>
-                    <button type="submit" className={styles["btn"]} disabled={busy || !form.password}>
-                        {busy ? t("account.connecting") : t("account.signIn")}
-                    </button>
-                </div>
-            </form>
-            {error && <p className={styles["error"]}>{error}</p>}
-        </div>
-    );
+    return <StorageLoginForm onLoggedIn={setUser} />;
 }

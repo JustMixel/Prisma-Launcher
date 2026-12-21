@@ -191,31 +191,47 @@ export async function storageHealth() {
 }
 
 export async function storageCapacity() {
-    return storageRequest("/api/storage/capacity");
+    return retryUnavailable(() => storageRequest("/api/storage/capacity"));
+}
+
+// El plan gratuito del Worker puede exceder su límite de CPU y responder 503
+// de forma intermitente: la misma llamada suele funcionar al reintentar.
+async function retryUnavailable(run, { attempts = 4, baseDelayMs = 1500 } = {}) {
+    let lastError = null;
+    for (let attempt = 1; attempt <= attempts; attempt++) {
+        try {
+            return await run();
+        } catch (error) {
+            lastError = error;
+            if (Number(error?.status) !== 503 || attempt === attempts) throw error;
+            await new Promise((resolve) => setTimeout(resolve, baseDelayMs * attempt));
+        }
+    }
+    throw lastError;
 }
 
 export async function initiateUpload(payload, { signal = null } = {}) {
-    return storageRequest("/api/uploads/initiate", {
+    return retryUnavailable(() => storageRequest("/api/uploads/initiate", {
         method: "POST",
         body: payload,
         signal
-    });
+    }));
 }
 
 export async function initiateDistributedUpload(payload, { signal = null } = {}) {
-    return storageRequest("/api/uploads/distributed/initiate", {
+    return retryUnavailable(() => storageRequest("/api/uploads/distributed/initiate", {
         method: "POST",
         body: payload,
         signal
-    });
+    }));
 }
 
 export async function finalizeDistributedUpload(publicId, { signal = null } = {}) {
-    return storageRequest(`/api/uploads/distributed/${encodeURIComponent(publicId)}/finalize`, {
+    return retryUnavailable(() => storageRequest(`/api/uploads/distributed/${encodeURIComponent(publicId)}/finalize`, {
         method: "POST",
         body: {},
         signal
-    });
+    }));
 }
 
 export async function cancelDistributedUpload(publicId) {
@@ -226,19 +242,36 @@ export async function cancelDistributedUpload(publicId) {
 }
 
 export async function signUploadParts(uploadId, parts, { signal = null } = {}) {
-    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/sign-parts`, {
+    return retryUnavailable(() => storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/sign-parts`, {
         method: "POST",
         body: { parts },
         signal
-    });
+    }));
 }
 
 export async function completeUpload(uploadId, payload, { signal = null } = {}) {
-    return storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/complete`, {
-        method: "POST",
-        body: payload,
-        signal
-    });
+    try {
+        return await retryUnavailable(() => storageRequest(`/api/uploads/${encodeURIComponent(uploadId)}/complete`, {
+            method: "POST",
+            body: payload,
+            signal
+        }));
+    } catch (error) {
+        // Un reintento puede encontrar la subida ya cerrada (409): el estado
+        // remoto manda y si completó, se devuelve el resultado del status.
+        if (Number(error?.status) === 409) {
+            const status = await uploadStatus(uploadId).catch(() => null);
+            if (status?.status === "completed") {
+                return {
+                    publicId: status.publicId,
+                    downloadUrl: status.downloadUrl,
+                    sizeBytes: status.sizeBytes,
+                    integrity: "verified-by-status"
+                };
+            }
+        }
+        throw error;
+    }
 }
 
 export async function abortUpload(uploadId) {

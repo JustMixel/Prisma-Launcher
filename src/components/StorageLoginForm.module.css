@@ -1,0 +1,106 @@
+/* Login del Worker con estética PlayStation: fondo oscuro con brillo suave,
+   dos cajas centradas y botón ancho debajo. */
+
+.backdrop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 320px;
+    padding: 48px 24px;
+    /* El fondo del usuario ya está pintado detrás por App.jsx: un velo al 70 %
+       lo deja visible al 30 % sin duplicar la lógica de imagen/gradiente/color. */
+    background: rgba(6, 6, 8, 0.7);
+}
+
+.brand {
+    font-size: 13px;
+    letter-spacing: 0.42em;
+    text-indent: 0.42em;
+    color: var(--c-gris-14, #d0d0d0);
+    font-weight: 600;
+}
+
+.caption {
+    margin-bottom: 22px;
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+    text-transform: uppercase;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.box {
+    width: min(360px, 100%);
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(8, 12, 18, 0.9);
+    color: var(--c-gris-16, #f0f0f0);
+    font-size: 15px;
+    font-family: inherit;
+    caret-color: var(--accent, #d9cd00);
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.box::placeholder {
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.box:hover {
+    border-color: rgba(255, 255, 255, 0.32);
+}
+
+.box:focus {
+    border-color: var(--accent, #d9cd00);
+    background: rgba(10, 16, 24, 0.96);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #d9cd00) 26%, transparent);
+}
+
+.submit {
+    width: min(360px, 100%);
+    margin-top: 8px;
+    padding: 12px 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.submit:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.5);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08));
+}
+
+.submit:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.submit:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.error {
+    max-width: 360px;
+    margin-top: 14px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--c-red-2, #e07878);
+}

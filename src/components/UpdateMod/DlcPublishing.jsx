@@ -8,6 +8,7 @@ import {
     resolveDlcStatus
 } from "../../utils/dlc.js";
 import { formatTimeLeft } from "../../utils/mediaPublishing.js";
+import { localDateTimeInput } from "../../utils/timezones.js";
 import { ARCHIVE_EXTENSIONS, isArchivePath } from "../../utils/archiveFiles.js";
 import { shrinkImageDataUrl } from "../../utils/imageResize.js";
 import DlcView from "../DlcView.jsx";
@@ -418,6 +419,12 @@ function DlcPublishing({
 
         const items = buildSaveItems("img");
 
+        // Guard check: una fecha programada en el pasado no se guarda, con la
+        // precisión que sea (hora, día, semana, mes o año).
+        if (releaseMode === "scheduled" && releaseDate && Date.parse(releaseDate) <= Date.now()) {
+            setError(t("common.scheduledInPast"));
+            return;
+        }
         const releaseAt = releaseMode === "scheduled" && releaseDate
             ? new Date(releaseDate).toISOString()
             : new Date().toISOString();
@@ -608,6 +615,7 @@ function DlcPublishing({
                         <input
                             className={styles["input"]}
                             type="datetime-local"
+                            min={localDateTimeInput()}
                             value={releaseDate}
                             onChange={(event) => setReleaseDate(event.target.value)}
                         />

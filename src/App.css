@@ -273,6 +273,7 @@ select:disabled {
 }
 
 .creator-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,6 +358,16 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     font-size: 12px;
     font-weight: 700;
     color: var(--c-gris-17, #ffffff);
+}
+
+/* En el botón de PCN el contador queda medio afuera y no participa del
+   layout: el botón conserva su tamaño, su texto y su borde intactos. */
+.creator-btn .download-badge {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    margin-left: 0;
+    box-shadow: 0 0 0 2px var(--c-gris-1, #080807);
 }
 
 /*------ TESTING ------*/

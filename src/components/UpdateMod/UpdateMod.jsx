@@ -12,9 +12,11 @@ import {
     validateHoverMusic
 } from "../../utils/hoverMusic.js";
 import { isDuplicateVersion, normalizeVersionEntry } from "../../utils/versionHistory.js";
+import { localDateTimeInput } from "../../utils/timezones.js";
 import { boundedImageDataUrl } from "../../utils/imageResize.js";
 import VersionHistory from "./VersionHistory.jsx";
 import DlcPublishing from "./DlcPublishing.jsx";
+import VersionInput from "../VersionInput.jsx";
 import { useLanguage } from "../../hooks/useLanguage.js";
 import styles from "./UpdateMod.module.css";
 
@@ -458,6 +460,11 @@ function UpdateMod({
             setAssetError(t("updateMod.mediaTargetMissing"));
             return;
         }
+        // Guard check: la fecha programada de la multimedia debe ser futura.
+        if (mediaReleaseMode === "scheduled" && Date.parse(mediaReleaseDate || "") <= Date.now()) {
+            setAssetError(t("common.scheduledInPast"));
+            return;
+        }
         setMediaBusy(true);
         setMediaNotice("");
         try {
@@ -679,9 +686,15 @@ function UpdateMod({
             return;
         }
 
-        const scheduled = form.releaseMode === "scheduled" ? new Date(form.releaseDate) : null;
-        const releaseDate = scheduled && !Number.isNaN(scheduled.getTime())
-            ? scheduled.toISOString()
+        // Guard check: la fecha programada debe ser futura (hora, día, semana,
+        // mes o año); una fecha inválida tampoco se acepta.
+        const scheduledInput = form.releaseMode === "scheduled" ? new Date(form.releaseDate) : null;
+        if (scheduledInput && (Number.isNaN(scheduledInput.getTime()) || scheduledInput.getTime() <= Date.now())) {
+            setAssetError(t("common.scheduledInPast"));
+            return;
+        }
+        const releaseDate = scheduledInput
+            ? scheduledInput.toISOString()
             : new Date().toISOString();
 
         try {
@@ -865,13 +878,10 @@ function UpdateMod({
 
                             <div className={styles["field"]}>
                                 <label className={styles["label"]} htmlFor="update-version">{t("updateMod.versionNumber")}</label>
-                                <input
-                                    className={styles["input"]}
+                                <VersionInput
                                     id="update-version"
-                                    type="text"
                                     value={form.version}
-                                    onChange={(event) => updateField("version", event.target.value)}
-                                    placeholder="1.2.0"
+                                    onChange={(version) => updateField("version", version)}
                                 />
                             </div>
 
@@ -997,6 +1007,7 @@ function UpdateMod({
                                             className={styles["input"]}
                                             id="update-release-date"
                                             type="datetime-local"
+                                            min={localDateTimeInput()}
                                             value={form.releaseDate}
                                             onChange={(event) => updateField("releaseDate", event.target.value)}
                                         />
@@ -1432,6 +1443,7 @@ function UpdateMod({
                                                 id="update-media-date"
                                                 className={styles["input"]}
                                                 type="datetime-local"
+                                                min={localDateTimeInput()}
                                                 value={mediaReleaseDate}
                                                 onChange={(event) => setMediaReleaseDate(event.target.value)}
                                             />

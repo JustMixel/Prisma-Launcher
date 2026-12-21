@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
     clearProvisionHistory,
     getStorageToken,
-    loginStorage,
     patchProvisionConfig,
     provisionStatus,
     reviveProvisionAgent,
@@ -32,6 +31,7 @@ import { detectProxyPoolStop } from "../utils/fileserver/provisionErrors.js";
 import { notifyStorageChange } from "../utils/fileserver/storageEvents.js";
 import { useStorageWatch } from "../utils/fileserver/useStorageWatch.js";
 import { useLanguage } from "../hooks/useLanguage.js";
+import StorageLoginForm from "./StorageLoginForm.jsx";
 import styles from "./PrismaDashboard.module.css";
 
 export const REVIVE_TICK_MS = 10000;
@@ -129,8 +129,6 @@ export default function PrismaStorageManager({
     const [agentAvailable] = useState(() => provisionAgentAvailable());
     // Sesión del storage: sin token no se puede administrar el pool.
     const [storageUser, setStorageUser] = useState(null);
-    const [loginForm, setLoginForm] = useState({ username: "founder", password: "" });
-    const [loginBusy, setLoginBusy] = useState(false);
     const runningRef = useRef(false);
     const reviveLockRef = useRef(false);
     const lastReviveRef = useRef(0);
@@ -177,33 +175,12 @@ export default function PrismaStorageManager({
         return () => { cancelled = true; };
     }, []);
 
-    // Cualquier llamada al Worker que reciba 401 descarta el token y avisa acá:
-    // sin esto el panel seguía mostrando la interfaz con la sesión muerta y el
-    // login nunca reaparecía.
+    // Un 401 en cualquier llamada descarta el token y avisa: se vuelve al login.
     useEffect(() => {
         const onExpired = () => setStorageUser(null);
         window.addEventListener("prisma-storage-session-expired", onExpired);
         return () => window.removeEventListener("prisma-storage-session-expired", onExpired);
     }, []);
-
-    async function handleStorageLogin(event) {
-        event.preventDefault();
-        if (loginBusy || !loginForm.username.trim() || !loginForm.password) {
-            return;
-        }
-        setLoginBusy(true);
-        setError("");
-        try {
-            const user = await loginStorage({ username: loginForm.username.trim(), password: loginForm.password });
-            setStorageUser(user || { username: loginForm.username.trim() });
-            setLoginForm((previous) => ({ ...previous, password: "" }));
-            await load();
-        } catch (loginError) {
-            setError(loginError.message);
-        } finally {
-            setLoginBusy(false);
-        }
-    }
 
     useEffect(() => {
         if (!storageUser) return undefined;
@@ -564,39 +541,7 @@ export default function PrismaStorageManager({
     // necesita sesión y mostraría errores de API en cada sección.
     const signedIn = Boolean(storageUser) && Boolean(getStorageToken());
     if (!signedIn) {
-        return (
-            <div className={styles["section"]}>
-                <h3 className={styles["sectionTitle"]}>{t("storage.title")}</h3>
-                <p className={styles["hint"]}>{t("storage.hint")}</p>
-                <form onSubmit={handleStorageLogin}>
-                    <div className={styles["buttonRow"]}>
-                        <label className={styles["field"]}>
-                            {t("account.username")}
-                            <input
-                                className={styles["input"]}
-                                value={loginForm.username}
-                                onChange={(event) => setLoginForm((previous) => ({ ...previous, username: event.target.value }))}
-                                autoComplete="username"
-                            />
-                        </label>
-                        <label className={styles["field"]}>
-                            {t("account.password")}
-                            <input
-                                className={styles["input"]}
-                                type="password"
-                                value={loginForm.password}
-                                onChange={(event) => setLoginForm((previous) => ({ ...previous, password: event.target.value }))}
-                                autoComplete="current-password"
-                            />
-                        </label>
-                        <button type="submit" className={styles["btn"]} disabled={loginBusy || !loginForm.password}>
-                            {loginBusy ? t("account.connecting") : t("account.signIn")}
-                        </button>
-                    </div>
-                </form>
-                {error && <p className={styles["error"]}>{error}</p>}
-            </div>
-        );
+        return <StorageLoginForm onLoggedIn={setStorageUser} />;
     }
 
     return (

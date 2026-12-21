@@ -57,6 +57,32 @@ function loadStoredWindow(storageKey)
     }
 }
 
+// Posición compartida entre todos los diálogos: al abrir uno sin posición
+// propia aparece exactamente donde quedó el último que se movió.
+const GLOBAL_POSITION_KEY = "prisma-window-last-position";
+
+function loadGlobalPosition()
+{
+    try {
+        const parsed = JSON.parse(localStorage.getItem(GLOBAL_POSITION_KEY) || "null");
+        if (!parsed || !Number.isFinite(parsed.x) || !Number.isFinite(parsed.y)) {
+            return null;
+        }
+        return { x: parsed.x, y: parsed.y };
+    } catch {
+        return null;
+    }
+}
+
+function saveGlobalPosition(x, y)
+{
+    try {
+        localStorage.setItem(GLOBAL_POSITION_KEY, JSON.stringify({ x, y }));
+    } catch {
+        // almacenamiento no disponible: la próxima ventana arranca centrada
+    }
+}
+
 export function useFloatingWindow({ initialWidth = null, initialHeight = null, minWidth = 360, minHeight = 220, storageKey = null } = {})
 {
     const panelRef = useRef(null);
@@ -173,6 +199,12 @@ export function useFloatingWindow({ initialWidth = null, initialHeight = null, m
                 // almacenamiento no disponible: la ventana igual se mueve
             }
         }
+        // Todas las ventanas comparten la última posición absoluta: el próximo
+        // diálogo sin posición propia aparece exactamente donde quedó este.
+        if (panelRef.current) {
+            const rect = panelRef.current.getBoundingClientRect();
+            saveGlobalPosition(rect.left, rect.top);
+        }
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
         window.removeEventListener("pointermove", handlePointerMove);
@@ -180,29 +212,43 @@ export function useFloatingWindow({ initialWidth = null, initialHeight = null, m
         window.removeEventListener("pointercancel", handlePointerUp);
     }, [handlePointerMove]);
 
-    // Al montar, una posición recordada puede quedar fuera de una ventana
-    // más chica: se ajusta lo mínimo para seguir siendo visible.
+    // Al montar: si el diálogo no tiene posición propia, hereda la última
+    // posición usada por cualquier otro diálogo; después se ajusta lo mínimo
+    // para seguir siendo visible en la ventana actual.
     useEffect(() => {
-        if (!storageKey || !panelRef.current) {
+        if (!panelRef.current) {
             return;
         }
         const viewport = viewportSize();
         const rect = panelRef.current.getBoundingClientRect();
+        const baseLeft = rect.left - offsetRef.current.x;
+        const baseTop = rect.top - offsetRef.current.y;
+        const own = storageKey ? loadStoredWindow(storageKey) : null;
+        let left = rect.left;
+        let top = rect.top;
+        if (!own) {
+            const last = loadGlobalPosition();
+            if (last) {
+                left = last.x;
+                top = last.y;
+            }
+        }
         let dx = 0;
         let dy = 0;
-        if (rect.left < VIEWPORT_MARGIN) {
-            dx = VIEWPORT_MARGIN - rect.left;
-        } else if (rect.right > viewport.width - VIEWPORT_MARGIN) {
-            dx = (viewport.width - VIEWPORT_MARGIN) - rect.right;
+        if (left < VIEWPORT_MARGIN) {
+            dx = VIEWPORT_MARGIN - left;
+        } else if (left + rect.width > viewport.width - VIEWPORT_MARGIN) {
+            dx = (viewport.width - VIEWPORT_MARGIN) - (left + rect.width);
         }
-        if (rect.top < VIEWPORT_MARGIN) {
-            dy = VIEWPORT_MARGIN - rect.top;
-        } else if (rect.bottom < MIN_VISIBLE_Y) {
-            dy = MIN_VISIBLE_Y - rect.bottom;
+        if (top < VIEWPORT_MARGIN) {
+            dy = VIEWPORT_MARGIN - top;
+        } else if (top + rect.height < MIN_VISIBLE_Y) {
+            dy = MIN_VISIBLE_Y - (top + rect.height);
         }
-        if (dx !== 0 || dy !== 0) {
-            offsetRef.current = { x: offsetRef.current.x + dx, y: offsetRef.current.y + dy };
-            setOffset(offsetRef.current);
+        const next = { x: left + dx - baseLeft, y: top + dy - baseTop };
+        if (next.x !== offsetRef.current.x || next.y !== offsetRef.current.y) {
+            offsetRef.current = next;
+            setOffset(next);
         }
     }, [storageKey]);
 

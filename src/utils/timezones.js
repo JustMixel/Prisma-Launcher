@@ -1,5 +1,11 @@
 import { TIMEZONE_COUNTRIES } from "./timezoneCountries.js";
 
+// Valor "YYYY-MM-DDTHH:mm" en hora local, para el `min` de datetime-local.
+export function localDateTimeInput(date = new Date()) {
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+}
+
 // Zonas horarias IANA del sistema (Intl) con metadatos de país derivados de
 // la base IANA. Todo se calcula con Intl: reglas reales, DST y desplazamientos
 // de media hora o 45 minutos incluidos; nunca se guarda un offset fijo.
