@@ -1913,7 +1913,42 @@ function founderCredentials() {
     return { username: "", password: "" };
 }
 
+const WORKER_SESSION_FILE = () => path.join(STATE_DIR, "worker-session.json");
+
+function tokenExpiry(token) {
+    try {
+        const payload = JSON.parse(Buffer.from(String(token).split(".")[0], "base64url").toString("utf8"));
+        return Number(payload.exp || 0);
+    } catch {
+        return 0;
+    }
+}
+
+// El token dura 12 h: reusarlo evita repetir el PBKDF2 del login, que en el
+// plan gratuito a veces excede el límite de CPU del Worker (503 intermitente).
+function readWorkerSession(base) {
+    try {
+        const cached = readJson(WORKER_SESSION_FILE());
+        if (!cached || cached.base !== base || !cached.token) return "";
+        if (Number(cached.exp || 0) * 1000 < Date.now() + 5 * 60 * 1000) return "";
+        return cached.token;
+    } catch {
+        return "";
+    }
+}
+
+function saveWorkerSession(base, token) {
+    try {
+        fs.mkdirSync(STATE_DIR, { recursive: true });
+        fs.writeFileSync(WORKER_SESSION_FILE(), JSON.stringify({ base, token, exp: tokenExpiry(token) }), { mode: 0o600 });
+    } catch {
+        // Sin caché el próximo login simplemente se repite.
+    }
+}
+
 async function workerLogin(base) {
+    const cached = readWorkerSession(base);
+    if (cached) return cached;
     const founder = founderCredentials();
     if (!founder.username || !founder.password) {
         throw new StageError("auth", "el archivo local de Founder está incompleto");
@@ -1929,6 +1964,7 @@ async function workerLogin(base) {
                 body: { username: founder.username, password: founder.password }
             });
             if (!session.token) throw new StageError("auth", "el Worker no devolvió sesión");
+            saveWorkerSession(base, session.token);
             return session.token;
         } catch (error) {
             lastError = error;

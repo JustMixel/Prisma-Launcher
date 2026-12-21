@@ -37,7 +37,7 @@
 ## 6. Fileserver / Worker / provisión
 
 - [ ] Redesplegar el Worker con el código actual del repo y cerrar su producción: verificado en §225 (health 200 en workers.dev, secretos presentes por nombre, esquema D1 completo tras aplicar la migración 002 faltante en remoto), pero lo desplegado es la versión c695ae8b del 2026-12-05. Falta: `wrangler deploy` del árbol actual, dominio custom si se decide (hoy workers.dev) y rotación calendarizada de secretos (DATABASE_AUTH_SECRET no rota gratis: cifra las credenciales guardadas). Runbook en `docs/OPERACIONES_WORKER.md`.
-- [ ] Subida real end-to-end con una cuenta provisionada contra el Worker desplegado (upload + descarga firmada): la capacidad ya está verificada en datos reales (§225: 99 cuentas, máximo exactamente 5 GB y 0 sobre el tope; clamp en cliente y Worker), falta el upload efectivo de un paquete con una cuenta real.
+
 
 ## 7. Tauri y empaquetado de release
 
