@@ -130,12 +130,23 @@ export async function deleteStoredMod(publicId) {
 }
 
 export async function storageLogin({ username, password }) {
-    const data = await storageRequest("/api/auth/login", {
-        method: "POST",
-        auth: false,
-        body: { username, password }
-    });
-    if (!data.token) fail("El backend no devolvió una sesión válida.", 502);
+    // El login del Worker hace PBKDF2 y el plan gratuito a veces excede el
+    // límite de CPU (503 intermitente): se reintenta antes de rendirse.
+    let data = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            data = await storageRequest("/api/auth/login", {
+                method: "POST",
+                auth: false,
+                body: { username, password }
+            });
+            break;
+        } catch (error) {
+            if (Number(error?.status) !== 503 || attempt === 3) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+        }
+    }
+    if (!data?.token) fail("El backend no devolvió una sesión válida.", 502);
     setStorageToken(data.token);
     // La sesión de Fundador es la llave que permite cambiar de rol después.
     if (String(data.user?.role || "").toLowerCase() === "founder") setFounderToken(data.token);

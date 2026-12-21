@@ -1918,12 +1918,28 @@ async function workerLogin(base) {
     if (!founder.username || !founder.password) {
         throw new StageError("auth", "el archivo local de Founder está incompleto");
     }
-    const session = await workerRequest(base, "/api/auth/login", {
-        method: "POST",
-        body: { username: founder.username, password: founder.password }
-    });
-    if (!session.token) throw new StageError("auth", "el Worker no devolvió sesión");
-    return session.token;
+    // El plan gratuito del Worker limita la CPU (10 ms) y el PBKDF2 del login
+    // a veces lo excede: Cloudflare responde 503 "Exceeded CPU Limit" de forma
+    // intermitente. Reintentar con pausa evita falsos ceros en los conteos.
+    let lastError = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+            const session = await workerRequest(base, "/api/auth/login", {
+                method: "POST",
+                body: { username: founder.username, password: founder.password }
+            });
+            if (!session.token) throw new StageError("auth", "el Worker no devolvió sesión");
+            return session.token;
+        } catch (error) {
+            lastError = error;
+            const transient = Number(error?.status) === 503 ||
+                /exceeded cpu|1102|HTTP 503/i.test(String(error?.message || ""));
+            if (!transient || attempt === 3) throw error;
+            log("auth", `login del Worker falló (intento ${attempt}/3); reintento`);
+            await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+        }
+    }
+    throw lastError;
 }
 
 function stateFile(itemId) {
@@ -5603,8 +5619,12 @@ async function cliOrgForItem(item, state, proxy) {
     let orgName = String(state.orgName || "").trim();
     if (orgName) {
         const previous = orgName;
-        const selected = await cliRun(itemId, ["organizations", "select", previous]);
-        if (selected.code === 0) {
+        // `cliRun` lanza si el comando falla: la organización guardada puede
+        // pertenecer a otra identidad o haber quedado inaccesible (token
+        // demasiado grande), así que un fallo de selección lleva a crear otra.
+        const selectPrevious = await cliRun(itemId, ["organizations", "select", previous])
+            .then(() => true, () => false);
+        if (selectPrevious) {
             log("org", `organización ${previous} reutilizada del intento anterior`);
             await cliEnsureOrgToken(itemId, state, proxy, previous);
             return previous;
