@@ -22,6 +22,9 @@ async function sendMail({ to, subject, text }) {
         });
         await transporter.sendMail({
             from: process.env.MAIL_FROM || 'Prisma Creator Network <no-reply@prisma.local>',
+            // Un no-reply puede llevar Reply-To: si el usuario responde pidiendo
+            // ayuda, el mensaje cae en el buzón de soporte en vez de perderse.
+            replyTo: process.env.MAIL_REPLY_TO || undefined,
             to,
             subject,
             text
