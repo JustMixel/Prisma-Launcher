@@ -75,3 +75,7 @@
 - [ ] Nombres neutros sin prefijo compartido en organización y key, y prefijo de bucket por lote o identidad. Aceptación: ningún nombre derivable de otro recurso.
 - [ ] Una salida de red por organización y jitter temporal entre orgs (hoy todas por la misma salida y en ráfaga). Aceptación: sin dos orgs por IP ni por /64; intervalos aleatorios.
 - [ ] Reducir a un login de device flow por organización (explorar refresh token con `organization`). Aceptación: sin segundo device flow por org.
+
+## 15. Respaldo del pool (21/12)
+
+- [ ] Programar el export del pool: `tools/tigris/export-pool.cjs` funciona a mano (verificado: 76 cuentas, 75 con credenciales), pero falta dejarlo como tarea programada y probar una restauración desde el JSON exportado sobre D1 limpio. Aceptación: export automático diario y restauración verificada de al menos una cuenta con su key.
