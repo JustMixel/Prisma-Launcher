@@ -1864,8 +1864,35 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         }
     }
 
+    function renderLogoutConfirm() {
+        if (!logoutConfirm) return null;
+        return (
+            <div className={styles["confirm-overlay"]} onClick={() => setLogoutConfirm(false)}>
+                <div
+                    className={styles["confirm-panel"]}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="logout-confirm-title"
+                    onClick={(event) => event.stopPropagation()}
+                >
+                    <h2 id="logout-confirm-title" className={styles["confirm-title"]}>{t("common.signOut")}</h2>
+                    <p className={styles["confirm-text"]}>{t("creator.logoutConfirmText")}</p>
+                    <div className={styles["confirm-actions"]}>
+                        <button type="button" className={styles["cancel-btn"]} onClick={() => setLogoutConfirm(false)}>
+                            {t("common.cancel")}
+                        </button>
+                        <button type="button" className={styles["submit-btn"]} onClick={() => { setLogoutConfirm(false); handleLogout(); }}>
+                            {t("common.signOut")}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     function renderWelcomeBar() {
         return (
+            <>
             <header className={styles["welcome-bar"]}>
                 <button type="button" className={styles["back-btn"]} onClick={handleBack} aria-label={t("common.backTitle")} title={t("common.backTitle")}>
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1918,6 +1945,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     </button>
                 </div>
             </header>
+            {renderLogoutConfirm()}
+            </>
         );
     }
 
@@ -2301,9 +2330,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     isTesting={testingProjects.length > 0}
                     creatorSince={creatorSinceTime === null ? null : new Date(creatorSinceTime).toISOString()}
                     onBack={() => { reload(); setView(accountReturnView); }}
-                    onLogout={handleLogout}
+                    onLogout={() => setLogoutConfirm(true)}
                     onEditProfile={() => { setProfileId(session?.id ?? null); setView("profileEdit"); }}
                 />
+                {renderLogoutConfirm()}
             </div>
         );
     }
@@ -2362,10 +2392,11 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             </button>
                         </>
                     )}
-                    <button type="button" className={styles["retry-btn"]} onClick={handleLogout}>
+                    <button type="button" className={styles["retry-btn"]} onClick={() => setLogoutConfirm(true)}>
                         {t("common.signOut")}
                     </button>
                 </div>
+                {renderLogoutConfirm()}
             </div>
         );
     }
@@ -3160,29 +3191,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     onClick={confirmVisibilityChange}
                                 >
                                     {actionBusy ? t("creator.saving") : t("creator.yesChange")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {logoutConfirm && (
-                    <div className={styles["confirm-overlay"]} onClick={() => setLogoutConfirm(false)}>
-                        <div
-                            className={styles["confirm-panel"]}
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="logout-confirm-title"
-                            onClick={(event) => event.stopPropagation()}
-                        >
-                            <h2 id="logout-confirm-title" className={styles["confirm-title"]}>{t("common.signOut")}</h2>
-                            <p className={styles["confirm-text"]}>{t("creator.logoutConfirmText")}</p>
-                            <div className={styles["confirm-actions"]}>
-                                <button type="button" className={styles["cancel-btn"]} onClick={() => setLogoutConfirm(false)}>
-                                    {t("common.cancel")}
-                                </button>
-                                <button type="button" className={styles["submit-btn"]} onClick={() => { setLogoutConfirm(false); handleLogout(); }}>
-                                    {t("common.signOut")}
                                 </button>
                             </div>
                         </div>
