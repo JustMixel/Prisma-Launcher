@@ -61,14 +61,19 @@ export default function PrismaDashboardManager({ fsUser, session, role = "", onC
 
     const load = useCallback(async () => {
         const username = encodeURIComponent(String(session?.username || ""));
+        // Cada llamada lleva su nombre en el error: el banner muestra cuál falló
+        // y con qué mensaje, en vez de un texto suelto sin origen.
+        const tagged = (name, promise) => promise.catch((error) => {
+            throw new Error(`${name}: ${error?.message || error}`);
+        });
         const [projects, requests, groups, users, usage, status, accountData] = await Promise.all([
             localJson(`/creator/projects?creator=${username}`).catch(() => []),
             localJson(`/creator/requests?creator=${username}`).catch(() => []),
             localJson(`/creator/groups?creator=${username}`).catch(() => []),
             localJson("/users").catch(() => []),
-            checkStorageUsage(),
-            provisionStatus(),
-            storageAccounts()
+            tagged("usage", checkStorageUsage()),
+            tagged("provision", provisionStatus()),
+            tagged("accounts", storageAccounts())
         ]);
         const totals = status.totals || {};
         const accountList = Array.isArray(accountData.accounts) ? accountData.accounts : [];
