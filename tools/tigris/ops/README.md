@@ -34,6 +34,23 @@ La tarea programada `Prisma Pool Export` corre `export-pool.cjs` cada día a las
 04:00 (hora local) y deja `pool-<fecha>.json` + `pool-latest.json` en
 `%APPDATA%\.prisma\pool-exports`.
 
+## Avisos de cuentas nuevas (toast)
+
+`watch-completions.cjs` muestra un toast de Windows por cada bucket nuevo que
+entra **activo** al pool:
+
+- El primer arranque toma una foto del pool sin avisar (baseline); después cada
+  cuenta nueva produce el aviso y una línea en `<estado>\completions.log`.
+- Sondea cada 20 s y guarda lo ya avisado en `<estado>\seen-accounts.json` para
+  no repetir avisos tras un reinicio.
+- `node tools/tigris/ops/watch-completions.cjs <jobId>` sigue ese job y termina
+  con el aviso «La corrida terminó» cuando cierra; sin argumento queda
+  permanente.
+- El toast lo dibuja `notify-toast.ps1`, así que necesita una sesión de Windows
+  interactiva (no funciona en un servicio sin escritorio).
+- Ante un 401 del Worker renueva la sesión sola; el token además se cachea en
+  `<estado>\worker-session.json` (12 h) para no repetir el PBKDF2 del login.
+
 ## Depurar la app
 `npm run tauri dev` levanta la app; con
 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222` se puede
