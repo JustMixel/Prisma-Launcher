@@ -1142,12 +1142,55 @@
 }
 
 /* ---- Login (PCN) ---- */
+/* Vista de cuenta estilo PSN: contenido centrado sobre el slide de imágenes. */
+.authView {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
 .login-panel {
-    max-width: 440px;
-    margin: 60px auto 0;
-    padding: 36px 40px;
-    background-color: rgba(18, 18, 17, 0.92);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    position: relative;
+    z-index: 1;
+    width: min(420px, 100%);
+    max-width: 420px;
+    margin: 0;
+    padding: 34px 38px;
+    background-color: rgba(12, 12, 13, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.login-panel .title {
+    margin: 0 0 6px;
+    font-size: 16px;
+    letter-spacing: 0.22em;
+    text-align: center;
+}
+
+.login-panel .subtitle {
+    margin-bottom: 18px;
+    text-align: center;
+}
+
+.login-panel .input {
+    padding: 10px 12px;
+    border-radius: 6px;
+}
+
+.login-panel .login-btn {
+    width: 100%;
+    border-radius: 999px;
+}
+
+.login-panel .account-toggle {
+    display: block;
+    width: 100%;
+    text-align: center;
 }
 
 .login-form {

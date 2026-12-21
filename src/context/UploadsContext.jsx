@@ -184,16 +184,22 @@ function UploadsProvider({ children }) {
 
     const cancelUpload = useCallback((id) => {
         const task = tasksRef.current.get(id);
+        // La fila se limpia ya: si la tarea está esperando una lectura local no
+        // abortable, cancelar no puede quedar mudo hasta que esa lectura acabe.
+        recordsRef.current.delete(id);
+        persistRecords();
         if (!task) {
-            recordsRef.current.delete(id);
-            persistRecords();
             setUploads((previous) => previous.filter((entry) => entry.id !== id));
             return;
         }
+        if (task.toastId) {
+            updateNotification(task.toastId, { type: "info", progress: null, description: "Subida cancelada." });
+        }
+        patchUpload(id, { status: "cancelled" });
         // Si estaba en pausa, se libera para que el abort se procese.
         task.pauseControl.resume();
         task.controller.abort();
-    }, [persistRecords]);
+    }, [patchUpload, persistRecords, updateNotification]);
 
     const pauseUpload = useCallback((id) => {
         const task = tasksRef.current.get(id);

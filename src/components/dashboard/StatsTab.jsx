@@ -1,5 +1,6 @@
 import styles from "../PrismaDashboard.module.css";
 import { useLanguage } from "../../hooks/useLanguage.js";
+import { formatBytes } from "../../utils/fileserver/storageEntries.js";
 
 function gb(bytes) {
     return (Number(bytes || 0) / 1_000_000_000).toFixed(2);
@@ -35,8 +36,8 @@ export default function StatsTab({ stats, busy, onRefresh }) {
                 <h3 className={styles["sectionTitle"]}>{t("dashboard.storageFlow")}</h3>
                 <div className={`${styles["statGrid"]} ${styles["statGridFive"]}`}>
                     <Stat label={t("dashboard.poolAccounts")} value={stats.accounts} />
-                    <Stat label={t("dashboard.freeCapacity")} value={`${gb(freeBytes)} GB`} />
-                    <Stat label={t("dashboard.totalCapacity")} value={`${gb(stats.capacityBytes)} GB`} />
+                    <Stat label={t("dashboard.freeCapacity")} value={formatBytes(freeBytes)} />
+                    <Stat label={t("dashboard.totalCapacity")} value={formatBytes(stats.capacityBytes)} />
                     <Stat label={t("dashboard.activeRuns")} value={`${stats.jobsRunning}/${stats.jobsTotal}`} />
                     <Stat label={t("dashboard.verifiedObjects")} value={stats.objects} />
                 </div>

@@ -31,6 +31,13 @@ export function gb(bytes) {
     return (Number(bytes || 0) / 1_000_000_000).toFixed(2);
 }
 
+// Capacidad legible en la unidad que corresponde: 512.00 GB, 1.00 TB, 1.50 TB.
+export function formatBytes(bytes) {
+    const gigabytes = Number(bytes || 0) / 1_000_000_000;
+    if (gigabytes >= 1000) return `${(gigabytes / 1000).toFixed(2)} TB`;
+    return `${gigabytes.toFixed(2)} GB`;
+}
+
 export function poolIndex(name, fallback) {
     const match = /^Prisma Pool Bucket (\d+)$/.exec(String(name || ""));
     return match ? Number(match[1]) : Number(fallback || 0);
