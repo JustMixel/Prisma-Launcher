@@ -4,6 +4,7 @@ import prismaIcon from "../assets/prisma-icon.png";
 import ResizeHandles from "./ResizeHandles.jsx";
 import useFloatingWindow from "../hooks/useFloatingWindow.js";
 import { shrinkImageDataUrl } from "../utils/imageResize.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./CustomFileDialog.module.css";
 
 const DEFAULT_FILTERS = [
@@ -23,12 +24,20 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
 // Tamaños de vista al estilo del Explorador de Windows. `thumb` es el lado de
 // la miniatura en píxeles; «detalles» mantiene la lista de filas.
 const VIEW_MODES = [
-    { id: "details", label: "Detalles", thumb: 20 },
-    { id: "small", label: "Iconos pequeños", thumb: 32 },
-    { id: "medium", label: "Iconos medianos", thumb: 48 },
-    { id: "large", label: "Iconos grandes", thumb: 72 },
-    { id: "xlarge", label: "Iconos extragrandes", thumb: 112 }
+    { id: "details", labelKey: "fileDialog.viewDetails", thumb: 20 },
+    { id: "small", labelKey: "fileDialog.viewSmall", thumb: 32 },
+    { id: "medium", labelKey: "fileDialog.viewMedium", thumb: 48 },
+    { id: "large", labelKey: "fileDialog.viewLarge", thumb: 72 },
+    { id: "xlarge", labelKey: "fileDialog.viewXLarge", thumb: 112 }
 ];
+
+// Los filtros integrados viajan como datos desde varios componentes: se
+// traducen por su texto original sin tocar a los llamadores.
+const FILTER_LABEL_KEYS = {
+    "Ejecutables (*.exe, *.bat, *.cmd)": "fileDialog.filterExecutables",
+    "Todos los archivos (*.*)": "fileDialog.filterAll",
+    "Imágenes (*.png, *.jpg, *.jpeg, *.webp, *.gif, *.bmp)": "fileDialog.filterImages"
+};
 
 const THUMBNAIL_CACHE_LIMIT = 240;
 // Los data URLs viajan completos al webview; por encima de este tamaño la
@@ -227,14 +236,15 @@ function ImageThumbnail({ entry, size })
 // Vista previa grande del archivo seleccionado, con sus dimensiones reales.
 function ImagePreview({ entry })
 {
+    const { t } = useLanguage();
     const { src, failed } = useImageSource(entry.path, 900);
     const [dimensions, setDimensions] = useState(null);
 
     if (failed) {
-        return <p className={styles["preview-state"]}>No se pudo cargar la vista previa.</p>;
+        return <p className={styles["preview-state"]}>{t("fileDialog.previewFailed")}</p>;
     }
     if (!src) {
-        return <p className={styles["preview-state"]}>Cargando vista previa…</p>;
+        return <p className={styles["preview-state"]}>{t("fileDialog.previewLoading")}</p>;
     }
     return (
         <>
@@ -276,6 +286,7 @@ function SideIcon({ type })
 
 function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS, selectFolders = false, validateSelection = null, multiple = false })
 {
+    const { t } = useLanguage();
     const [currentPath, setCurrentPath] = useState("");
     const [addressDraft, setAddressDraft] = useState("");
     const [entries, setEntries] = useState([]);
@@ -580,17 +591,17 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         </div>
                         <span className={styles["title-text"]}>{title}</span>
                     </div>
-                    <button className={styles["close-btn"]} onClick={onCancel} aria-label="Cerrar">✕</button>
+                    <button className={styles["close-btn"]} onClick={onCancel} aria-label={t("common.close")}>✕</button>
                 </div>
 
                 <div className={styles["toolbar"]}>
-                    <button className={styles["nav-btn"]} onClick={goBack} disabled={historyIndex <= 0} title="Atrás">
+                    <button className={styles["nav-btn"]} onClick={goBack} disabled={historyIndex <= 0} title={t("common.back")}>
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
                     </button>
-                    <button className={styles["nav-btn"]} onClick={goForward} disabled={historyIndex >= history.length - 1} title="Adelante">
+                    <button className={styles["nav-btn"]} onClick={goForward} disabled={historyIndex >= history.length - 1} title={t("fileDialog.forward")}>
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                     </button>
-                    <button className={styles["nav-btn"]} onClick={goUp} title="Subir">
+                    <button className={styles["nav-btn"]} onClick={goUp} title={t("fileDialog.up")}>
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
                     </button>
                     <div className={styles["address-bar"]}>
@@ -602,19 +613,19 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                             onChange={(event) => setAddressDraft(event.target.value)}
                             onKeyDown={handleAddressKeyDown}
                             onBlur={() => setAddressDraft(currentPath)}
-                            placeholder="Escribe una ruta y presiona Enter..."
-                            aria-label="Ruta de la carpeta"
+                            placeholder={t("fileDialog.addressPlaceholder")}
+                            aria-label={t("fileDialog.addressLabel")}
                         />
                     </div>
-                    <label className={styles["view-control"]} title="Tamaño de los elementos">
-                        <span>Vista</span>
+                    <label className={styles["view-control"]} title={t("fileDialog.itemSize")}>
+                        <span>{t("fileDialog.view")}</span>
                         <select
                             value={viewModeId}
                             onChange={(event) => setViewModeId(event.target.value)}
-                            aria-label="Tamaño de los elementos"
+                            aria-label={t("fileDialog.itemSize")}
                         >
                             {VIEW_MODES.map((mode) => (
-                                <option key={mode.id} value={mode.id}>{mode.label}</option>
+                                <option key={mode.id} value={mode.id}>{t(mode.labelKey)}</option>
                             ))}
                         </select>
                     </label>
@@ -623,7 +634,7 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                 <div className={styles["body"]}>
                     <aside className={styles["sidebar"]}>
                         <div className={styles["sidebar-group"]}>
-                            <p className={styles["sidebar-heading"]}>Acceso rápido</p>
+                            <p className={styles["sidebar-heading"]}>{t("fileDialog.quickAccess")}</p>
                             {specialFolders.map((folder) => (
                                 <button
                                     key={folder.path}
@@ -636,10 +647,10 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                             ))}
                         </div>
                         <div className={styles["sidebar-group"]}>
-                            <p className={styles["sidebar-heading"]}>Este equipo</p>
+                            <p className={styles["sidebar-heading"]}>{t("fileDialog.thisPC")}</p>
                             <button className={styles["sidebar-item"]} onClick={() => navigateTo("")}>
                                 <SideIcon type="pc" />
-                                <span>Este equipo</span>
+                                <span>{t("fileDialog.thisPC")}</span>
                             </button>
                             {drives.map((drive) => (
                                 <button
@@ -660,14 +671,14 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                         tabIndex={0}
                         style={gridMode ? { "--thumb-size": `${viewMode.thumb}px` } : undefined}
                     >
-                        {loading && <p className={styles["list-state"]}>Cargando...</p>}
+                        {loading && <p className={styles["list-state"]}>{t("common.loading")}</p>}
                         {!loading && error && <p className={styles["list-error"]}>{error}</p>}
                         {!loading && !error && visibleEntries.length === 0 && (
-                            <p className={styles["list-state"]}>Esta carpeta está vacía.</p>
+                            <p className={styles["list-state"]}>{t("fileDialog.emptyFolder")}</p>
                         )}
                         {!loading && !error && truncated && (
                             <p className={styles["list-state"]} style={{ gridColumn: "1 / -1" }}>
-                                Mostrando las primeras {RENDER_LIMIT} entradas de {visibleEntries.length}.
+                                {t("fileDialog.renderLimit", { limit: RENDER_LIMIT, count: visibleEntries.length })}
                             </p>
                         )}
                         {!loading && !error && !gridMode && shownEntries.map((entry) => (
@@ -718,7 +729,7 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                     </div>
 
                     {previewEntry && (
-                        <aside className={styles["preview-pane"]} aria-label="Vista previa">
+                        <aside className={styles["preview-pane"]} aria-label={t("fileDialog.preview")}>
                             <p className={styles["preview-title"]}>{previewEntry.name}</p>
                             <ImagePreview key={previewEntry.path} entry={previewEntry} />
                         </aside>
@@ -728,40 +739,48 @@ function CustomFileDialog({ title, onSelect, onCancel, filters = DEFAULT_FILTERS
                 <div className={styles["bottom"]}>
                     {multiple ? (
                         <div className={styles["bottom-field"]}>
-                            Archivos:
+                            {t("fileDialog.files")}
                             <span className={styles["multi-count"]}>
                                 {selectedPaths.length === 0
-                                    ? "Selecciona uno o varios archivos"
-                                    : `${selectedPaths.length} archivo(s) seleccionado(s)`}
+                                    ? t("fileDialog.selectFiles")
+                                    : t("fileDialog.filesSelected", { count: selectedPaths.length })}
                             </span>
                         </div>
                     ) : (
                         <label className={styles["bottom-field"]}>
-                            {selectFolders ? "Carpeta:" : "Nombre de archivo:"}
+                            {selectFolders ? t("fileDialog.folder") : t("fileDialog.fileName")}
                             <input
                                 type="text"
                                 value={fileName}
                                 onChange={(event) => setFileName(event.target.value)}
                                 onKeyDown={handleNameKeyDown}
-                                placeholder={selectFolders ? "Selecciona una carpeta" : "Archivo o ruta (Enter para navegar)"}
+                                placeholder={selectFolders ? t("fileDialog.folderPlaceholder") : t("fileDialog.filePlaceholder")}
                             />
                         </label>
                     )}
                     {!selectFolders && (
                         <label className={styles["bottom-field"]}>
-                            Tipo:
+                            {t("fileDialog.type")}
                             <select value={filterIndex} onChange={(event) => setFilterIndex(Number(event.target.value))}>
                                 {filters.map((filter, index) => (
-                                    <option key={filter.label} value={index}>{filter.label}</option>
+                                    <option key={filter.label} value={index}>
+                                        {FILTER_LABEL_KEYS[filter.label] ? t(FILTER_LABEL_KEYS[filter.label]) : filter.label}
+                                    </option>
                                 ))}
                             </select>
                         </label>
                     )}
                     <div className={styles["bottom-actions"]}>
                         <button className={styles["open-btn"]} onClick={handleOpenClick} disabled={validating || (multiple && selectedPaths.length === 0)}>
-                            {validating ? "Validando…" : multiple ? "Agregar" : selectFolders ? "Seleccionar" : "Abrir"}
+                            {validating
+                                ? t("fileDialog.validating")
+                                : multiple
+                                    ? t("fileDialog.add")
+                                    : selectFolders
+                                        ? t("fileDialog.select")
+                                        : t("fileDialog.open")}
                         </button>
-                        <button className={styles["cancel-btn"]} onClick={onCancel}>Cancelar</button>
+                        <button className={styles["cancel-btn"]} onClick={onCancel}>{t("common.cancel")}</button>
                     </div>
                 </div>
             </div>

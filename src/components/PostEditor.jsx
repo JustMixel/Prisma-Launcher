@@ -91,9 +91,9 @@ const EMPTY_ATTACHMENT_DRAFT = {
 };
 
 const TOOLS = [
-    { id: "bold", label: "Negrita", symbol: "B" },
-    { id: "italic", label: "Cursiva", symbol: "I" },
-    { id: "strike", label: "Tachado", symbol: "S" },
+    { id: "bold", labelKey: "post.toolbarBold", symbol: "B" },
+    { id: "italic", labelKey: "post.toolbarItalic", symbol: "I" },
+    { id: "strike", labelKey: "post.toolbarStrike", symbol: "S" },
     { id: "heading", label: "Encabezado", symbol: "H2" },
     { id: "list", label: "Lista", symbol: "•" },
     { id: "ordered", label: "Lista numerada", symbol: "1." },

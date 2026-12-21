@@ -10,6 +10,7 @@ import { DESKTOP_TEXT_SHADOW, desktopShadowGradient, normalizeShadowColor } from
 import { useCountdown } from "../utils/countdown.js";
 import { zonedTimeToInstant } from "../utils/timezones.js";
 import { videoThumbnail } from "../utils/video.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./CreatorPreview.module.css";
 
 const PREVIEW_TABS = ["Store", "Escritorio", "Vista de tarjeta"];
@@ -106,6 +107,7 @@ function CountdownBadge({ countdown, className })
 
 function StorePreview({ form, assets, screenshots, videos, countdown, entityName, entityAvatar, onAssetClick, onDescriptionChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo, onReorderScreenshots, onReorderVideos })
 {
+    const { t } = useLanguage();
     const [activeTab, setActiveTab] = useState("Info");
     const [editingDescription, setEditingDescription] = useState(false);
     const [videoDraft, setVideoDraft] = useState("");
@@ -227,7 +229,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                         className={styles["inline-action"]}
                                         onClick={() => setEditingDescription((previous) => !previous)}
                                     >
-                                        {editingDescription ? "Ver como queda" : "Editar descripción"}
+                                        {editingDescription ? t("creatorPreview.viewResult") : t("creatorPreview.editDescription")}
                                     </button>
                                 </div>
                                 {editingDescription ? (
@@ -235,7 +237,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                         className={styles["description-editor"]}
                                         value={form.description}
                                         onChange={(event) => onDescriptionChange(event.target.value)}
-                                        placeholder="Descripción en Markdown..."
+                                        placeholder={t("creatorPreview.descriptionPlaceholder")}
                                     />
                                 ) : (
                                     <div
@@ -250,7 +252,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                     <div><dt>Producer</dt><dd>{entityName}</dd></div>
                                 </dl>
                                 <div className={modViewStyles["rate-section"]}>
-                                    <p>Tu calificación:</p>
+                                    <p>{t("creatorPreview.yourRating")}</p>
                                     <RatingStars rating={0} onRate={() => {}} />
                                 </div>
                                 <div className={modViewStyles["info-btn"]}>
@@ -267,7 +269,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
 
                                 <div className={styles["media-field"]}>
                                     <div className={styles["media-head"]}>
-                                        <span>Galería de screenshots</span>
+                                        <span>{t("creatorPreview.screenshotsGallery")}</span>
                                     </div>
                                     <div className={styles["media-grid"]}>
                                         {screenshots.map((shot, index) => (
@@ -287,7 +289,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                                         </button>
                                     </div>
                                     {screenshots.length === 0 && (
-                                        <p className={styles["empty"]}>Sin imágenes enlazadas.</p>
+                                        <p className={styles["empty"]}>{t("creatorPreview.noLinkedImages")}</p>
                                     )}
                                 </div>
 
@@ -345,7 +347,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
                         {activeTab === "Reviews" && (
                             <div className={modViewStyles["info-panel"]}>
                                 <h2 className={modViewStyles["section-title"]}>REVIEWS</h2>
-                                <p className={styles["empty"]}>Sin reseñas todavía.</p>
+                                <p className={styles["empty"]}>{t("creatorPreview.noReviewsYet")}</p>
                             </div>
                         )}
                     </div>
@@ -378,6 +380,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
 
 function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, onShadowColorChange })
 {
+    const { t } = useLanguage();
     const [hoverActive, setHoverActive] = useState(false);
     const [closing, setClosing] = useState(false);
     const [infoCorner, setInfoCorner] = useState("top-right");
@@ -671,7 +674,7 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
                     >
                         <h2>{form.name || "Nombre del proyecto"}</h2>
                         <CountdownBadge countdown={countdown} className={`${styles["countdown-badge"]} ${styles["desktop-countdown"]}`} />
-                        <p>{description || "Sin descripción."}</p>
+                        <p>{description || t("creatorPreview.noDescription")}</p>
                     </div>
                 </>
             )}
@@ -730,14 +733,14 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
                             type="button"
                             className={styles["edit-btn"]}
                             onClick={cycleInfoCorner}
-                            title="Cambiar la esquina del nombre y la descripción"
+                            title={t("creatorPreview.changeCornerTitle")}
                         >
                             Texto: {DESKTOP_INFO_LABELS[infoCorner]}
                         </button>
                     )}
                 </div>
                 <p className={styles["customize-hint"]}>
-                    {hoverImage ? "Hover image asignada." : "Sin hover image: el fondo queda vacío."}
+                    {hoverImage ? t("creatorPreview.hoverAssigned") : t("creatorPreview.hoverMissing")}
                     {" "}{hoverMusic ? "Hover music asignada." : "Sin hover music."}
                 </p>
             </div>
@@ -747,9 +750,10 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
 
 function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onAssetClick })
 {
+    const { t } = useLanguage();
     const cardImage = assets.libraryImage || coverDataUrl || form.cover || testCrop;
     const cardItem = {
-        name: form.name || "Nombre del proyecto",
+        name: form.name || t("creatorPreview.untitledProject"),
         publisher: entityName,
         producer: entityName,
         cover: cardImage,
@@ -761,7 +765,7 @@ function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onA
         <div className={styles["library"]}>
             <header className={styles["desktop-header"]}>
                 <h1>VISTA DE TARJETA</h1>
-                <p>Así se verá la card del mod entre tus juegos instalados.</p>
+                <p>{t("creatorPreview.cardPreviewHint")}</p>
             </header>
 
             <div className={styles["library-stage"]}>
@@ -778,12 +782,12 @@ function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onA
                 </div>
 
                 <div className={styles["library-fields"]}>
-                    <span className={styles["customize-title"]}>Datos de la card</span>
-                    <div><span>Nombre</span><strong>{cardItem.name}</strong></div>
-                    <div><span>Creador</span><strong>{entityName}</strong></div>
-                    <div><span>Versión</span><strong>{form.version || "1.0.0"}</strong></div>
+                    <span className={styles["customize-title"]}>{t("creatorPreview.cardData")}</span>
+                    <div><span>{t("creatorPreview.name")}</span><strong>{cardItem.name}</strong></div>
+                    <div><span>{t("creatorPreview.creator")}</span><strong>{entityName}</strong></div>
+                    <div><span>{t("creatorPreview.version")}</span><strong>{form.version || "1.0.0"}</strong></div>
                     <div><span>Rating</span><strong>0</strong></div>
-                    <p className={styles["customize-hint"]}>Estos datos se editan en el formulario del Creator. Aquí solo se cambia la imagen de la card.</p>
+                    <p className={styles["customize-hint"]}>{t("creatorPreview.formDataHint")}</p>
                 </div>
             </div>
         </div>
@@ -792,6 +796,7 @@ function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onA
 
 function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entityName, entityAvatar, onExit, onAssetClick, onShadowColorChange, onDescriptionChange, onAddScreenshot, onRemoveScreenshot, onAddVideo, onRemoveVideo, onReorderScreenshots, onReorderVideos })
 {
+    const { t } = useLanguage();
     const [tab, setTab] = useState("Store");
     const countdownVisible = form.releaseMode !== undefined && form.releaseMode !== "scheduled"
         ? false
@@ -805,7 +810,7 @@ function CreatorPreview({ form, assets, screenshots, videos, coverDataUrl, entit
     return (
         <div className={styles["overlay"]}>
             <div className={styles["bar"]}>
-                <span className={styles["badge"]}>Modo previsualización</span>
+                <span className={styles["badge"]}>{t("creatorPreview.previewMode")}</span>
                 <div className={styles["switch"]}>
                     {PREVIEW_TABS.map((entry) => (
                         <button
