@@ -78,7 +78,7 @@
 
 ## 15. Respaldo del pool (21/12)
 
-- [ ] Programar el export del pool: `tools/tigris/export-pool.cjs` funciona a mano (verificado: 76 cuentas, 75 con credenciales), pero falta dejarlo como tarea programada y probar una restauración desde el JSON exportado sobre D1 limpio. Aceptación: export automático diario y restauración verificada de al menos una cuenta con su key.
+- [ ] Restauración del pool desde el export: el export diario ya está programado (`Prisma Pool Export`, 04:00, registrado con `tools/tigris/ops/register-pool-export.ps1`; corrida manual verificada con 103 activas y 103 credenciales), pero falta probar una restauración desde `%APPDATA%\.prisma\pool-exports\pool-latest.json` sobre D1 limpio. Aceptación: al menos una cuenta restaurada con su key operativa.
 
 ## 16. Herramientas del aprovisionamiento (21/12)
 

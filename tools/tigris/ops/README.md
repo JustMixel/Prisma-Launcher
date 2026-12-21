@@ -27,7 +27,12 @@ node tools/tigris/ops/run-control.cjs run 15    # encola un lote
 node tools/tigris/ops/run-control.cjs stop      # detiene el job activo
 node tools/tigris/ops/watch-completions.cjs     # toasts por cada bucket nuevo
 node tools/tigris/export-pool.cjs               # respaldo del pool con sus keys
+powershell -ExecutionPolicy Bypass -File tools/tigris/ops/register-pool-export.ps1  # tarea diaria 04:00
 ```
+
+La tarea programada `Prisma Pool Export` corre `export-pool.cjs` cada día a las
+04:00 (hora local) y deja `pool-<fecha>.json` + `pool-latest.json` en
+`%APPDATA%\.prisma\pool-exports`.
 
 ## Depurar la app
 `npm run tauri dev` levanta la app; con
