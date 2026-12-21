@@ -5,26 +5,12 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Envío de correo del registro (§3). Con SMTP_* configurado se envía por
-// SMTP real (cualquier relay gratuito sirve); sin SMTP, en desarrollo el
-// correo va a una bandeja local `server/outbox/` para poder probar el
-// flujo completo sin infraestructura. Nunca se expone el token en la
-// respuesta HTTP salvo el flag explícito de desarrollo.
-export async function sendVerificationEmail({ to, username, token }) {
-    const subject = 'Verifica tu cuenta de Prisma Creator Network';
-    const text = [
-        `Hola ${username}:`,
-        '',
-        'Tu código de verificación de Prisma Creator Network es:',
-        '',
-        token,
-        '',
-        'Pegalo en el launcher: iniciá sesión → «Crear cuenta» → «Verificar correo».',
-        'El código vence en 24 horas y sólo se puede usar una vez.',
-        '',
-        'Si no creaste esta cuenta, ignorá este mensaje.'
-    ].join('\n');
-
+// Envío de correo (registro y recuperación de contraseña). Con SMTP_*
+// configurado se envía por SMTP real (cualquier relay gratuito sirve); sin
+// SMTP, en desarrollo el correo va a una bandeja local `server/outbox/` para
+// poder probar el flujo completo sin infraestructura. Nunca se expone el
+// token en la respuesta HTTP salvo el flag explícito de desarrollo.
+async function sendMail({ to, subject, text }) {
     if (process.env.SMTP_HOST) {
         const transporter = createTransport({
             host: process.env.SMTP_HOST,
@@ -49,6 +35,40 @@ export async function sendVerificationEmail({ to, username, token }) {
     const safeName = String(to).replace(/[^a-zA-Z0-9@._-]/g, '_');
     const file = path.join(outboxDir, `${stamp}-${safeName}.txt`);
     await writeFile(file, `Para: ${to}\nAsunto: ${subject}\n\n${text}\n`, 'utf8');
-    console.log(`[mail] correo de verificación guardado en outbox: ${path.basename(file)}`);
+    console.log(`[mail] correo guardado en outbox: ${path.basename(file)}`);
     return { delivered: 'outbox' };
+}
+
+export async function sendVerificationEmail({ to, username, token }) {
+    const subject = 'Verifica tu cuenta de Prisma Creator Network';
+    const text = [
+        `Hola ${username}:`,
+        '',
+        'Tu código de verificación de Prisma Creator Network es:',
+        '',
+        token,
+        '',
+        'Pegalo en el launcher: iniciá sesión → «Crear cuenta» → «Verificar correo».',
+        'El código vence en 24 horas y sólo se puede usar una vez.',
+        '',
+        'Si no creaste esta cuenta, ignorá este mensaje.'
+    ].join('\n');
+    return sendMail({ to, subject, text });
+}
+
+export async function sendPasswordResetEmail({ to, username, token }) {
+    const subject = 'Restablece tu contraseña de Prisma Creator Network';
+    const text = [
+        `Hola ${username}:`,
+        '',
+        'Tu código para restablecer la contraseña de Prisma Creator Network es:',
+        '',
+        token,
+        '',
+        'Pegalo en el launcher: iniciá sesión → «¿Olvidaste tu contraseña?».',
+        'El código vence en 1 hora y sólo se puede usar una vez.',
+        '',
+        'Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.'
+    ].join('\n');
+    return sendMail({ to, subject, text });
 }

@@ -1,8 +1,8 @@
 import express from 'express';
 import { getPool, query } from '../db/mysql/pool.js';
 import { createHash, randomBytes } from 'node:crypto';
-import { createSession, hashPassword, resolveSession, revokeSession, toPublicUser, verifyPassword } from '../services/authService.js';
-import { sendVerificationEmail } from '../services/mailer.js';
+import { createSession, hashPassword, resolveSession, revokeAllUserSessions, revokeSession, toPublicUser, verifyPassword } from '../services/authService.js';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
 import { mintGlobalFounderAssertion, validFounderAssertionFromRequest } from '../utils/globalFounder.js';
 import { profilePrivacyOf, PROFILE_PRIVACY_COLUMNS } from '../utils/profilePrivacy.js';
@@ -35,6 +35,8 @@ export default function createMysqlAuthRouter(getTenant) {
     const registerLimit = rateLimit({ limit: 5, windowMs: 600_000, keyPrefix: 'auth-register' });
     const verifyLimit = rateLimit({ limit: 10, windowMs: 60_000, keyPrefix: 'auth-verify' });
     const resendLimit = rateLimit({ limit: 3, windowMs: 600_000, keyPrefix: 'auth-resend' });
+    const forgotLimit = rateLimit({ limit: 3, windowMs: 600_000, keyPrefix: 'auth-forgot' });
+    const resetLimit = rateLimit({ limit: 5, windowMs: 600_000, keyPrefix: 'auth-reset' });
 
     // Public ID/Tag (§2.4): identificador público único, estilo @pablito6667.
     const PUBLIC_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
@@ -330,6 +332,78 @@ export default function createMysqlAuthRouter(getTenant) {
                 }
             }
         }
+        return res.json({ ok: true });
+    });
+
+    // Recuperación de contraseña: respuesta uniforme (no revela si la cuenta
+    // existe). El código va hasheado a password_resets y vence en 1 hora. La
+    // cuenta protegida del fundador queda fuera: su clave se cambia por la
+    // vía firmada del reino principal.
+    router.post('/auth/forgot-password', forgotLimit, tenant, async (req, res) => {
+        const { identifier, email } = req.body || {};
+        const cleanId = typeof identifier === 'string'
+            ? identifier.trim()
+            : (typeof email === 'string' ? email.trim() : '');
+        if (cleanId) {
+            const tag = cleanId.replace(/^@/, '');
+            const rows = await query(
+                `SELECT * FROM users WHERE server_id = ? AND deleted_at IS NULL
+                   AND (email = ? OR username = ? OR public_id = ?) LIMIT 1`,
+                [req.tenant.id, cleanId.toLowerCase(), tag, tag]
+            );
+            const user = rows[0];
+            if (user && user.email && !user.is_protected_founder) {
+                await query(
+                    'UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND used_at IS NULL',
+                    [user.id]
+                );
+                const token = randomBytes(32).toString('base64url');
+                const tokenHash = createHash('sha256').update(token).digest('hex');
+                await query(
+                    'INSERT INTO password_resets (server_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3) + INTERVAL 1 HOUR)',
+                    [req.tenant.id, user.id, tokenHash]
+                );
+                try {
+                    await sendPasswordResetEmail({
+                        to: user.email,
+                        username: user.display_name || user.username,
+                        token
+                    });
+                } catch (mailError) {
+                    console.error('[mail] no se pudo enviar el restablecimiento:', mailError.message);
+                }
+                if (process.env.PRISMA_EXPOSE_VERIFICATION_TOKEN === '1') {
+                    return res.json({ ok: true, resetToken: token });
+                }
+            }
+        }
+        return res.json({ ok: true });
+    });
+
+    router.post('/auth/reset-password', resetLimit, tenant, async (req, res) => {
+        const { token, password } = req.body || {};
+        if (typeof token !== 'string' || !token.trim()) {
+            return res.status(400).json({ error: 'missing_token' });
+        }
+        if (typeof password !== 'string' || password.length < 6) {
+            return res.status(400).json({ error: 'invalid_password', field: 'password' });
+        }
+        const tokenHash = createHash('sha256').update(token.trim()).digest('hex');
+        const rows = await query(
+            `SELECT id, user_id, expires_at FROM password_resets
+              WHERE server_id = ? AND token_hash = ? AND used_at IS NULL LIMIT 1`,
+            [req.tenant.id, tokenHash]
+        );
+        const found = rows[0];
+        if (!found) return res.status(400).json({ error: 'invalid_token' });
+        if (utcTime(found.expires_at) < Date.now()) {
+            return res.status(400).json({ error: 'expired_token' });
+        }
+        const newHash = await hashPassword(password);
+        await query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, found.user_id]);
+        await query('UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE id = ?', [found.id]);
+        // Las sesiones abiertas con la clave vieja dejan de valer.
+        await revokeAllUserSessions(found.user_id);
         return res.json({ ok: true });
     });
 

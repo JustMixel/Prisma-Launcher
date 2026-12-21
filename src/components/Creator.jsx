@@ -286,6 +286,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [accountPass, setAccountPass] = useState("");
     const [accountPassConfirm, setAccountPassConfirm] = useState("");
     const [accountMode, setAccountMode] = useState("welcome");
+    const [logoutConfirm, setLogoutConfirm] = useState(false);
+    const [resetId, setResetId] = useState("");
+    const [resetCode, setResetCode] = useState("");
     const [regName, setRegName] = useState("");
     const [regEmail, setRegEmail] = useState("");
     const [regToken, setRegToken] = useState("");
@@ -963,6 +966,55 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         setAccountMode(mode);
         setError("");
         setAccountNotice("");
+    }
+
+    async function handleForgotPassword(event) {
+        event.preventDefault();
+        if (accountBusy || !resetId.trim()) {
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/forgot-password`, jsonOptions("POST", {
+                identifier: resetId.trim()
+            }));
+            // Respuesta uniforme: no revela si la cuenta existe.
+            setAccountNotice(t("account.resetSent"));
+            setAccountMode("reset-code");
+        } catch (forgotError) {
+            setError(mapError(forgotError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
+    async function handleResetPassword(event) {
+        event.preventDefault();
+        if (accountBusy || !resetCode.trim() || !accountPass) {
+            return;
+        }
+        if (accountPass !== accountPassConfirm) {
+            setError(t("account.passwordMismatch"));
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/reset-password`, jsonOptions("POST", {
+                token: resetCode.trim(),
+                password: accountPass
+            }));
+            setAccountNotice(t("account.resetDone"));
+            setResetCode("");
+            setAccountPass("");
+            setAccountPassConfirm("");
+            setAccountMode("login");
+        } catch (resetError) {
+            setError(mapError(resetError));
+        } finally {
+            setAccountBusy(false);
+        }
     }
 
     async function handleRegister(event) {
@@ -1857,7 +1909,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         className={`${styles["icon-btn"]} ${styles["icon-btn-danger"]}`}
                         title={t("common.signOut")}
                         aria-label={t("common.signOut")}
-                        onClick={handleLogout}
+                        onClick={() => setLogoutConfirm(true)}
                     >
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
@@ -1928,6 +1980,85 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             disabled={accountBusy || !accountUser.trim() || !accountPass}
                         >
                             {accountBusy ? t("account.connecting") : t("account.signIn")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("reset")}>
+                            {t("account.forgotPassword")}
+                        </button>
+                    </form>
+                    )}
+
+                    {accountMode === "reset" && (
+                    <form onSubmit={handleForgotPassword} className={styles["login-form"]}>
+                        <p className={styles["hint"]}>{t("account.resetHint")}</p>
+                        <label className={styles["label"]}>
+                            {t("account.resetIdentifier")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={resetId}
+                                onChange={(event) => setResetId(event.target.value)}
+                                autoComplete="email"
+                                placeholder={t("account.identifierPlaceholder")}
+                            />
+                        </label>
+                        {error && <p className={styles["error"]}>{error}</p>}
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !resetId.trim()}
+                        >
+                            {accountBusy ? t("account.connecting") : t("account.requestCode")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.backToLogin")}
+                        </button>
+                    </form>
+                    )}
+
+                    {accountMode === "reset-code" && (
+                    <form onSubmit={handleResetPassword} className={styles["login-form"]}>
+                        <p className={styles["hint"]}>{t("account.resetSent")}</p>
+                        <label className={styles["label"]}>
+                            {t("account.resetCode")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={resetCode}
+                                onChange={(event) => setResetCode(event.target.value)}
+                                autoComplete="one-time-code"
+                                placeholder={t("account.codePlaceholder")}
+                            />
+                        </label>
+                        <label className={styles["label"]}>
+                            {t("account.newPassword")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPass}
+                                onChange={(event) => setAccountPass(event.target.value)}
+                                autoComplete="new-password"
+                            />
+                        </label>
+                        <label className={styles["label"]}>
+                            {t("account.confirmPassword")}
+                            <input
+                                className={styles["input"]}
+                                type="password"
+                                value={accountPassConfirm}
+                                onChange={(event) => setAccountPassConfirm(event.target.value)}
+                                autoComplete="new-password"
+                            />
+                        </label>
+                        {error && <p className={styles["error"]}>{error}</p>}
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !resetCode.trim() || !accountPass || !accountPassConfirm}
+                        >
+                            {accountBusy ? t("account.connecting") : t("account.resetSubmit")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.backToLogin")}
                         </button>
                     </form>
                     )}
@@ -3029,6 +3160,29 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                     onClick={confirmVisibilityChange}
                                 >
                                     {actionBusy ? t("creator.saving") : t("creator.yesChange")}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {logoutConfirm && (
+                    <div className={styles["confirm-overlay"]} onClick={() => setLogoutConfirm(false)}>
+                        <div
+                            className={styles["confirm-panel"]}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="logout-confirm-title"
+                            onClick={(event) => event.stopPropagation()}
+                        >
+                            <h2 id="logout-confirm-title" className={styles["confirm-title"]}>{t("common.signOut")}</h2>
+                            <p className={styles["confirm-text"]}>{t("creator.logoutConfirmText")}</p>
+                            <div className={styles["confirm-actions"]}>
+                                <button type="button" className={styles["cancel-btn"]} onClick={() => setLogoutConfirm(false)}>
+                                    {t("common.cancel")}
+                                </button>
+                                <button type="button" className={styles["submit-btn"]} onClick={() => { setLogoutConfirm(false); handleLogout(); }}>
+                                    {t("common.signOut")}
                                 </button>
                             </div>
                         </div>
