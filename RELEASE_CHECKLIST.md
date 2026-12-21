@@ -79,3 +79,7 @@
 ## 15. Respaldo del pool (21/12)
 
 - [ ] Programar el export del pool: `tools/tigris/export-pool.cjs` funciona a mano (verificado: 76 cuentas, 75 con credenciales), pero falta dejarlo como tarea programada y probar una restauración desde el JSON exportado sobre D1 limpio. Aceptación: export automático diario y restauración verificada de al menos una cuenta con su key.
+
+## 16. Herramientas del aprovisionamiento (21/12)
+
+- [ ] Instalar `@tigrisdata/cli` en una ruta estable: hoy vive en `F:\Games\Zelda Remake\Triforce\Temp\opencode\tigris-cli-full` y el supervisor la referencia ahí. Evidencia: `tools/tigris/ops/provision-supervisor.ps1`. Aceptación: el supervisor corre igual después de borrar el directorio temporal.

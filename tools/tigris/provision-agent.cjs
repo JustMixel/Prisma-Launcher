@@ -5588,9 +5588,17 @@ async function cliDeviceLogin(itemId, state, proxy = null) {
 // coincide. El nombre es único: el namespace de organizaciones es global.
 async function cliOrgForItem(item, state, proxy) {
     const itemId = item.id;
-    const whoami = await cliRun(itemId, ["whoami", "--format", "json"]);
+    const cliWhoami = () => cliRun(itemId, ["whoami", "--format", "json"]).catch((error) => String(error?.message || ""));
+    let whoami = await cliWhoami();
     if (!/"authMethod"\s*:\s*"oauth"/.test(whoami)) {
-        throw new StageError("cli", "la sesión compartida de la CLI no está autenticada; inicia sesión una vez en ese HOME");
+        // El HOME compartido puede quedar con el id token vencido o rotado por
+        // otro proceso: se renueva con device flow en vez de gastar el intento.
+        log("cli", "sesión de la CLI vencida; se renueva con device flow");
+        await cliDeviceLogin(itemId, state, proxy);
+        whoami = await cliWhoami();
+        if (!/"authMethod"\s*:\s*"oauth"/.test(whoami)) {
+            throw new StageError("cli", "la sesión compartida de la CLI no está autenticada; inicia sesión una vez en ese HOME");
+        }
     }
     let orgName = String(state.orgName || "").trim();
     if (orgName) {

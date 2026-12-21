@@ -27,7 +27,7 @@ import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, normalizedRole, resolveEf
 import { readStoredPicture, writeStoredPicture } from "./utils/profilePicture.js";
 import { validateProfileImage } from "./utils/profileAssets.js";
 import { CREATOR_API, mapApiError, updateProfile } from "./utils/creatorApi.js";
-import { selectStorageRole, storageSession } from "./utils/fileserver/storageManager.js";
+import { getStorageToken, selectStorageRole, storageSession } from "./utils/fileserver/storageManager.js";
 import { parseColorOverrides, parseGradient, lightenHex } from "./utils/colors.js";
 import { parseSavedThemes } from "./utils/themeLibrary.js";
 import { TERMS_VERSION, hasAcceptedCurrentTerms, resolveTermsLanguage } from "./utils/terms.js";
@@ -385,6 +385,13 @@ function AppContent({ userName, onNameChange })
       return false;
     }
     setDashboardError("");
+    if (!getStorageToken()) {
+      // Sin sesión de storage no hay nada que autorizar: se abre el panel igual
+      // para llegar al login de Fundador que vive en la pestaña Worker.
+      setDashboardUser({ role: activeRole, username: session?.username || "" });
+      setDashboardError("Inicia sesión de Fundador en la pestaña Worker para usar el panel.");
+      return true;
+    }
     try {
       // Sin combo de rol: el token ya trae el rol autenticado de la sesión.
       const user = FEATURE_ROLE_COMBO_ENABLED

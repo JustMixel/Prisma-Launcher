@@ -6,6 +6,10 @@ import { notifyStorageChange } from "./storageEvents.js";
 
 const metaEnv = (typeof import.meta.env === "object" && import.meta.env) || {};
 const TOKEN_KEY = "prisma-storage-token";
+// Token de Fundador de la sesión de storage. select-role sólo emite tokens si
+// el llamador sigue siendo Fundador: guardarlo aparte evita que un cambio de
+// rol visible "baje" la sesión y ya no pueda volver a subir sin re-login.
+const FOUNDER_TOKEN_KEY = "prisma-storage-founder-token";
 let workerUrlOverride = "";
 export const MAX_PRESIGN_SECONDS = 3600;
 export const SIGN_BATCH_SIZE = 4;
@@ -36,6 +40,18 @@ export function clearStorageToken() {
     localStorage.removeItem(TOKEN_KEY);
 }
 
+export function setFounderToken(token) {
+    localStorage.setItem(FOUNDER_TOKEN_KEY, String(token || ""));
+}
+
+export function getFounderToken() {
+    return localStorage.getItem(FOUNDER_TOKEN_KEY) || "";
+}
+
+export function clearFounderToken() {
+    localStorage.removeItem(FOUNDER_TOKEN_KEY);
+}
+
 export function permanentDownloadUrl(publicId) {
     const base = storageWorkerUrl();
     if (!base) throw new Error("Falta configurar VITE_STORAGE_WORKER_URL.");
@@ -59,10 +75,11 @@ export async function storageRequest(path, {
     method = "GET",
     body = null,
     auth = true,
+    authToken = null,
     signal = null
 } = {}) {
     const headers = {};
-    const token = getStorageToken();
+    const token = authToken || getStorageToken();
     if (auth && token) headers.Authorization = `Bearer ${token}`;
     if (body !== null) headers["Content-Type"] = "application/json";
 
@@ -89,7 +106,9 @@ export async function storageRequest(path, {
         }
     }
     if (!response.ok) {
-        fail(String(data.message || `El backend respondió HTTP ${response.status}.`), response.status);
+        // La ruta y el estado viajan en el mensaje: el banner de la UI dice
+        // exactamente qué llamada falló, no sólo el texto del servidor.
+        fail(`${path} (HTTP ${response.status}): ${String(data.message || `El backend respondió HTTP ${response.status}.`)}`, response.status);
     }
     if (method !== "GET" && method !== "HEAD") notifyStorageChange(path);
     return data;
@@ -110,16 +129,35 @@ export async function storageLogin({ username, password }) {
     });
     if (!data.token) fail("El backend no devolvió una sesión válida.", 502);
     setStorageToken(data.token);
+    // La sesión de Fundador es la llave que permite cambiar de rol después.
+    if (String(data.user?.role || "").toLowerCase() === "founder") setFounderToken(data.token);
     return data.user;
 }
 
 export async function selectStorageRole(role) {
-    // El Worker exige el token de Fundador vigente: se adjunta el guardado.
+    // El Worker exige el token de Fundador vigente. Se usa el guardado aparte:
+    // el token activo puede ser el de un rol inferior elegido antes.
+    const founderToken = getFounderToken();
+    const presented = founderToken || getStorageToken();
     const data = await storageRequest("/api/auth/select-role", {
         method: "POST",
-        body: { role }
+        body: { role },
+        authToken: presented || null
+    }).catch((error) => {
+        if (Number(error?.status) === 403 || Number(error?.status) === 401) {
+            // Sin token de Fundador vigente no hay forma de subir de rol desde
+            // la UI: se descarta la sesión para poder iniciar sesión otra vez.
+            clearFounderToken();
+            clearStorageToken();
+            const next = new Error("La sesión de storage ya no puede emitir roles; inicia sesión de Fundador en el panel de almacenamiento.");
+            next.status = error?.status;
+            throw next;
+        }
+        throw error;
     });
     if (!data.token) fail("El backend no devolvió una sesión válida para el rol.", 502);
+    // Un token que todavía puede emitir roles es de Fundador: se conserva.
+    if (!founderToken && presented) setFounderToken(presented);
     setStorageToken(data.token);
     return data.user;
 }
