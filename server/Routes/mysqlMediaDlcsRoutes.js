@@ -312,7 +312,9 @@ const authenticate = sessionAuth(getTenant);
                     body.cover ? cleanText(body.cover, 16000000) : null,
                     ['own', 'mod', 'both'].includes(body.placement) ? body.placement : 'own',
                     cleanText(body.downloadFile?.name || body.downloadFileName, 200) || null,
-                    cleanText(body.downloadFile?.path || body.downloadPath, 1024) || null,
+                    // Sólo se guarda una URL del fileserver; una ruta local del
+                    // equipo del usuario no es descargable para nadie más.
+                    cleanText(body.downloadFile?.url || body.downloadUrl || body.downloadFile?.path || body.downloadPath, 1024) || null,
                     releaseAt,
                     body.showDates !== false ? 1 : 0,
                     project.creator_id

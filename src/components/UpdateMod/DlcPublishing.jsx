@@ -10,6 +10,7 @@ import {
 import { formatTimeLeft } from "../../utils/mediaPublishing.js";
 import { localDateTimeInput } from "../../utils/timezones.js";
 import { uploadImageAsset } from "../../utils/creatorApi.js";
+import { uploadPackage } from "../../utils/fileserver/storageManager.js";
 import { ARCHIVE_EXTENSIONS, isArchivePath } from "../../utils/archiveFiles.js";
 import { shrinkImageDataUrl } from "../../utils/imageResize.js";
 import DlcView from "../DlcView.jsx";
@@ -432,6 +433,13 @@ function DlcPublishing({
         }));
         const hostedCover = await hostIfNeeded(cover);
 
+        // El archivo del DLC va al fileserver: en la BD queda sólo su URL.
+        let dlcDownloadUrl = null;
+        if (downloadFile?.path) {
+            const hosted = await uploadPackage(downloadFile.path, { title: `${title.trim()} (DLC)` });
+            dlcDownloadUrl = hosted?.downloadUrl || null;
+        }
+
         // Guard check: una fecha programada en el pasado no se guarda, con la
         // precisión que sea (hora, día, semana, mes o año).
         if (releaseMode === "scheduled" && releaseDate && Date.parse(releaseDate) <= Date.now()) {
@@ -451,7 +459,7 @@ function DlcPublishing({
                 cover: hostedCover,
                 items,
                 placement,
-                downloadFile: downloadFile ? { name: downloadFile.name, path: downloadFile.path } : null,
+                downloadFile: downloadFile ? { name: downloadFile.name, url: dlcDownloadUrl } : null,
                 releaseAt,
                 showDates
             });

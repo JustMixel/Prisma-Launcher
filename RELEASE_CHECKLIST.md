@@ -29,7 +29,7 @@
 
 ## 5. PCN (Prisma Creator Network) en forma real
 
-- [ ] Subida real de assets multimedia y de DLCs (el paquete del mod ya sube al fileserver desde §224 vía `uploadPackage`): hoy imágenes/video de media y el archivo de DLC viajan como dataURL/URL en JSON; falta el pipeline con límites y validación de tipos/tamaños para esos assets, guardando el link permanente en la BD.
+- [ ] Subida real de assets multimedia y de DLCs (el paquete del mod ya sube al fileserver desde §224 vía `uploadPackage`): hoy imágenes/video de media y el archivo de DLC viajan como dataURL/URL en JSON; falta el pipeline con límites y validación de tipos/tamaños para esos assets, guardando el link permanente en la BD. Avance 22/12: las imágenes ya se hospedan por `POST /api/assets` del reino (disco o imgbb) y los formularios de DLC, media y reportes guardan URLs; el archivo del DLC ahora sube por `uploadPackage` y la BD guarda su URL (nunca la ruta local). Falta la corrida e2e desde la app con una cuenta real y los videos/adjuntos.
 - [ ] Flujo de publicación de punta a punta contra el fileserver real (crear → subir paquete → versionar → publicar → visible en Store → descargar): backend y UI cableados en §224 (publicar crea/actualiza el mod vinculado); falta la corrida con Worker/Tigris reales configurados en el endpoint.
 
 
