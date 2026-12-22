@@ -26,7 +26,9 @@ const index = read("server/index.js");
 const api = read("src/utils/messagesApi.js");
 const component = read("src/components/Messages.jsx");
 const css = read("src/components/Messages.module.css");
-const creator = read("src/components/Creator.jsx");
+const app = read("src/App.jsx");
+const appCss = read("src/App.css");
+const tabs = read("src/utils/settings.js");
 
 record("la migración crea mensajes y lecturas con aislamiento por reino", () => {
     assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS realm_messages"));
@@ -91,10 +93,15 @@ record("el cliente envuelve las cinco operaciones", () => {
     }
 });
 
-record("la vista se abre desde el PCN y cubre bandeja, enviados y editor", () => {
-    assert.ok(creator.includes('import Messages from "./Messages.jsx"'));
-    assert.ok(creator.includes('if (view === "messages")'));
-    assert.ok(creator.includes('setView("messages")'));
+record("la vista se abre desde el botón junto al perfil y cubre bandeja, enviados y editor", () => {
+    assert.ok(app.includes('import Messages from "./components/Messages.jsx"'));
+    assert.ok(app.includes('import prismaIcon from "./assets/prisma-icon.png"'));
+    assert.ok(app.includes('className="messages-btn"'));
+    assert.ok(app.includes('onClick={() => setActiveTab("messages")}'));
+    assert.ok(app.includes('{activeTab === "messages" && <Messages session={session} />}'));
+    assert.ok(appCss.includes(".messages-btn"));
+    assert.ok(appCss.includes(".messages-btn-icon"));
+    assert.ok(tabs.includes('"messages"'));
     assert.ok(component.includes("hasAdminPrivileges"));
     assert.ok(component.includes("Nuevo mensaje"));
     assert.ok(component.includes("Enviados"));

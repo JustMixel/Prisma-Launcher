@@ -222,6 +222,56 @@ select:disabled {
   line-height: 1.4;
 }
 
+/* ---- Botón de mensajes junto al recuadro de perfil ---- */
+.messages-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -24px 12px 24px;
+  min-height: 52px;
+  padding: 8px 12px;
+  background-color: var(--c-boton-1, #000000);
+  border: 1px solid var(--c-boton-2, #777777);
+  color: var(--c-boton-3, #f0f0f0);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.messages-btn:hover {
+  background-color: var(--c-boton-4, #1e1e1e);
+  border-color: var(--accent, #d9cd00);
+}
+
+.messages-btn:focus-visible {
+  outline: 2px solid var(--accent, #d9cd00);
+  outline-offset: 2px;
+}
+
+.messages-btn-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.messages-btn-label {
+  flex: 1;
+  text-align: left;
+}
+
+.messages-badge {
+  min-width: 20px;
+  padding: 1px 5px;
+  background: var(--accent, #d9cd00);
+  color: #111111;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
 /* ---- Navegación / botones ---- */
 .nav {
   width: 100%;

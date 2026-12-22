@@ -75,7 +75,7 @@ const DEFAULTS = {
     [SETTINGS_KEYS.language]: "es"
 };
 
-export const TABS = ["home", "store", "library", "downloads", "configuration", "creator", "dashboard"];
+export const TABS = ["home", "store", "library", "downloads", "messages", "configuration", "creator", "dashboard"];
 
 export function readSetting(key)
 {

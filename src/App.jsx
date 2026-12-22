@@ -7,6 +7,7 @@ import { NotificationsProvider } from "./context/NotificationsContext.jsx";
 import { UploadsProvider, useUploads } from "./context/UploadsContext.jsx";
 import Toasts from "./components/Toasts.jsx";
 import appBase from "./assets/app-base.png";
+import prismaIcon from "./assets/prisma-icon.png";
 import defaultAvatar from "./assets/default-avatar.svg";
 import Home from "./components/Home.jsx";
 const Store = lazy(() => import("./components/Store.jsx"));
@@ -15,6 +16,7 @@ const Library = lazy(() => import("./components/Library.jsx"));
 const Configuration = lazy(() => import("./components/Configuration.jsx"));
 const Creator = lazy(() => import("./components/Creator.jsx"));
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
+import Messages from "./components/Messages.jsx";
 import { useLanguage } from "./hooks/useLanguage.js";
 import { consumeReturnToConnection } from "./utils/serverConnection.js";
 import CustomFileDialog, { IMAGE_FILTERS } from "./components/CustomFileDialog.jsx";
@@ -30,6 +32,7 @@ import { canOpenDashboard, FEATURE_ROLE_COMBO_ENABLED, normalizedRole, resolveEf
 import { readStoredPicture, writeStoredPicture } from "./utils/profilePicture.js";
 import { validateProfileImage } from "./utils/profileAssets.js";
 import { CREATOR_API, mapApiError, updateProfile } from "./utils/creatorApi.js";
+import { fetchMessages } from "./utils/messagesApi.js";
 import { getStorageToken, selectStorageRole, storageSession } from "./utils/fileserver/storageManager.js";
 import { parseColorOverrides, parseGradient, lightenHex } from "./utils/colors.js";
 import { parseSavedThemes } from "./utils/themeLibrary.js";
@@ -145,6 +148,8 @@ function AppContent({ userName, onNameChange })
   const [activeTab, setActiveTab] = useState(initialTab);
   // Enlace de recuperación (correo → launcher): abre la vista especial.
   const [recoverLink, setRecoverLink] = useState(() => recoverLinkFromLocation());
+  // No leídos de la mensajería del reino (badge del botón junto al perfil).
+  const [unreadMessages, setUnreadMessages] = useState(0);
   useEffect(() => {
     let unlisten = null;
     let cancelled = false;
@@ -456,6 +461,23 @@ function AppContent({ userName, onNameChange })
     }
   }, [activeTab, settings.rememberTab]);
 
+  // Badge de mensajes no leídos: se refresca al cambiar de vista y cada minuto.
+  useEffect(() => {
+    if (!session) {
+      setUnreadMessages(0);
+      return undefined;
+    }
+    let active = true;
+    const load = () => {
+      fetchMessages()
+        .then((data) => { if (active) setUnreadMessages(Number(data?.unread || 0)); })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [session, activeTab]);
+
   useEffect(() => {
     if (activeTab !== "dashboard") {
       return undefined;
@@ -610,6 +632,20 @@ function AppContent({ userName, onNameChange })
         </div>
         {pictureError && <p className="user-box-error" role="alert">{pictureError}</p>}
 
+        <button
+          type="button"
+          className="messages-btn"
+          onClick={() => setActiveTab("messages")}
+          aria-label="Mensajes del reino"
+          title="Mensajes del reino"
+        >
+          <img src={prismaIcon} alt="" className="messages-btn-icon" />
+          <span className="messages-btn-label">Mensajes</span>
+          {unreadMessages > 0 && (
+            <span className="messages-badge">{unreadMessages > 99 ? "99+" : unreadMessages}</span>
+          )}
+        </button>
+
     <nav className="nav">
       <button className={activeTab === "home" ? "nav-btn active home-btn" : "nav-btn home-btn"} onClick={() => setActiveTab("home")}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -682,6 +718,7 @@ function AppContent({ userName, onNameChange })
       {activeTab === "store" && <Store />}
       {activeTab === "library" && <Library />}
       {activeTab === "downloads" && <Downloads />}
+      {activeTab === "messages" && <Messages session={session} />}
       {activeTab === "creator" && (
         <Creator
           onNavigate={setActiveTab}

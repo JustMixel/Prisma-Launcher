@@ -81,13 +81,17 @@ export default function Messages({ session }) {
     }, [isAdmin]);
 
     useEffect(() => {
+        if (!session) {
+            setLoading(false);
+            return undefined;
+        }
         let active = true;
         setLoading(true);
         loadInbox()
             .catch((loadError) => { if (active) setError(String(loadError.message || loadError)); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, [loadInbox]);
+    }, [loadInbox, session]);
 
     useEffect(() => {
         if (tab !== "sent") return;
