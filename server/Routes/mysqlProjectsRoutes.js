@@ -736,6 +736,8 @@ const authenticate = sessionAuth(getTenant);
     const GROUP_IMAGE_MAX_LENGTH = 9_000_000;
     const GROUP_LOGO_PATTERN = /^data:image\/(?:png|gif);base64,[A-Za-z0-9+/=\r\n]+$/;
     const GROUP_BANNER_PATTERN = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/;
+    // Los visuales hospedados llegan como URL, no como data URL.
+    const GROUP_IMAGE_URL_PATTERN = /^https?:\/\/[^\s"'<>]{1,2000}$/i;
 
     function slugifyGroupName(value) {
         const slug = String(value || '')
@@ -749,7 +751,9 @@ const authenticate = sessionAuth(getTenant);
     }
 
     function isValidGroupImage(value, kind) {
-        if (typeof value !== 'string' || value.length > GROUP_IMAGE_MAX_LENGTH) return false;
+        if (typeof value !== 'string') return false;
+        if (GROUP_IMAGE_URL_PATTERN.test(value)) return value.length <= 2048;
+        if (value.length > GROUP_IMAGE_MAX_LENGTH) return false;
         return (kind === 'logo' ? GROUP_LOGO_PATTERN : GROUP_BANNER_PATTERN).test(value);
     }
 

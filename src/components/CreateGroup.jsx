@@ -6,6 +6,7 @@ import { CREATOR_API, fetchJson, jsonOptions, mapApiError } from "../utils/creat
 import { GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX, addInviteSelection, buildCreateGroupPayload, eligibleGroupInvitees, searchGroupInvitees, toggleInviteSelection } from "../utils/groups.js";
 import { GROUP_IMAGE_FILTERS, GROUP_IMAGE_READ_ERROR, readImageFile, validateGroupImage } from "../utils/groupAssets.js";
 import { boundedImageDataUrl } from "../utils/imageResize.js";
+import { uploadImageAsset } from "../utils/creatorApi.js";
 import styles from "./CreateGroup.module.css";
 
 function ImageIcon()
@@ -103,7 +104,8 @@ function CreateGroup({ users = [], session, onBack, onCreated })
         }
         try {
             const dataUrl = await boundedImageDataUrl(await invoke("read_file_as_data_url", { path }));
-            await applyImage(kind, path, dataUrl);
+            const hosted = await uploadImageAsset(dataUrl);
+            await applyImage(kind, path, hosted.url);
         } catch {
             setImageErrors((previous) => ({ ...previous, [kind]: GROUP_IMAGE_READ_ERROR }));
         }
@@ -119,7 +121,8 @@ function CreateGroup({ users = [], session, onBack, onCreated })
         }
         try {
             const dataUrl = await boundedImageDataUrl(await readImageFile(file));
-            await applyImage(kind, file.name, dataUrl);
+            const hosted = await uploadImageAsset(dataUrl);
+            await applyImage(kind, file.name, hosted.url);
         } catch {
             setImageErrors((previous) => ({ ...previous, [kind]: GROUP_IMAGE_READ_ERROR }));
         }
