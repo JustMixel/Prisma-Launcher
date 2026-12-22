@@ -1307,6 +1307,17 @@ const authenticate = sessionAuth(getTenant);
     const PROFILE_COMMENT_MAX = 500;
     const PROFILE_IMAGE_MAX_LENGTH = 9_000_000;
     const PROFILE_AVATAR_PATTERN = /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$/;
+    // URL hospedada (fileserver o servicio externo): la imagen ya no viaja en el JSON.
+    const PROFILE_IMAGE_URL_PATTERN = /^https?:\/\/[^\s"'<>]{1,2000}$/i;
+    const PROFILE_URL_MAX_LENGTH = 2048;
+    const isProfileImageValue = (value) => typeof value === 'string'
+        && (PROFILE_AVATAR_PATTERN.test(value) || PROFILE_IMAGE_URL_PATTERN.test(value));
+    const profileImageFits = (value) => value.length <= (value.startsWith('data:')
+        ? PROFILE_IMAGE_MAX_LENGTH
+        : PROFILE_URL_MAX_LENGTH);
+    const profileImageStorage = (value) => (!value
+        ? 'external'
+        : value.startsWith('data:') ? 'dataurl-legacy' : 'fileserver');
 
     function canManageProfile(target, viewer) {
         if (!target || !viewer) return false;
@@ -1492,11 +1503,11 @@ const authenticate = sessionAuth(getTenant);
             return res.status(400).json({ error: 'invalid_display_name' });
         }
         if (avatar !== undefined && avatar !== null && avatar !== ''
-            && (typeof avatar !== 'string' || avatar.length > PROFILE_IMAGE_MAX_LENGTH || !PROFILE_AVATAR_PATTERN.test(avatar))) {
+            && (!isProfileImageValue(avatar) || !profileImageFits(avatar))) {
             return res.status(400).json({ error: 'invalid_avatar' });
         }
         if (banner !== undefined && banner !== null && banner !== ''
-            && (typeof banner !== 'string' || banner.length > PROFILE_IMAGE_MAX_LENGTH || !PROFILE_AVATAR_PATTERN.test(banner))) {
+            && (!isProfileImageValue(banner) || !profileImageFits(banner))) {
             return res.status(400).json({ error: 'invalid_banner' });
         }
         const nextPrivacy = privacy && typeof privacy === 'object' ? privacy : {};
@@ -1518,12 +1529,12 @@ const authenticate = sessionAuth(getTenant);
             params.push(bio.trim() ? bio.slice(0, PROFILE_BIO_MAX) : null);
         }
         if (avatar !== undefined) {
-            sets.push('avatar_url = ?');
-            params.push(avatar || null);
+            sets.push('avatar_url = ?', 'avatar_storage = ?');
+            params.push(avatar || null, profileImageStorage(avatar || ''));
         }
         if (banner !== undefined) {
-            sets.push('banner_url = ?');
-            params.push(banner || null);
+            sets.push('banner_url = ?', 'banner_storage = ?');
+            params.push(banner || null, profileImageStorage(banner || ''));
         }
         const privacyColumns = PROFILE_PRIVACY_COLUMNS;
         for (const [key, column] of Object.entries(privacyColumns)) {

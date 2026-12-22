@@ -1,5 +1,6 @@
 import { PROVISION_ROLES } from "./config.js";
 import { handleAdmin } from "./src/admin.js";
+import { handleAssets } from "./src/assets.js";
 import { handleAuth, requireFounder, requireRole, requireUser } from "./src/auth.js";
 import { HttpError } from "./src/errors.js";
 import { handleDistributed } from "./src/distributed.js";
@@ -47,6 +48,12 @@ export default {
             const downloadResponse = await handleDownload(request, env, repository, provider, pathname);
             if (downloadResponse) return downloadResponse;
 
+            // Visuales públicos (avatares, banners): GET sin sesión.
+            if (pathname.startsWith("/assets/")) {
+                const assetResponse = await handleAssets(request, env, repository, provider, pathname, null);
+                if (assetResponse) return assetResponse;
+            }
+
             if (pathname === "/api/storage/capacity" && request.method === "GET") {
                 const user = await requireUser(request, env, repository);
                 const accounts = await repository.capacitySnapshot();
@@ -82,6 +89,12 @@ export default {
                 if (distributedResponse) return distributedResponse;
                 const uploadResponse = await handleUploads(request, env, repository, provider, pathname, user);
                 if (uploadResponse) return uploadResponse;
+            }
+
+            if (pathname === "/api/assets" || pathname.startsWith("/api/assets/")) {
+                const user = await requireUser(request, env, repository);
+                const assetResponse = await handleAssets(request, env, repository, provider, pathname, user);
+                if (assetResponse) return assetResponse;
             }
 
             if (pathname.startsWith("/api/admin/provision/")) {

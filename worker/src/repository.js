@@ -177,6 +177,46 @@ export class Repository {
         return changes(result) > 0;
     }
 
+    async getAsset(publicId) {
+        return this.first(
+            `SELECT * FROM assets WHERE public_id = ? LIMIT 1`,
+            publicId
+        );
+    }
+
+    async insertAsset(asset) {
+        await this.run(
+            `INSERT INTO assets
+                (id, public_id, owner_id, content_type, size_bytes, storage_account_id, object_key, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            asset.id,
+            asset.publicId,
+            asset.ownerId,
+            asset.contentType,
+            asset.sizeBytes,
+            asset.accountId,
+            asset.objectKey,
+            asset.createdAt
+        );
+        return this.getAsset(asset.publicId);
+    }
+
+    async deleteAsset(publicId) {
+        const result = await this.run(`DELETE FROM assets WHERE public_id = ?`, publicId);
+        return changes(result) > 0;
+    }
+
+    // Suma (o resta, con bytes negativos) el tamaño comprometido de una cuenta.
+    async addCommitted(accountId, bytes) {
+        await this.run(
+            `UPDATE storage_accounts SET committed_bytes = MAX(0, committed_bytes + ?),
+                updated_at = ? WHERE id = ?`,
+            Number(bytes) || 0,
+            new Date().toISOString(),
+            accountId
+        );
+    }
+
     async getCredentials(accountId) {
         return this.first(
             `SELECT id, account_id, access_key_id, secret_ciphertext, secret_iv,

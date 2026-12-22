@@ -7,6 +7,7 @@ import {
     HeadBucketCommand,
     HeadObjectCommand,
     ListObjectsV2Command,
+    PutObjectCommand,
     S3Client,
     UploadPartCommand
 } from "@aws-sdk/client-s3";
@@ -193,8 +194,24 @@ export class TigrisStorageProvider {
         }
     }
 
-    async signPart(accountId, { key, providerUploadId, partNumber, checksumSha256 }) {
+    // Objeto chico de una sola escritura (avatares, banners, covers): sin
+    // multipart ni reserva de partes.
+    async putObject(accountId, { key, body, contentType }) {
         const client = await this.clientForAccount(accountId);
+        const account = await this.repository.getAccount(accountId);
+        try {
+            await client.send(new PutObjectCommand({
+                Bucket: this.bucketFor(account),
+                Key: key,
+                Body: body,
+                ContentType: contentType
+            }));
+        } catch (error) {
+            wrapError("No se pudo guardar el objeto", error);
+        }
+    }
+
+    async signPart(accountId, { key, providerUploadId, partNumber, checksumSha256 }) {        const client = await this.clientForAccount(accountId);
         const account = await this.repository.getAccount(accountId);
         const command = new UploadPartCommand({
             Bucket: this.bucketFor(account),

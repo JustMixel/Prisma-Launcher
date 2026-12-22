@@ -13,6 +13,8 @@ export const MAX_SHARD_BYTES = MAX_ACCOUNT_CAPACITY_BYTES;
 export const PRESIGN_SECONDS = 3600;
 export const PART_SIZE_BYTES = 64 * 1024 * 1024;
 export const MAX_PARTS = 1000;
+// Imágenes de perfil y otros visuales públicos que sirve el Worker.
+export const MAX_ASSET_BYTES = 9_000_000;
 export const SIGN_BATCH_MAX = 32;
 export const SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const UPLOAD_TTL_SECONDS = 24 * 60 * 60;
