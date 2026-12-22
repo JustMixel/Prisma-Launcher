@@ -131,14 +131,14 @@ function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack,
                 type: "info",
                 category: "updates",
                 eventId: "update_started",
-                title: "Actualización iniciada",
+                title: t("modPlay.updateStarted"),
                 description: `${mod.name} · v${nextUpdate.version}`
             });
         } else {
             notify({
                 type: "error",
                 category: "updates",
-                title: "No se pudo iniciar la actualización",
+                title: t("modPlay.updateFailed"),
                 description: mod.name
             });
         }
@@ -187,7 +187,7 @@ function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack,
                     <button
                         className={`${styles["gear-btn"]} ${panel === "config" ? styles["gear-btn-active"] : ""}`}
                         type="button"
-                        title="Configuración del mod"
+                        title={t("modPlay.modConfig")}
                         onClick={() => setPanel(panel === "config" ? null : "config")}
                     >
                         <GearIcon />
@@ -227,7 +227,7 @@ function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack,
                 <button
                     className={`${styles["rail-btn"]} ${panel === "stats" ? styles["rail-btn-active"] : ""}`}
                     type="button"
-                    title="Estadísticas"
+                    title={t("modPlay.stats")}
                     onClick={() => setPanel(panel === "stats" ? null : "stats")}
                 >
                     <ChartIcon />
@@ -244,11 +244,11 @@ function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack,
 
             {panel === "stats" && (
                 <div className={styles["panel"]}>
-                    <h2>Estadísticas</h2>
+                    <h2>{t("modPlay.stats")}</h2>
                     <div><span>Descargas</span><strong>{mod.downloads ?? 0}</strong></div>
                     <div><span>Rating</span><strong>★ {mod.rating ?? 0}</strong></div>
                     <div><span>Tiempo jugado</span><strong>{formatPlaytimeStat(mod.playSeconds)}</strong></div>
-                    <div><span>Versión</span><strong>{mod.version || "1.0.0"}</strong></div>
+                    <div><span>{t("modPlay.version")}</span><strong>{mod.version || "1.0.0"}</strong></div>
                     <div>
                         <span>Instalado</span>
                         <strong>{mod.installedAt ? new Date(mod.installedAt).toLocaleDateString() : "—"}</strong>
@@ -259,7 +259,7 @@ function ModPlayView({ mod, update, updateState, origin, onSwitchServer, onBack,
             {panel === "achievements" && (
                 <div className={styles["panel"]}>
                     <h2>Logros</h2>
-                    <p className={styles["panel-text"]}>Próximamente.</p>
+                    <p className={styles["panel-text"]}>{t("modPlay.comingSoon")}</p>
                 </div>
             )}
 
