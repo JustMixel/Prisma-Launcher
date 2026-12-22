@@ -68,10 +68,14 @@ export default function StorageLoginForm({ onLoggedIn = () => {}, accountName = 
                         {t("storage.firstLoginHint", { path: "%APPDATA%\\.prisma\\storage-founder.txt" })}
                     </p>
                     <form className={styles["form"]} onSubmit={submit}>
-                        <div className={styles["accountRow"]}>
-                            <span className={styles["accountLabel"]}>{t("account.username")}</span>
-                            <strong className={styles["accountName"]}>{accountName}</strong>
-                        </div>
+                        <input
+                            className={styles["box"]}
+                            value={accountName}
+                            readOnly
+                            aria-readonly="true"
+                            aria-label={t("account.username")}
+                            title={t("account.username")}
+                        />
                         <input
                             className={styles["box"]}
                             type="password"
