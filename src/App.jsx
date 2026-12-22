@@ -4,7 +4,6 @@ import { listen } from "@tauri-apps/api/event";
 import { useDownloads } from "./context/DownloadsContext.jsx";
 import { DownloadsProvider } from "./context/DownloadsContext.jsx";
 import { NotificationsProvider } from "./context/NotificationsContext.jsx";
-import { useNotifications } from "./context/NotificationsContext.jsx";
 import { UploadsProvider, useUploads } from "./context/UploadsContext.jsx";
 import Toasts from "./components/Toasts.jsx";
 import appBase from "./assets/app-base.png";
@@ -134,7 +133,6 @@ function AppContent({ userName, onNameChange })
     pcnBadgeNotifications: readSetting(SETTINGS_KEYS.pcnBadgeNotifications) !== "false"
   }));
   const { t } = useLanguage();
-  const { notify } = useNotifications();
   const activeRole = resolveEffectiveRole(settings.activeRole, getSession()?.role);
   const visualFilters = parseFilterList(settings.customFilters);
   const filterStylesheet = buildFilterStylesheet(visualFilters, settings.activeFilterId);
@@ -478,25 +476,6 @@ function AppContent({ userName, onNameChange })
     return () => { cancelled = true; };
   }, [activeTab, activeRole, dashboardUser, authorizeDashboard]);
 
-  // Primer ingreso del fundador al Panel: avisa dónde quedaron las credenciales
-  // del Worker para que pueda iniciar sesión y cambiarlas después.
-  useEffect(() => {
-    if (activeTab !== "dashboard") return;
-    if (String(normalizedRole(activeRole)).toLowerCase() !== "founder") return;
-    if (getStorageToken()) return;
-    try {
-      if (localStorage.getItem("prisma-storage-credentials-hint") === "1") return;
-      localStorage.setItem("prisma-storage-credentials-hint", "1");
-    } catch {
-      // sin localStorage el aviso se repite: no es crítico
-    }
-    notify({
-      type: "info",
-      title: t("storage.credentialsHintTitle"),
-      description: t("storage.credentialsHint", { path: "%APPDATA%\\.prisma\\storage-founder.txt" })
-    });
-  }, [activeTab, activeRole, notify, t]);
-
   function handleSettingChange(key, value)
   {
     writeSetting(key, typeof value === "boolean" ? String(value) : value);
@@ -721,7 +700,7 @@ function AppContent({ userName, onNameChange })
         />
       )}
       {activeTab === "dashboard" && dashboardUser && (
-        <StorageSessionGate>
+        <StorageSessionGate accountName={session?.displayName || session?.username || ""}>
           <PrismaDashboardManager
             role={activeRole}
             fsUser={dashboardUser}

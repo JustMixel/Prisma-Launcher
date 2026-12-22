@@ -6,13 +6,17 @@ import { loginStorage } from "../utils/fileserver/storageManager.js";
 import { useLanguage } from "../hooks/useLanguage.js";
 import styles from "./StorageLoginForm.module.css";
 
-export default function StorageLoginForm({ onLoggedIn = () => {} }) {
+export default function StorageLoginForm({ onLoggedIn = () => {}, accountName = "" }) {
     const { t } = useLanguage();
     const [form, setForm] = useState({ username: "founder", password: "" });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [recovering, setRecovering] = useState(false);
     const [lost, setLost] = useState("");
+    // Primer ingreso del fundador: sólo se pide la clave, con su cuenta como
+    // identidad visible. Después queda el formulario completo.
+    const [firstLogin, setFirstLogin] = useState(() => Boolean(accountName)
+        && localStorage.getItem("prisma-storage-first-login") !== "done");
 
     async function submit(event) {
         event.preventDefault();
@@ -21,6 +25,7 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
         setError("");
         try {
             const user = await loginStorage({ username: form.username.trim(), password: form.password });
+            localStorage.setItem("prisma-storage-first-login", "done");
             setForm((previous) => ({ ...previous, password: "" }));
             onLoggedIn(user || { username: form.username.trim() });
         } catch (loginError) {
@@ -56,6 +61,34 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
                         {t("common.back")}
                     </button>
                 </div>
+            ) : firstLogin ? (
+                <>
+                    <p className={styles["recoverTitle"]}>{t("storage.credentialsHintTitle")}</p>
+                    <p className={styles["recoverHint"]}>
+                        {t("storage.firstLoginHint", { path: "%APPDATA%\\.prisma\\storage-founder.txt" })}
+                    </p>
+                    <form className={styles["form"]} onSubmit={submit}>
+                        <div className={styles["accountRow"]}>
+                            <span className={styles["accountLabel"]}>{t("account.username")}</span>
+                            <strong className={styles["accountName"]}>{accountName}</strong>
+                        </div>
+                        <input
+                            className={styles["box"]}
+                            type="password"
+                            value={form.password}
+                            onChange={(event) => setForm((previous) => ({ ...previous, password: event.target.value }))}
+                            placeholder={t("account.password")}
+                            aria-label={t("account.password")}
+                            autoComplete="current-password"
+                        />
+                        <button className={styles["submit"]} type="submit" disabled={busy || !form.password}>
+                            {busy ? t("account.connecting") : t("account.signIn")}
+                        </button>
+                    </form>
+                    <button type="button" className={styles["recoverToggle"]} onClick={() => setFirstLogin(false)}>
+                        {t("storage.useOtherUser")}
+                    </button>
+                </>
             ) : (
             <>
             <form className={styles["form"]} onSubmit={submit}>

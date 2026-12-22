@@ -10,7 +10,7 @@ import {
 } from "../utils/fileserver/storageManager.js";
 import StorageLoginForm from "./StorageLoginForm.jsx";
 
-export default function StorageSessionGate({ children }) {
+export default function StorageSessionGate({ children, accountName = "" }) {
     const [user, setUser] = useState(null);
     const [checking, setChecking] = useState(() => Boolean(getStorageToken()));
 
@@ -38,5 +38,5 @@ export default function StorageSessionGate({ children }) {
     // Mientras se valida el token guardado no se muestra ni login ni módulo.
     if (checking) return null;
     if (user && getStorageToken()) return children;
-    return <StorageLoginForm onLoggedIn={setUser} />;
+    return <StorageLoginForm onLoggedIn={setUser} accountName={accountName} />;
 }

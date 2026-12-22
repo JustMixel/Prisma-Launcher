@@ -169,3 +169,26 @@
     text-align: center;
     color: var(--c-gris-14, #d0d0d0);
 }
+
+.accountRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    background-color: var(--c-caja-texto-1, #111111);
+}
+
+.accountLabel {
+    font-size: 12px;
+    color: var(--c-caja-texto-4, #777777);
+}
+
+.accountName {
+    font-size: 14px;
+    color: var(--c-caja-texto-3, #f0f0f0);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
