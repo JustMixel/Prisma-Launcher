@@ -1706,6 +1706,8 @@ export const DICTIONARIES = {
         "recover.submit": "Cambiar credenciales",
         "recover.needUser": "Escribí el nuevo usuario.",
         "recover.needPassword": "Escribí la nueva contraseña.",
+        "storage.credentialsHintTitle": "Credenciales del Worker",
+        "storage.credentialsHint": "Tus credenciales de acceso al Worker se generaron en {path}. Iniciá sesión con ellas y más tarde podés cambiarlas desde «Olvidé mis datos».",
     },
     en: {
         "pcn.retryUpload": "Retry upload",
@@ -3389,6 +3391,8 @@ export const DICTIONARIES = {
         "recover.submit": "Change credentials",
         "recover.needUser": "Enter the new username.",
         "recover.needPassword": "Enter the new password.",
+        "storage.credentialsHintTitle": "Worker credentials",
+        "storage.credentialsHint": "Your Worker access credentials were generated at {path}. Sign in with them and you can change them later from «I forgot my details».",
     },
     pt: {
         "pcn.retryUpload": "Repetir envio",
@@ -5072,6 +5076,8 @@ export const DICTIONARIES = {
         "recover.submit": "Alterar credenciais",
         "recover.needUser": "Digite o novo usuário.",
         "recover.needPassword": "Digite a nova senha.",
+        "storage.credentialsHintTitle": "Credenciais do Worker",
+        "storage.credentialsHint": "Suas credenciais de acesso ao Worker foram geradas em {path}. Entre com elas e depois pode alterá-las em «Esqueci meus dados».",
     },
     fr: {
         "pcn.retryUpload": "Réessayer l'envoi",
@@ -6755,6 +6761,8 @@ export const DICTIONARIES = {
         "recover.submit": "Modifier les identifiants",
         "recover.needUser": "Saisis le nouvel identifiant.",
         "recover.needPassword": "Saisis le nouveau mot de passe.",
+        "storage.credentialsHintTitle": "Identifiants du Worker",
+        "storage.credentialsHint": "Tes identifiants d'accès au Worker ont été générés dans {path}. Connecte-toi avec eux et tu pourras les modifier plus tard depuis « J'ai oublié mes identifiants ».",
     },
     de: {
         "pcn.retryUpload": "Upload erneut versuchen",
@@ -8438,6 +8446,8 @@ export const DICTIONARIES = {
         "recover.submit": "Zugangsdaten ändern",
         "recover.needUser": "Gib den neuen Benutzernamen ein.",
         "recover.needPassword": "Gib das neue Passwort ein.",
+        "storage.credentialsHintTitle": "Worker-Zugangsdaten",
+        "storage.credentialsHint": "Deine Worker-Zugangsdaten wurden in {path} erzeugt. Melde dich damit an; später kannst du sie über «Zugangsdaten vergessen» ändern.",
     },
     it: {
         "pcn.retryUpload": "Riprova caricamento",
@@ -10121,6 +10131,8 @@ export const DICTIONARIES = {
         "recover.submit": "Cambia credenziali",
         "recover.needUser": "Inserisci il nuovo utente.",
         "recover.needPassword": "Inserisci la nuova password.",
+        "storage.credentialsHintTitle": "Credenziali del Worker",
+        "storage.credentialsHint": "Le tue credenziali di accesso al Worker sono state generate in {path}. Accedi con esse e potrai cambiarle da «Ho dimenticato i dati».",
     },
     ru: {
         "pcn.retryUpload": "Повторить загрузку",
@@ -11804,6 +11816,8 @@ export const DICTIONARIES = {
         "recover.submit": "Изменить данные",
         "recover.needUser": "Введите новый логин.",
         "recover.needPassword": "Введите новый пароль.",
+        "storage.credentialsHintTitle": "Данные доступа к Worker",
+        "storage.credentialsHint": "Ваши данные доступа к Worker созданы в {path}. Войдите с ними, а позже их можно изменить через «Забыл свои данные».",
     },
     ja: {
         "pcn.retryUpload": "アップロードを再試行",
@@ -13487,6 +13501,8 @@ export const DICTIONARIES = {
         "recover.submit": "認証情報を変更",
         "recover.needUser": "新しいユーザー名を入力してください。",
         "recover.needPassword": "新しいパスワードを入力してください。",
+        "storage.credentialsHintTitle": "Worker の認証情報",
+        "storage.credentialsHint": "Worker の認証情報は {path} に生成されました。それでログインし、後から「ログイン情報を忘れた」で変更できます。",
     },
     ko: {
         "pcn.retryUpload": "업로드 재시도",
@@ -15170,6 +15186,8 @@ export const DICTIONARIES = {
         "recover.submit": "자격 증명 변경",
         "recover.needUser": "새 사용자 이름을 입력하세요.",
         "recover.needPassword": "새 비밀번호를 입력하세요.",
+        "storage.credentialsHintTitle": "Worker 자격 증명",
+        "storage.credentialsHint": "Worker 액세스 자격 증명이 {path}에 생성되었습니다. 그것으로 로그인하고 나중에 «내 정보를 잊었어요»에서 변경할 수 있습니다.",
     },
     "zh-Hans": {
         "pcn.retryUpload": "重试上传",
@@ -16853,6 +16871,8 @@ export const DICTIONARIES = {
         "recover.submit": "修改凭据",
         "recover.needUser": "请输入新用户名。",
         "recover.needPassword": "请输入新密码。",
+        "storage.credentialsHintTitle": "Worker 凭据",
+        "storage.credentialsHint": "你的 Worker 访问凭据已生成在 {path}。用它登录，之后可在「我忘记了登录信息」中修改。",
     },
     "zh-Hant": {
         "pcn.retryUpload": "重試上傳",
@@ -18536,6 +18556,8 @@ export const DICTIONARIES = {
         "recover.submit": "變更憑證",
         "recover.needUser": "請輸入新使用者名稱。",
         "recover.needPassword": "請輸入新密碼。",
+        "storage.credentialsHintTitle": "Worker 憑證",
+        "storage.credentialsHint": "你的 Worker 存取憑證已產生在 {path}。用它登入，之後可在「我忘記了登入資訊」中修改。",
     },
     pl: {
         "pcn.retryUpload": "Ponów wysyłkę",
@@ -20219,6 +20241,8 @@ export const DICTIONARIES = {
         "recover.submit": "Zmień dane",
         "recover.needUser": "Podaj nową nazwę użytkownika.",
         "recover.needPassword": "Podaj nowe hasło.",
+        "storage.credentialsHintTitle": "Dane logowania Worker",
+        "storage.credentialsHint": "Twoje dane dostępu do Worker utworzono w {path}. Zaloguj się nimi, a później możesz je zmienić w «Nie pamiętam danych».",
     },
     tr: {
         "pcn.retryUpload": "Yüklemeyi yeniden dene",
@@ -21902,6 +21926,8 @@ export const DICTIONARIES = {
         "recover.submit": "Bilgileri değiştir",
         "recover.needUser": "Yeni kullanıcı adını gir.",
         "recover.needPassword": "Yeni parolayı gir.",
+        "storage.credentialsHintTitle": "Worker bilgileri",
+        "storage.credentialsHint": "Worker erişim bilgilerin {path} konumunda oluşturuldu. Onlarla giriş yap; sonra «Bilgilerimi unuttum»dan değiştirebilirsin.",
     },
     nl: {
         "pcn.retryUpload": "Upload opnieuw proberen",
@@ -23585,6 +23611,8 @@ export const DICTIONARIES = {
         "recover.submit": "Gegevens wijzigen",
         "recover.needUser": "Voer de nieuwe gebruikersnaam in.",
         "recover.needPassword": "Voer het nieuwe wachtwoord in.",
+        "storage.credentialsHintTitle": "Worker-inloggegevens",
+        "storage.credentialsHint": "Je Worker-toegangsgegevens zijn aangemaakt in {path}. Log daarmee in; later kun je ze wijzigen via «Gegevens vergeten».",
     },
     ar: {
         "pcn.retryUpload": "إعادة محاولة الرفع",
@@ -25268,6 +25296,8 @@ export const DICTIONARIES = {
         "recover.submit": "تغيير البيانات",
         "recover.needUser": "أدخل اسم المستخدم الجديد.",
         "recover.needPassword": "أدخل كلمة المرور الجديدة.",
+        "storage.credentialsHintTitle": "بيانات اعتماد Worker",
+        "storage.credentialsHint": "تم إنشاء بيانات الوصول إلى Worker في {path}. سجّل الدخول بها ويمكنك تغييرها لاحقاً من «نسيت بياناتي».",
     }
 };
 
