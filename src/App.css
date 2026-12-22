@@ -146,6 +146,7 @@ select:disabled {
 /* ---- Recuadro de usuario ---- */
 .user-box {
   width: 100%;
+  position: relative;
   display: flex;
   flex-direction: row;         /* horizontal: imagen + texto */
   align-items: center;         /* centra la imagen en el recuadro */
@@ -196,6 +197,8 @@ select:disabled {
   display: flex;
   flex-direction: column;
   margin-left: 12px;
+  padding-right: 28px;
+  min-width: 0;
   text-align: left;
   cursor: pointer;
 }
@@ -222,54 +225,42 @@ select:disabled {
   line-height: 1.4;
 }
 
-/* ---- Botón de mensajes junto al recuadro de perfil ---- */
-.messages-btn {
-  display: flex;
+/* ---- Botón de Prisma Newswire dentro del recuadro de perfil ---- */
+.newswire-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  margin: -24px 12px 24px;
-  min-height: 52px;
-  padding: 8px 12px;
-  background-color: var(--c-boton-1, #000000);
-  border: 1px solid var(--c-boton-2, #777777);
-  color: var(--c-boton-3, #f0f0f0);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--c-icono-boton-1, #ffffff);
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
 }
 
-.messages-btn:hover {
-  background-color: var(--c-boton-4, #1e1e1e);
+.newswire-btn:hover {
+  background: var(--c-boton-4, #1e1e1e);
   border-color: var(--accent, #d9cd00);
+  color: var(--accent, #d9cd00);
 }
 
-.messages-btn:focus-visible {
+.newswire-btn:focus-visible {
   outline: 2px solid var(--accent, #d9cd00);
   outline-offset: 2px;
 }
 
-.messages-btn-icon {
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
-  flex-shrink: 0;
-}
-
-.messages-btn-label {
-  flex: 1;
-  text-align: left;
-}
-
-.messages-badge {
-  min-width: 20px;
-  padding: 1px 5px;
+.newswire-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--accent, #d9cd00);
-  color: #111111;
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
 }
 
 /* ---- Navegación / botones ---- */

@@ -1,84 +1,54 @@
-// Bandeja de mensajes del reino: lectura para todos y envío de mensajes o
-// anuncios para la administración (Founder / administrator). Sin respuestas.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// Prisma Newswire: canal estilo Discord. La administración publica mensajes,
+// links y encuestas; el resto sólo lee, reacciona y vota.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hasAdminPrivileges } from "../utils/roles.js";
 import {
     deleteRealmMessage,
     fetchMessages,
-    fetchSentMessages,
     markRealmMessageRead,
-    sendRealmMessage
+    sendRealmMessage,
+    toggleReaction,
+    votePoll
 } from "../utils/messagesApi.js";
 import styles from "./Messages.module.css";
 
-const EMPTY_FORM = {
-    kind: "announcement",
-    title: "",
-    body: "",
-    audience: "all",
-    audienceRole: "member",
-    audienceUser: "",
-    expiresAt: ""
-};
+const QUICK_REACTIONS = ["👍", "❤️", "🎉", "👀"];
+const EMPTY_POLL = { question: "", options: ["", ""] };
+const POLL_MAX_OPTIONS = 6;
 
-const KIND_LABELS = { message: "Mensaje", announcement: "Anuncio" };
-const ROLE_OPTIONS = [
-    { value: "member", label: "Miembro" },
-    { value: "activated", label: "Miembro activado" },
-    { value: "tester", label: "Tester" },
-    { value: "developer", label: "Desarrollador" },
-    { value: "administrator", label: "Administrador" },
-    { value: "founder", label: "Founder" }
-];
-const AUDIENCE_OPTIONS = [
-    { value: "all", label: "Todo el reino" },
-    { value: "role", label: "Un rol" },
-    { value: "user", label: "Un usuario" }
-];
-
-function formatDate(value) {
+function formatTime(value) {
     if (!value) return "";
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return String(value);
-    return date.toLocaleString("es", { dateStyle: "short", timeStyle: "short" });
+    const sameDay = date.toDateString() === new Date().toDateString();
+    return sameDay
+        ? date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })
+        : date.toLocaleString("es", { dateStyle: "short", timeStyle: "short" });
 }
 
-function audienceLabel(entry) {
-    if (entry.audience === "role") {
-        const role = ROLE_OPTIONS.find((option) => option.value === entry.audienceRole);
-        return `Rol: ${role?.label || entry.audienceRole}`;
-    }
-    if (entry.audience === "user") {
-        return `Para: ${entry.audienceUser ? `@${entry.audienceUser}` : "usuario"}`;
-    }
-    return "Todo el reino";
+function initialOf(name) {
+    return String(name || "?").trim().charAt(0).toUpperCase() || "?";
 }
 
 export default function Messages({ session }) {
     const isAdmin = hasAdminPrivileges(session);
-    const [tab, setTab] = useState("inbox");
     const [items, setItems] = useState([]);
-    const [sent, setSent] = useState([]);
-    const [unread, setUnread] = useState(0);
-    const [selected, setSelected] = useState(null);
-    const [composing, setComposing] = useState(false);
-    const [form, setForm] = useState(EMPTY_FORM);
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const [notice, setNotice] = useState("");
+    const [text, setText] = useState("");
+    const [linkUrl, setLinkUrl] = useState("");
+    const [showLink, setShowLink] = useState(false);
+    const [poll, setPoll] = useState(EMPTY_POLL);
+    const [showPoll, setShowPoll] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const feedRef = useRef(null);
 
-    const loadInbox = useCallback(async () => {
+    const load = useCallback(async () => {
         const data = await fetchMessages();
-        setItems(Array.isArray(data.items) ? data.items : []);
-        setUnread(Number(data.unread || 0));
+        // El backend devuelve lo más nuevo primero; el canal se lee abajo.
+        setItems(Array.isArray(data.items) ? [...data.items].reverse() : []);
+        return Array.isArray(data.items) ? data.items : [];
     }, []);
-
-    const loadSent = useCallback(async () => {
-        if (!isAdmin) return;
-        const data = await fetchSentMessages();
-        setSent(Array.isArray(data.items) ? data.items : []);
-    }, [isAdmin]);
 
     useEffect(() => {
         if (!session) {
@@ -87,51 +57,45 @@ export default function Messages({ session }) {
         }
         let active = true;
         setLoading(true);
-        loadInbox()
+        load()
+            .then((latest) => {
+                if (!active) return;
+                // Marca leídos los no leídos visibles (tope acotado).
+                latest.filter((entry) => !entry.read).slice(0, 20).forEach((entry) => {
+                    markRealmMessageRead(entry.publicId).catch(() => {});
+                });
+            })
             .catch((loadError) => { if (active) setError(String(loadError.message || loadError)); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
-    }, [loadInbox, session]);
+    }, [load, session]);
 
     useEffect(() => {
-        if (tab !== "sent") return;
-        loadSent().catch((loadError) => setError(String(loadError.message || loadError)));
-    }, [tab, loadSent]);
-
-    const list = useMemo(() => (tab === "sent" ? sent : items), [tab, sent, items]);
-
-    async function openMessage(entry) {
-        setSelected(entry);
-        if (entry.read || tab === "sent") return;
-        try {
-            await markRealmMessageRead(entry.publicId);
-            setItems((previous) => previous.map((item) =>
-                item.publicId === entry.publicId ? { ...item, read: true } : item));
-            setUnread((previous) => Math.max(0, previous - 1));
-        } catch (readError) {
-            setError(String(readError.message || readError));
-        }
-    }
+        const feed = feedRef.current;
+        if (feed) feed.scrollTop = feed.scrollHeight;
+    }, [items]);
 
     async function handleSend(event) {
-        event.preventDefault();
+        event?.preventDefault();
+        if (!isAdmin) return;
+        const pollPayload = showPoll && poll.question.trim()
+            ? { question: poll.question.trim(), options: poll.options.map((option) => option.trim()).filter(Boolean) }
+            : undefined;
+        if (!text.trim() && !linkUrl.trim() && !pollPayload) return;
         setBusy(true);
         setError("");
-        setNotice("");
         try {
             await sendRealmMessage({
-                kind: form.kind,
-                title: form.title,
-                body: form.body,
-                audience: form.audience,
-                audienceRole: form.audience === "role" ? form.audienceRole : undefined,
-                audienceUser: form.audience === "user" ? form.audienceUser : undefined,
-                expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : undefined
+                body: text,
+                linkUrl: showLink ? linkUrl : undefined,
+                poll: pollPayload
             });
-            setForm(EMPTY_FORM);
-            setComposing(false);
-            setNotice("Enviado.");
-            await Promise.all([loadInbox(), loadSent()]);
+            setText("");
+            setLinkUrl("");
+            setShowLink(false);
+            setPoll(EMPTY_POLL);
+            setShowPoll(false);
+            await load();
         } catch (sendError) {
             setError(String(sendError.message || sendError));
         } finally {
@@ -139,181 +103,224 @@ export default function Messages({ session }) {
         }
     }
 
-    async function handleDelete(entry) {
-        if (!window.confirm(`¿Eliminar «${entry.title}»?`)) return;
-        setBusy(true);
-        setError("");
+    async function handleReaction(entry, emoji) {
         try {
-            await deleteRealmMessage(entry.publicId);
-            if (selected?.publicId === entry.publicId) setSelected(null);
-            await Promise.all([loadInbox(), loadSent()]);
-        } catch (deleteError) {
-            setError(String(deleteError.message || deleteError));
-        } finally {
-            setBusy(false);
+            const data = await toggleReaction(entry.publicId, emoji);
+            setItems((previous) => previous.map((item) =>
+                item.publicId === entry.publicId ? { ...item, reactions: data.reactions || [] } : item));
+        } catch (reactionError) {
+            setError(String(reactionError.message || reactionError));
         }
     }
 
-    function updateForm(key, value) {
-        setForm((previous) => ({ ...previous, [key]: value }));
+    async function handleVote(entry, optionIndex) {
+        try {
+            const data = await votePoll(entry.publicId, optionIndex);
+            setItems((previous) => previous.map((item) =>
+                item.publicId === entry.publicId ? { ...item, poll: data.poll } : item));
+        } catch (voteError) {
+            setError(String(voteError.message || voteError));
+        }
     }
 
+    async function handleDelete(entry) {
+        if (!window.confirm("¿Eliminar esta publicación del Newswire?")) return;
+        try {
+            await deleteRealmMessage(entry.publicId);
+            await load();
+        } catch (deleteError) {
+            setError(String(deleteError.message || deleteError));
+        }
+    }
+
+    function handleKeyDown(event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            handleSend(event);
+        }
+    }
+
+    function updatePollOption(index, value) {
+        setPoll((previous) => ({
+            ...previous,
+            options: previous.options.map((option, optionIndex) => optionIndex === index ? value : option)
+        }));
+    }
+
+    const pollTotal = (entry) => (entry.poll?.options || []).reduce((sum, option) => sum + Number(option.votes || 0), 0);
+
     return (
-        <section className={styles.messages}>
-            <header className={styles.head}>
-                <div>
-                    <h1 className={styles.title}>Mensajes del reino</h1>
-                    <p className={styles.subtitle}>
-                        Comunicados de la administración. Es un canal de una sola vía: no se responde.
-                    </p>
-                </div>
-                <div className={styles.headActions}>
-                    {isAdmin && (
-                        <button
-                            type="button"
-                            className={styles.primaryButton}
-                            onClick={() => { setComposing((value) => !value); setSelected(null); setError(""); setNotice(""); }}
-                        >
-                            {composing ? "Cerrar editor" : "Nuevo mensaje"}
-                        </button>
-                    )}
-                </div>
+        <section className={styles.newswire}>
+            <header className={styles.channelHead}>
+                <h1 className={styles.channelTitle}>Prisma Newswire</h1>
+                <p className={styles.channelSubtitle}>
+                    Comunicados oficiales del reino. Sólo la administración publica; podés reaccionar y votar.
+                </p>
             </header>
 
-            <div className={styles.tabs}>
-                <button
-                    type="button"
-                    className={tab === "inbox" ? `${styles.tab} ${styles.tabActive}` : styles.tab}
-                    onClick={() => { setTab("inbox"); setSelected(null); setComposing(false); }}
-                >
-                    Recibidos {unread > 0 && <span className={styles.badge}>{unread}</span>}
-                </button>
-                {isAdmin && (
-                    <button
-                        type="button"
-                        className={tab === "sent" ? `${styles.tab} ${styles.tabActive}` : styles.tab}
-                        onClick={() => { setTab("sent"); setSelected(null); setComposing(false); }}
-                    >
-                        Enviados
-                    </button>
+            <div className={styles.feed} ref={feedRef}>
+                {loading && <p className={styles.empty}>Cargando el canal…</p>}
+                {!loading && items.length === 0 && (
+                    <p className={styles.empty}>Todavía no hay publicaciones en el Newswire.</p>
                 )}
+                {items.map((entry) => (
+                    <article key={entry.publicId} className={styles.message}>
+                        <span className={styles.avatar} aria-hidden="true">{initialOf(entry.authorName || entry.author)}</span>
+                        <div className={styles.messageBody}>
+                            <div className={styles.authorLine}>
+                                <span className={styles.author}>{entry.authorName || entry.author || "Administración"}</span>
+                                <span className={styles.time}>{formatTime(entry.createdAt)}</span>
+                                {entry.author && <span className={styles.adminTag}>admin</span>}
+                            </div>
+                            {entry.title && <p className={styles.messageTitle}>{entry.title}</p>}
+                            {entry.body && <p className={styles.text}>{entry.body}</p>}
+                            {entry.linkUrl && (
+                                <a className={styles.linkEmbed} href={entry.linkUrl} target="_blank" rel="noreferrer noopener">
+                                    {entry.linkUrl}
+                                </a>
+                            )}
+                            {entry.poll && (
+                                <div className={styles.poll}>
+                                    <p className={styles.pollQuestion}>{entry.poll.question}</p>
+                                    {entry.poll.options.map((option, optionIndex) => {
+                                        const total = pollTotal(entry);
+                                        const percent = total ? Math.round((Number(option.votes) / total) * 100) : 0;
+                                        return (
+                                            <button
+                                                key={optionIndex}
+                                                type="button"
+                                                className={option.mine ? `${styles.pollOption} ${styles.pollOptionMine}` : styles.pollOption}
+                                                onClick={() => handleVote(entry, optionIndex)}
+                                            >
+                                                <span className={styles.pollBar} style={{ width: `${percent}%` }} />
+                                                <span className={styles.pollLabel}>
+                                                    <span>{option.label}</span>
+                                                    <span>{option.votes} · {percent}%</span>
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <div className={styles.reactions}>
+                                {entry.reactions.map((reaction) => (
+                                    <button
+                                        key={reaction.emoji}
+                                        type="button"
+                                        className={reaction.mine ? `${styles.reaction} ${styles.reactionMine}` : styles.reaction}
+                                        onClick={() => handleReaction(entry, reaction.emoji)}
+                                        title="Reaccionar"
+                                    >
+                                        {reaction.emoji} {reaction.count}
+                                    </button>
+                                ))}
+                                {QUICK_REACTIONS.filter((emoji) =>
+                                    !entry.reactions.some((reaction) => reaction.emoji === emoji)).map((emoji) => (
+                                    <button
+                                        key={emoji}
+                                        type="button"
+                                        className={`${styles.reaction} ${styles.quick}`}
+                                        onClick={() => handleReaction(entry, emoji)}
+                                        title="Reaccionar"
+                                    >
+                                        {emoji}
+                                    </button>
+                                ))}
+                                {isAdmin && (
+                                    <button type="button" className={styles.deleteButton} onClick={() => handleDelete(entry)}>
+                                        ✕
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </article>
+                ))}
             </div>
 
             {error && <p className={styles.error} role="alert">{error}</p>}
-            {notice && <p className={styles.notice}>{notice}</p>}
 
-            {composing && isAdmin && (
+            {isAdmin ? (
                 <form className={styles.composer} onSubmit={handleSend}>
-                    <div className={styles.formRow}>
-                        <label className={styles.label}>
-                            Tipo
-                            <select className={styles.input} value={form.kind} onChange={(event) => updateForm("kind", event.target.value)}>
-                                <option value="announcement">Anuncio</option>
-                                <option value="message">Mensaje</option>
-                            </select>
-                        </label>
-                        <label className={styles.label}>
-                            Destinatarios
-                            <select className={styles.input} value={form.audience} onChange={(event) => updateForm("audience", event.target.value)}>
-                                {AUDIENCE_OPTIONS.map((option) => (
-                                    <option key={option.value} value={option.value}>{option.label}</option>
-                                ))}
-                            </select>
-                        </label>
-                        {form.audience === "role" && (
-                            <label className={styles.label}>
-                                Rol
-                                <select className={styles.input} value={form.audienceRole} onChange={(event) => updateForm("audienceRole", event.target.value)}>
-                                    {ROLE_OPTIONS.map((option) => (
-                                        <option key={option.value} value={option.value}>{option.label}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                        {form.audience === "user" && (
-                            <label className={styles.label}>
-                                Usuario (@alias o id público)
-                                <input className={styles.input} value={form.audienceUser} onChange={(event) => updateForm("audienceUser", event.target.value)} placeholder="@usuario" />
-                            </label>
-                        )}
-                        <label className={styles.label}>
-                            Vence (opcional)
-                            <input className={styles.input} type="datetime-local" value={form.expiresAt} onChange={(event) => updateForm("expiresAt", event.target.value)} />
-                        </label>
+                    {showPoll && (
+                        <div className={styles.pollBuilder}>
+                            <input
+                                className={styles.input}
+                                placeholder="Pregunta de la encuesta"
+                                maxLength={200}
+                                value={poll.question}
+                                onChange={(event) => setPoll((previous) => ({ ...previous, question: event.target.value }))}
+                            />
+                            {poll.options.map((option, index) => (
+                                <div className={styles.pollBuilderRow} key={index}>
+                                    <input
+                                        className={styles.input}
+                                        placeholder={`Opción ${index + 1}`}
+                                        maxLength={80}
+                                        value={option}
+                                        onChange={(event) => updatePollOption(index, event.target.value)}
+                                    />
+                                    {poll.options.length > 2 && (
+                                        <button
+                                            type="button"
+                                            className={styles.smallButton}
+                                            onClick={() => setPoll((previous) => ({
+                                                ...previous,
+                                                options: previous.options.filter((_, optionIndex) => optionIndex !== index)
+                                            }))}
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                            {poll.options.length < POLL_MAX_OPTIONS && (
+                                <button
+                                    type="button"
+                                    className={styles.smallButton}
+                                    onClick={() => setPoll((previous) => ({ ...previous, options: [...previous.options, ""] }))}
+                                >
+                                    + Opción
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {showLink && (
+                        <input
+                            className={styles.input}
+                            placeholder="https://enlace-embebido…"
+                            maxLength={2048}
+                            value={linkUrl}
+                            onChange={(event) => setLinkUrl(event.target.value)}
+                        />
+                    )}
+                    <div className={styles.composerRow}>
+                        <textarea
+                            className={styles.textarea}
+                            placeholder="Publicar en Prisma Newswire…"
+                            rows={2}
+                            maxLength={8000}
+                            value={text}
+                            onChange={(event) => setText(event.target.value)}
+                            onKeyDown={handleKeyDown}
+                        />
+                        <button type="submit" className={styles.sendButton} disabled={busy}>
+                            {busy ? "…" : "Enviar"}
+                        </button>
                     </div>
-                    <label className={styles.label}>
-                        Título
-                        <input className={styles.input} maxLength={160} value={form.title} onChange={(event) => updateForm("title", event.target.value)} placeholder="Título del anuncio" />
-                    </label>
-                    <label className={styles.label}>
-                        Mensaje
-                        <textarea className={styles.textarea} maxLength={8000} rows={5} value={form.body} onChange={(event) => updateForm("body", event.target.value)} placeholder="Escribí el comunicado…" />
-                    </label>
-                    <div className={styles.formActions}>
-                        <button type="button" className={styles.cancelButton} onClick={() => { setComposing(false); setForm(EMPTY_FORM); }}>Cancelar</button>
-                        <button type="submit" className={styles.primaryButton} disabled={busy || !form.title.trim() || !form.body.trim()}>
-                            {busy ? "Enviando…" : "Enviar"}
+                    <div className={styles.composerTools}>
+                        <button type="button" className={styles.toolButton} onClick={() => setShowLink((value) => !value)}>
+                            {showLink ? "Quitar link" : "Link"}
+                        </button>
+                        <button type="button" className={styles.toolButton} onClick={() => setShowPoll((value) => !value)}>
+                            {showPoll ? "Quitar encuesta" : "Encuesta"}
                         </button>
                     </div>
                 </form>
+            ) : (
+                <p className={styles.readOnly}>
+                    Sólo la administración del reino puede publicar en este canal.
+                </p>
             )}
-
-            <div className={styles.layout}>
-                <ul className={styles.list}>
-                    {loading && tab === "inbox" && <li className={styles.empty}>Cargando…</li>}
-                    {!loading && list.length === 0 && (
-                        <li className={styles.empty}>
-                            {tab === "sent" ? "Todavía no enviaste mensajes." : "No hay mensajes para vos."}
-                        </li>
-                    )}
-                    {list.map((entry) => (
-                        <li key={entry.publicId}>
-                            <button
-                                type="button"
-                                className={[
-                                    styles.listItem,
-                                    selected?.publicId === entry.publicId ? styles.listItemActive : "",
-                                    !entry.read && tab === "inbox" ? styles.listItemUnread : ""
-                                ].join(" ").trim()}
-                                onClick={() => openMessage(entry)}
-                            >
-                                <span className={styles.itemKind}>{KIND_LABELS[entry.kind] || entry.kind}</span>
-                                <span className={styles.itemTitle}>{entry.title}</span>
-                                <span className={styles.itemMeta}>
-                                    {formatDate(entry.createdAt)}
-                                    {tab === "sent" ? ` · leído por ${entry.readCount || 0}` : (!entry.read ? " · nuevo" : "")}
-                                </span>
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-
-                <article className={styles.detail}>
-                    {selected ? (
-                        <>
-                            <header className={styles.detailHead}>
-                                <div>
-                                    <span className={styles.itemKind}>{KIND_LABELS[selected.kind] || selected.kind}</span>
-                                    <h2 className={styles.detailTitle}>{selected.title}</h2>
-                                    <p className={styles.detailMeta}>
-                                        {selected.authorName ? `De @${selected.author} · ` : ""}
-                                        {formatDate(selected.createdAt)} · {audienceLabel(selected)}
-                                        {selected.expiresAt ? ` · vence ${formatDate(selected.expiresAt)}` : ""}
-                                    </p>
-                                </div>
-                                {isAdmin && (
-                                    <button type="button" className={styles.cancelButton} onClick={() => handleDelete(selected)} disabled={busy}>
-                                        Eliminar
-                                    </button>
-                                )}
-                            </header>
-                            <p className={styles.detailBody}>{selected.body}</p>
-                        </>
-                    ) : (
-                        <p className={styles.empty}>Elegí un mensaje para leerlo.</p>
-                    )}
-                </article>
-            </div>
         </section>
     );
 }

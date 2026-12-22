@@ -1,4 +1,4 @@
-// Cliente de la mensajería unidireccional del reino.
+// Cliente de Prisma Newswire (canal unidireccional del reino).
 import { CREATOR_API, fetchJson, jsonOptions } from "./creatorApi.js";
 
 export function fetchMessages() {
@@ -17,6 +17,20 @@ export function markRealmMessageRead(publicId) {
     return fetchJson(
         `${CREATOR_API}/messages/${encodeURIComponent(publicId)}/read`,
         jsonOptions("POST", {})
+    );
+}
+
+export function toggleReaction(publicId, emoji) {
+    return fetchJson(
+        `${CREATOR_API}/messages/${encodeURIComponent(publicId)}/reactions`,
+        jsonOptions("POST", { emoji })
+    );
+}
+
+export function votePoll(publicId, optionIndex) {
+    return fetchJson(
+        `${CREATOR_API}/messages/${encodeURIComponent(publicId)}/poll-vote`,
+        jsonOptions("POST", { optionIndex })
     );
 }
 
