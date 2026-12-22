@@ -9,6 +9,7 @@ import {
 } from "../../utils/dlc.js";
 import { formatTimeLeft } from "../../utils/mediaPublishing.js";
 import { localDateTimeInput } from "../../utils/timezones.js";
+import { uploadImageAsset } from "../../utils/creatorApi.js";
 import { ARCHIVE_EXTENSIONS, isArchivePath } from "../../utils/archiveFiles.js";
 import { shrinkImageDataUrl } from "../../utils/imageResize.js";
 import DlcView from "../DlcView.jsx";
@@ -417,7 +418,19 @@ function DlcPublishing({
             return;
         }
 
-        const items = buildSaveItems("img");
+        // Las imágenes se hospedan una sola vez: el JSON guarda URLs, nunca base64.
+        async function hostIfNeeded(value) {
+            return typeof value === "string" && value.startsWith("data:image/")
+                ? (await uploadImageAsset(value)).url
+                : value;
+        }
+        const rawItems = buildSaveItems("img");
+        const items = await Promise.all(rawItems.map(async (item) => {
+            if (item.kind !== "image" || !String(item.url || "").startsWith("data:image/")) return item;
+            const hostedUrl = await hostIfNeeded(item.url);
+            return { ...item, url: hostedUrl, thumb: item.thumb === item.url ? hostedUrl : await hostIfNeeded(item.thumb) };
+        }));
+        const hostedCover = await hostIfNeeded(cover);
 
         // Guard check: una fecha programada en el pasado no se guarda, con la
         // precisión que sea (hora, día, semana, mes o año).
@@ -435,7 +448,7 @@ function DlcPublishing({
                 modId: editingModId || modId,
                 title: title.trim(),
                 description,
-                cover,
+                cover: hostedCover,
                 items,
                 placement,
                 downloadFile: downloadFile ? { name: downloadFile.name, path: downloadFile.path } : null,
