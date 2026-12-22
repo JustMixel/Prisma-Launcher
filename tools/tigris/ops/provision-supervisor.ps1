@@ -16,7 +16,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $stateDir = if ($env:PROVISION_STATE_DIR) { $env:PROVISION_STATE_DIR } else { "F:\Games\Zelda Remake\Triforce\Temp\opencode\provision-agent" }
 $stopFile = Join-Path $stateDir "provision-stop.txt"
 $target = if ($env:PROVISION_ORG_TARGET) { [int]$env:PROVISION_ORG_TARGET } else { 300 }
-$cliEntry = if ($env:PROVISION_CLI_ENTRY) { $env:PROVISION_CLI_ENTRY } else { "F:\Games\Zelda Remake\Triforce\Temp\opencode\tigris-cli-full\node_modules\@tigrisdata\cli\dist\cli.js" }
+$cliEntry = if ($env:PROVISION_CLI_ENTRY) { $env:PROVISION_CLI_ENTRY } else { "F:\tools\tigris-cli-full\node_modules\@tigrisdata\cli\dist\cli.js" }
 $relayScript = Join-Path $stateDir "local-connect-relay.cjs"
 
 $identity = node -e "const a=require(process.env.APPDATA+'/.prisma/tigris-accounts.json'); const l=(Array.isArray(a)?a:(a.accounts||[])).filter(e=>e.password&&e.status==='ready'); console.log(JSON.stringify(l.map(e=>({email:e.email,password:e.password}))));"
@@ -40,11 +40,45 @@ if (Test-Path $relayScript) { $env:PROVISION_LOCAL_RELAY = $relayScript }
 $countScript = Join-Path $PSScriptRoot "count-accounts.cjs"
 $controlScript = Join-Path $PSScriptRoot "run-control.cjs"
 
+# El access token OAuth incrusta todas las organizaciones de la identidad. Con
+# ~110 la cabecera Authorization pasa el límite de nginx (8 KB) y la IAM API
+# responde "400 Request Header Or Cookie Too Large": la identidad queda
+# inservible para listar/crear organizaciones. Se mide el token de su HOME y se
+# deja de usar antes de llegar a ese punto.
+function Test-IdentitySaturated($identity) {
+    $homeName = "cli-home-" + ($identity.email -replace '[^A-Za-z0-9]', '_')
+    $cfg = Join-Path (Join-Path $stateDir $homeName) ".tigris\config.json"
+    if (-not (Test-Path -LiteralPath $cfg)) { return $false }
+    try {
+        $j = Get-Content -LiteralPath $cfg -Raw | ConvertFrom-Json
+        $tok = [string]$j.oauth.tokens.accessToken
+        return ($tok.Length -ge 6500)
+    } catch { return $false }
+}
+
+# Devuelve -1 si el conteo no se pudo leer (Worker en 503 por CPU): en ese caso
+# no se avanza de identidad, se espera y se reintenta.
+function Read-PoolCount {
+    $out = node $countScript 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not ("$out".Trim() -match '^\d+$')) { return -1 }
+    return [int]("$out".Trim())
+}
+
 while (-not (Test-Path $stopFile)) {
-    # Una organización por bucket bajo una identidad existente. Auth0 limita las
-    # organizaciones por usuario (~140 medidas el 21/12), así que cuando una
-    # identidad deja de rendir se pasa a la siguiente.
-    $current = $identities[$identityIndex % $identities.Count]
+    # Una organización por bucket bajo una identidad existente. Las identidades
+    # saturadas se omiten; con todas saturadas el bucle se detiene.
+    $identityCount = $identities.Count
+    $usable = -1
+    for ($step = 0; $step -lt $identityCount; $step++) {
+        $candidate = ($identityIndex + $step) % $identityCount
+        if (-not (Test-IdentitySaturated $identities[$candidate])) { $usable = $candidate; break }
+    }
+    if ($usable -lt 0) {
+        Write-Output "$(Get-Date -Format o) todas las identidades alcanzaron el tope del token; supervisor detenido"
+        break
+    }
+    $identityIndex = $usable
+    $current = $identities[$identityIndex]
     $env:PROVISION_CLI_SHARED_HOME = Join-Path $stateDir ("cli-home-" + ($current.email -replace '[^A-Za-z0-9]', '_'))
     $env:PROVISION_IDENTITY_EMAIL = $current.email
     $env:PROVISION_IDENTITY_PASSWORD = $current.password
@@ -63,7 +97,12 @@ while (-not (Test-Path $stopFile)) {
         Start-Process -FilePath "node" -ArgumentList "local-connect-relay.cjs" -WorkingDirectory $stateDir -WindowStyle Hidden | Out-Null
         Start-Sleep -Seconds 2
     }
-    $count = [int](node $countScript)
+    $count = Read-PoolCount
+    if ($count -lt 0) {
+        Write-Output "$(Get-Date -Format o) Worker sin respuesta para contar; esperando 60 s"
+        Start-Sleep -Seconds 60
+        continue
+    }
     Write-Output "$(Get-Date -Format o) cuentas activas: $count / $target (identidad $($identityIndex % $identities.Count + 1)/$($identities.Count))"
     if ($count -ge $target) { Write-Output "meta alcanzada"; break }
     # Con una identidad sin probar se encola un solo item: si no rinde, se pasa a
@@ -76,7 +115,12 @@ while (-not (Test-Path $stopFile)) {
         continue
     }
     node (Join-Path $root "tools\tigris\provision-agent.cjs") --loop --max-items=$batch
-    $after = [int](node $countScript)
+    $after = Read-PoolCount
+    if ($after -lt 0) {
+        Write-Output "$(Get-Date -Format o) no se pudo medir el pool; se reintenta con la misma identidad"
+        Start-Sleep -Seconds 60
+        continue
+    }
     if ($after -gt $count) {
         $identityProven = $true
     } else {

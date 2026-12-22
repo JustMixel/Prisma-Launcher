@@ -23,6 +23,24 @@ function permanentUrl(env, request, publicId) {
     return `${base}/mods/${publicId}/download`;
 }
 
+// Tigris puede responder 403/5xx justo después de completar el multipart (ya
+// documentado en la verificación live). Se reintenta la lectura antes de
+// declarar la subida fallida y borrar un objeto que sí quedó escrito.
+const VERIFY_ATTEMPTS = 4;
+const VERIFY_RETRY_MS = 500;
+
+async function verifyCompletedObject(provider, target) {
+    let verification = null;
+    for (let attempt = 1; attempt <= VERIFY_ATTEMPTS; attempt += 1) {
+        verification = await provider.verifyDownload(target);
+        if (verification.ok && verification.bytesRead === 1) return verification;
+        if (attempt < VERIFY_ATTEMPTS) {
+            await new Promise((resolve) => setTimeout(resolve, VERIFY_RETRY_MS * attempt));
+        }
+    }
+    return verification;
+}
+
 async function failDistributed(repository, provider, session, reason) {
     const shards = await repository.listDistributedShards(session.distributed_object_id);
     for (const shard of shards) {
@@ -265,7 +283,7 @@ export async function handleUploads(request, env, repository, provider, pathname
                     providerUploadId: session.provider_upload_id,
                     parts
                 });
-                const verification = await provider.verifyDownload({
+                const verification = await verifyCompletedObject(provider, {
                     storage_account_id: session.storage_account_id,
                     object_key: session.object_key,
                     file_name: session.file_name,
@@ -311,7 +329,7 @@ export async function handleUploads(request, env, repository, provider, pathname
 
         let verification;
         try {
-            verification = await provider.verifyDownload({
+            verification = await verifyCompletedObject(provider, {
                 storage_account_id: session.storage_account_id,
                 object_key: session.object_key,
                 file_name: session.file_name,

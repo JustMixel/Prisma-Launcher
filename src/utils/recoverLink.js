@@ -5,6 +5,11 @@
 export function parseRecoverLink(raw) {
     const text = String(raw || "").trim();
     if (!text) return null;
+    // ?recover=<url codificada>: formato usado en la URL del webview
+    const recoverParam = /^[?&]recover=([^#\s&]+)/i.exec(text);
+    if (recoverParam) {
+        return parseRecoverLink(decodeURIComponent(recoverParam[1]));
+    }
     // Windows normaliza prisma://recover?x a prisma://recover/?x: la barra
     // antes de la query es opcional.
     const match = /(?:prisma:\/\/recover|\/recover)\/?\?([^#\s]+)/i.exec(text);

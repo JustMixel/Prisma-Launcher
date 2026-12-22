@@ -1559,6 +1559,70 @@ await record("complete acepta verificación remota correcta", async () => {
     assert.equal(repo.state.mods[0].status, "available");
 });
 
+await record("complete reintenta la verificación transitoria de Tigris", async () => {
+    const repo = makeRepo();
+    const partChecksum = base64Sha("e");
+    const expectedSha = hexFromBase64(partChecksum);
+    repo.state.reservations.set("upload1", {
+        id: "res1",
+        storage_account_id: "acc1",
+        bytes: 200,
+        uploadId: "upload1"
+    });
+    repo.state.sessions.push({
+        id: "upload1",
+        public_id: "77777777-7777-4777-8777-777777777777",
+        creator_id: "founder",
+        storage_account_id: "acc1",
+        object_key: "mods/y.zip",
+        provider_upload_id: "provider-upload-1",
+        total_parts: 1,
+        size_bytes: 200,
+        sha256: expectedSha,
+        status: "active"
+    });
+    repo.state.mods.push({
+        public_id: "77777777-7777-4777-8777-777777777777",
+        sha256: expectedSha,
+        status: "pending",
+        object_key: "mods/y.zip"
+    });
+    await repo.upsertUploadPart("upload1", {
+        partNumber: 1,
+        etag: "",
+        checksumSha256: base64Sha("p"),
+        sizeBytes: 200
+    });
+    const provider = makeProvider();
+    let calls = 0;
+    provider.verifyDownload = async () => {
+        calls += 1;
+        // Tigris responde 403 justo después de completar el multipart.
+        if (calls < 3) return { ok: false, status: 403, bytesRead: 0 };
+        return { ok: true, status: 206, bytesRead: 1 };
+    };
+    const response = await handleUploads(
+        request("/api/uploads/upload1/complete", "POST", {
+            parts: [{
+                partNumber: 1,
+                etag: "etag",
+                checksumSha256: base64Sha("p"),
+                sizeBytes: 200
+            }],
+            sha256: expectedSha
+        }, authHeaders),
+        env,
+        repo,
+        provider,
+        "/api/uploads/upload1/complete",
+        founder
+    );
+    assert.equal(response.status, 200);
+    assert.equal(calls, 3);
+    assert.equal(repo.state.reservations.size, 0);
+    assert.equal(repo.state.mods[0].status, "available");
+});
+
 await record("abort libera reserva y marca la subida cancelada", async () => {
     const repo = makeRepo();
     repo.state.reservations.set("upload1", {

@@ -11,8 +11,13 @@ const outDir = join(here, "out");
 mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 
-const account = loadAccounts().filter((entry) => entry.status === "verified").at(-1);
-if (!account) throw new Error("no hay cuentas verificadas guardadas");
+const wanted = process.argv[2] || "";
+const passwordOverride = process.argv[3] || "";
+const account = (wanted
+    ? loadAccounts().find((entry) => entry.email === wanted)
+    : loadAccounts().filter((entry) => entry.password).at(-1));
+if (!account) throw new Error(`no hay cuenta guardada con contraseña${wanted ? ` para ${wanted}` : ""}`);
+if (passwordOverride) account.password = passwordOverride;
 
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const browser = await chromium.launch({ executablePath: EDGE, headless: false, args: ["--disable-blink-features=AutomationControlled"] });
@@ -33,6 +38,14 @@ try {
         hidden: document.querySelector('input[name="captcha"]')?.value || ""
     }));
     report.captchaBefore = captchaBefore;
+    report.urlBefore = page.url();
+    report.form = await page.evaluate(() => ({
+        action: document.querySelector("form")?.getAttribute("action") || "",
+        method: document.querySelector("form")?.getAttribute("method") || "",
+        inputs: [...document.querySelectorAll("form input")].map((el) => `${el.name || el.id}:${el.type}`),
+        buttons: [...document.querySelectorAll("form button, form input[type=submit]")].map((el) => String(el.innerText || el.value || "").trim()).filter(Boolean)
+    })).catch(() => null);
+    await page.screenshot({ path: join(outDir, `login-before-${stamp}.png`), fullPage: true }).catch(() => {});
     await page.waitForTimeout(6000);
     const captchaToken = await page.evaluate(() => document.querySelector('input[name="captcha"], input[name="cf-turnstile-response"]')?.value || "").catch(() => "");
     report.captchaToken = Boolean(captchaToken);
@@ -40,6 +53,22 @@ try {
     await page.locator("#password").press("Enter");
     await page.waitForTimeout(10000);
     report.urlAfter = page.url();
+    // La propia página de error ofrece «Sign out and try again»: si el resume
+    // quedó roto por una transacción vieja, este botón la descarta.
+    const retry = page.getByRole("button", { name: /sign out and try again/i }).first();
+    if (await retry.count().catch(() => 0)) {
+        await retry.click().catch(() => {});
+        await page.waitForTimeout(5000);
+        report.urlAfterRetry = page.url();
+        if (/\/u\/login/.test(page.url())) {
+            await page.locator("#username").fill(account.email).catch(() => {});
+            await page.locator("#password").fill(account.password).catch(() => {});
+            await page.waitForTimeout(6000);
+            await page.locator("#password").press("Enter").catch(() => {});
+            await page.waitForTimeout(10000);
+            report.urlAfterSecond = page.url();
+        }
+    }
     report.alerts = await page.locator('[role="alert"], .ulp-error-info, .error, .auth0-lock-error-msg').allInnerTexts().catch(() => []);
     report.bodyText = (await page.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 800);
 } catch (error) {

@@ -10,4 +10,9 @@ const agent = require(path.join(ROOT, "tools", "tigris", "provision-agent.cjs"))
     const data = await agent.workerRequest(base, "/api/admin/storage-accounts", { token });
     const active = (data.accounts || []).filter((account) => account.status === "active");
     console.log(active.length);
-})().catch(() => { console.log(0); process.exit(1); });
+})().catch((error) => {
+    // Nunca imprimir 0 ante un error: el supervisor lo leería como pool vacío
+    // y culparía a la identidad cuando el Worker sólo está sin responder.
+    console.error("ERR", error.message);
+    process.exit(1);
+});

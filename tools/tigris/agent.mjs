@@ -370,12 +370,16 @@ async function provisionAccount(index) {
         const verifyLink = await waitForVerificationLink(page, mailbox);
         await page.goto(verifyLink, { waitUntil: "domcontentloaded", timeout: 60000 });
         await page.waitForTimeout(6000);
-        if (!/console\.storage\.dev/.test(page.url())) {
+        // La raíz sin organización no es sesión: sin /to_<org> hay que entrar
+        // por login o /accesskeys rebota al authorize de alta.
+        if (!/\/to_[A-Za-z0-9]+/.test(page.url())) {
             await loginToConsole(page, account);
         }
         markAccount(email, { status: "verified" });
         log(`cuenta ${index}: verificada`);
-        const base = new URL(page.url()).pathname.split("/").slice(0, 2).join("/");
+        const org = page.url().match(/\/to_([A-Za-z0-9]+)/)?.[1];
+        if (!org) throw new Error(`sin organización tras verificar: ${page.url()}`);
+        const base = `/to_${org}`;
         const bucket = `${config.bucket?.prefix || "prisma-mods-"}${Math.floor(Date.now() / 1000)}`;
 
         // Access key (reintenta la navegación si la consola aún no pintó el botón)
