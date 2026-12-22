@@ -13,6 +13,7 @@ import {
 } from "../../utils/hoverMusic.js";
 import { isDuplicateVersion, normalizeVersionEntry } from "../../utils/versionHistory.js";
 import { localDateTimeInput } from "../../utils/timezones.js";
+import { uploadImageAsset } from "../../utils/creatorApi.js";
 import { boundedImageDataUrl } from "../../utils/imageResize.js";
 import VersionHistory from "./VersionHistory.jsx";
 import DlcPublishing from "./DlcPublishing.jsx";
@@ -420,13 +421,20 @@ function UpdateMod({
         }));
     }
 
-    function buildMediaPublication()
+    async function buildMediaPublication()
     {
         const stamp = Date.now();
+        // Las imágenes nuevas se hospedan una sola vez: el JSON lleva URLs.
+        const hostedImages = await Promise.all(form.newImages.map(async (image) => ({
+            ...image,
+            dataUrl: typeof image.dataUrl === "string" && image.dataUrl.startsWith("data:image/")
+                ? (await uploadImageAsset(image.dataUrl)).url
+                : image.dataUrl
+        })));
         const shotOrderOf = (image) => Math.max(0, displayShots.findIndex((item) => item.key === pendingShotKey(image)));
         const videoOrderOf = (url) => Math.max(0, displayVideos.findIndex((item) => item.key === `new:${url}`));
         const items = [
-            ...form.newImages.map((image, index) => ({
+            ...hostedImages.map((image, index) => ({
                 id: `img-${stamp}-${index}`,
                 kind: "image",
                 url: image.dataUrl,
@@ -468,7 +476,7 @@ function UpdateMod({
         setMediaBusy(true);
         setMediaNotice("");
         try {
-            await onSubmitMedia?.(buildMediaPublication());
+            await onSubmitMedia?.(await buildMediaPublication());
             setForm((previous) => ({ ...previous, newImages: [], trailerUrls: "" }));
             setMediaReleaseMode("today");
             setMediaReleaseDate("");
@@ -726,7 +734,7 @@ function UpdateMod({
             removedVideos,
             videoOrder: videoOrder || [],
             videoEdits,
-            mediaPublication: hasPendingMedia && mediaModId ? buildMediaPublication() : null
+            mediaPublication: hasPendingMedia && mediaModId ? await buildMediaPublication() : null
         });
         } catch (submitError) {
             setAssetError(typeof submitError?.message === "string" && submitError.message.includes(" ")
