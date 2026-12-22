@@ -369,7 +369,7 @@ function DlcView({ dlc: summaryDlc, modName = "", onBack, preview = false }) {
                                         <button
                                             className={modStyles["download-cancel-btn"]}
                                             onClick={() => cancelDownload(dlcDownloadId)}
-                                            title="Cancelar descarga"
+                                            title={t("dlcView.cancelDownload")}
                                         >
                                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                                 <line x1="6" y1="6" x2="18" y2="18" />

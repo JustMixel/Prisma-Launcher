@@ -1725,6 +1725,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Estadísticas",
         "modPlay.version": "Versión",
         "modPlay.comingSoon": "Próximamente.",
+        "dlcView.cancelDownload": "Cancelar descarga",
     },
     en: {
         "pcn.retryUpload": "Retry upload",
@@ -3427,6 +3428,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statistics",
         "modPlay.version": "Version",
         "modPlay.comingSoon": "Coming soon.",
+        "dlcView.cancelDownload": "Cancel download",
     },
     pt: {
         "pcn.retryUpload": "Repetir envio",
@@ -5129,6 +5131,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Estatísticas",
         "modPlay.version": "Versão",
         "modPlay.comingSoon": "Em breve.",
+        "dlcView.cancelDownload": "Cancelar download",
     },
     fr: {
         "pcn.retryUpload": "Réessayer l'envoi",
@@ -6831,6 +6834,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statistiques",
         "modPlay.version": "Version",
         "modPlay.comingSoon": "Bientôt disponible.",
+        "dlcView.cancelDownload": "Annuler le téléchargement",
     },
     de: {
         "pcn.retryUpload": "Upload erneut versuchen",
@@ -8533,6 +8537,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statistiken",
         "modPlay.version": "Version",
         "modPlay.comingSoon": "Demnächst.",
+        "dlcView.cancelDownload": "Download abbrechen",
     },
     it: {
         "pcn.retryUpload": "Riprova caricamento",
@@ -10235,6 +10240,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statistiche",
         "modPlay.version": "Versione",
         "modPlay.comingSoon": "Prossimamente.",
+        "dlcView.cancelDownload": "Annulla download",
     },
     ru: {
         "pcn.retryUpload": "Повторить загрузку",
@@ -11937,6 +11943,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Статистика",
         "modPlay.version": "Версия",
         "modPlay.comingSoon": "Скоро.",
+        "dlcView.cancelDownload": "Отменить загрузку",
     },
     ja: {
         "pcn.retryUpload": "アップロードを再試行",
@@ -13639,6 +13646,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "統計",
         "modPlay.version": "バージョン",
         "modPlay.comingSoon": "近日公開。",
+        "dlcView.cancelDownload": "ダウンロードをキャンセル",
     },
     ko: {
         "pcn.retryUpload": "업로드 재시도",
@@ -15341,6 +15349,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "통계",
         "modPlay.version": "버전",
         "modPlay.comingSoon": "곧 공개됩니다.",
+        "dlcView.cancelDownload": "다운로드 취소",
     },
     "zh-Hans": {
         "pcn.retryUpload": "重试上传",
@@ -17043,6 +17052,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "统计",
         "modPlay.version": "版本",
         "modPlay.comingSoon": "即将推出。",
+        "dlcView.cancelDownload": "取消下载",
     },
     "zh-Hant": {
         "pcn.retryUpload": "重試上傳",
@@ -18745,6 +18755,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "統計",
         "modPlay.version": "版本",
         "modPlay.comingSoon": "即將推出。",
+        "dlcView.cancelDownload": "取消下載",
     },
     pl: {
         "pcn.retryUpload": "Ponów wysyłkę",
@@ -20447,6 +20458,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statystyki",
         "modPlay.version": "Wersja",
         "modPlay.comingSoon": "Wkrótce.",
+        "dlcView.cancelDownload": "Anuluj pobieranie",
     },
     tr: {
         "pcn.retryUpload": "Yüklemeyi yeniden dene",
@@ -22149,6 +22161,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "İstatistikler",
         "modPlay.version": "Sürüm",
         "modPlay.comingSoon": "Yakında.",
+        "dlcView.cancelDownload": "İndirmeyi iptal et",
     },
     nl: {
         "pcn.retryUpload": "Upload opnieuw proberen",
@@ -23851,6 +23864,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "Statistieken",
         "modPlay.version": "Versie",
         "modPlay.comingSoon": "Binnenkort.",
+        "dlcView.cancelDownload": "Download annuleren",
     },
     ar: {
         "pcn.retryUpload": "إعادة محاولة الرفع",
@@ -25553,6 +25567,7 @@ export const DICTIONARIES = {
         "modPlay.stats": "إحصاءات",
         "modPlay.version": "الإصدار",
         "modPlay.comingSoon": "قريباً.",
+        "dlcView.cancelDownload": "إلغاء التنزيل",
     }
 };
 
