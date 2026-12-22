@@ -16,6 +16,35 @@ fn provision_agent_pid() -> &'static Mutex<Option<u32>> {
     PROVISION_AGENT_PID.get_or_init(|| Mutex::new(None))
 }
 
+static RECOVER_LINK: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+
+fn recover_link_slot() -> &'static Mutex<Option<String>> {
+    RECOVER_LINK.get_or_init(|| Mutex::new(None))
+}
+
+// El enlace `prisma://recover?...` del correo llega como argumento del proceso
+// cuando Windows abre el launcher por el esquema registrado.
+fn capture_recover_link_from_args() {
+    for arg in std::env::args().skip(1) {
+        if arg.starts_with("prisma://") {
+            if let Ok(mut slot) = recover_link_slot().lock() {
+                *slot = Some(arg);
+            }
+            return;
+        }
+    }
+}
+
+#[tauri::command]
+fn take_recover_link(window: tauri::WebviewWindow) -> Option<String> {
+    // Sólo la ventana principal consume el enlace: la de setup se monta
+    // primero y se lo llevaría sin mostrarlo nunca.
+    if window.label() != "main" {
+        return None;
+    }
+    recover_link_slot().lock().ok().and_then(|mut slot| slot.take())
+}
+
 #[derive(Serialize)]
 pub struct FileEntry {
     pub name: String,
@@ -2574,6 +2603,7 @@ pub fn run() {
         show_webview2_missing_dialog();
         std::process::exit(1);
     }
+    capture_recover_link_from_args();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -2653,7 +2683,8 @@ pub fn run() {
             save_provision_proxies,
             provision_proxy_count,
             read_provision_proxies,
-            harvest_provision_proxies
+            harvest_provision_proxies,
+            take_recover_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

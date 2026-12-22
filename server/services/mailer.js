@@ -59,7 +59,7 @@ export async function sendVerificationEmail({ to, username, token }) {
     return sendMail({ to, subject, text });
 }
 
-export async function sendPasswordResetEmail({ to, username, token }) {
+export async function sendPasswordResetEmail({ to, username, token, link = "" }) {
     const subject = 'Restablece tu contraseña de Prisma Creator Network';
     const text = [
         `Hola ${username}:`,
@@ -67,8 +67,9 @@ export async function sendPasswordResetEmail({ to, username, token }) {
         'Tu código para restablecer la contraseña de Prisma Creator Network es:',
         '',
         token,
+        ...(link ? ['', 'O abrí este enlace con el launcher instalado:', link] : []),
         '',
-        'Pegalo en el launcher: iniciá sesión → «¿Olvidaste tu contraseña?».',
+        'Pegalo en el launcher: iniciá sesión → «Olvidé mis datos».',
         'El código vence en 1 hora y sólo se puede usar una vez.',
         '',
         'Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.'
@@ -76,7 +77,7 @@ export async function sendPasswordResetEmail({ to, username, token }) {
     return sendMail({ to, subject, text });
 }
 
-export async function sendUsernameRecoveryEmail({ to, username, publicId }) {
+export async function sendUsernameRecoveryEmail({ to, username, publicId, token = "", link = "" }) {
     const subject = 'Tu usuario de Prisma Creator Network';
     const text = [
         `Hola ${username}:`,
@@ -84,6 +85,10 @@ export async function sendUsernameRecoveryEmail({ to, username, publicId }) {
         'Pediste recordar tu usuario de Prisma Creator Network.',
         '',
         publicId ? `Tu usuario es: @${publicId}` : `Tu usuario es: ${username}`,
+        ...(link
+            ? ['', 'Para cambiar tu usuario (o tu clave) abrí este enlace con el launcher instalado:', link]
+            : []),
+        ...(token ? ['', `Código: ${token}`] : []),
         '',
         'Podés iniciar sesión con ese usuario o con tu correo.',
         '',

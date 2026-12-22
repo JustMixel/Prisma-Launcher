@@ -367,7 +367,8 @@ export default function createMysqlAuthRouter(getTenant) {
                     await sendPasswordResetEmail({
                         to: user.email,
                         username: user.display_name || user.username,
-                        token
+                        token,
+                        link: recoverLink('pass', token)
                     });
                 } catch (mailError) {
                     console.error('[mail] no se pudo enviar el restablecimiento:', mailError.message);
@@ -379,6 +380,13 @@ export default function createMysqlAuthRouter(getTenant) {
         }
         return res.json({ ok: true });
     });
+
+    // Enlace profundo del launcher para la vista de recuperación: el esquema
+    // lo registra el sistema al instalar/abrir la app.
+    function recoverLink(mode, token) {
+        const base = String(process.env.APP_DEEP_LINK_BASE || 'prisma://recover').replace(/\/+$/, '');
+        return `${base}?mode=${encodeURIComponent(mode)}&token=${encodeURIComponent(token)}`;
+    }
 
     // Recuperación del usuario: misma respuesta exista o no la cuenta. Se
     // envía el @tag al correo registrado, nunca en la respuesta HTTP.
@@ -396,18 +404,90 @@ export default function createMysqlAuthRouter(getTenant) {
             );
             const user = rows[0];
             if (user && user.email) {
+                await query(
+                    'UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND used_at IS NULL',
+                    [user.id]
+                );
+                const token = randomBytes(32).toString('base64url');
+                const tokenHash = createHash('sha256').update(token).digest('hex');
+                await query(
+                    'INSERT INTO password_resets (server_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, UTC_TIMESTAMP(3) + INTERVAL 1 HOUR)',
+                    [req.tenant.id, user.id, tokenHash]
+                );
                 try {
                     await sendUsernameRecoveryEmail({
                         to: user.email,
                         username: user.display_name || user.username,
-                        publicId: user.public_id
+                        publicId: user.public_id,
+                        token,
+                        link: recoverLink('user', token)
                     });
                 } catch (mailError) {
                     console.error('[mail] no se pudo enviar el usuario:', mailError.message);
                 }
+                if (process.env.PRISMA_EXPOSE_VERIFICATION_TOKEN === '1') {
+                    return res.json({ ok: true, resetToken: token });
+                }
             }
         }
         return res.json({ ok: true });
+    });
+
+    // Cambio de credenciales desde el enlace del correo: el token demuestra
+    // control del buzón y sirve una sola vez. `username` cambia el @tag y
+    // `password` la clave; si vienen los dos, cambian ambos.
+    router.post('/auth/recover-credentials', resetLimit, tenant, async (req, res) => {
+        const { token, username, password } = req.body || {};
+        if (typeof token !== 'string' || !token.trim()) {
+            return res.status(400).json({ error: 'missing_token' });
+        }
+        if (username === undefined && password === undefined) {
+            return res.status(400).json({ error: 'missing_fields' });
+        }
+        let tag = '';
+        if (username !== undefined) {
+            tag = String(username || '').trim().replace(/^@/, '').toLowerCase();
+            if (!PUBLIC_ID_PATTERN.test(tag)) {
+                return res.status(400).json({ error: 'invalid_public_id', field: 'username' });
+            }
+        }
+        if (password !== undefined && (typeof password !== 'string' || password.length < 6)) {
+            return res.status(400).json({ error: 'invalid_password', field: 'password' });
+        }
+        const tokenHash = createHash('sha256').update(token.trim()).digest('hex');
+        const rows = await query(
+            `SELECT id, user_id, expires_at FROM password_resets
+              WHERE server_id = ? AND token_hash = ? AND used_at IS NULL LIMIT 1`,
+            [req.tenant.id, tokenHash]
+        );
+        const found = rows[0];
+        if (!found) return res.status(400).json({ error: 'invalid_token' });
+        if (utcTime(found.expires_at) < Date.now()) {
+            return res.status(400).json({ error: 'expired_token' });
+        }
+        const user = (await query('SELECT * FROM users WHERE id = ? LIMIT 1', [found.user_id]))[0];
+        if (!user || user.deleted_at || user.is_protected_founder) {
+            return res.status(400).json({ error: 'invalid_token' });
+        }
+        if (tag) {
+            try {
+                await query(
+                    `UPDATE users SET public_id = ?, username = ?, public_id_changed_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+                    [tag, tag, user.id]
+                );
+            } catch (error) {
+                if (error.code === 'ER_DUP_ENTRY') {
+                    return res.status(409).json({ error: 'public_id_taken' });
+                }
+                throw error;
+            }
+        }
+        if (password !== undefined) {
+            await query('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
+        }
+        await query('UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE id = ?', [found.id]);
+        await revokeAllUserSessions(user.id);
+        return res.json({ ok: true, changed: { username: Boolean(tag), password: password !== undefined } });
     });
 
     router.post('/auth/reset-password', resetLimit, tenant, async (req, res) => {

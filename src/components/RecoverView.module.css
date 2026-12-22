@@ -1,0 +1,132 @@
+/* Vista especial de recuperación: pantalla completa, adaptable y con los
+   tokens de tema del launcher (--accent y colores configurables). */
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    background: rgba(6, 6, 8, 0.82);
+    backdrop-filter: blur(4px);
+    overflow-y: auto;
+}
+
+.panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: min(440px, 100%);
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: clamp(20px, 4vw, 36px);
+    background: var(--c-gris-2, #0f0f0e);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.brand {
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+    text-indent: 0.32em;
+    color: var(--c-gris-12, #9a9a9a);
+}
+
+.title {
+    margin: 0 0 4px;
+    font-size: clamp(18px, 3vw, 22px);
+    letter-spacing: 0.04em;
+    color: var(--c-gris-16, #f0f0f0);
+}
+
+.hint {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--c-gris-13, #b8b8b8);
+}
+
+.label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--c-gris-14, #d0d0d0);
+}
+
+.input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--c-caja-texto-3, #f0f0f0);
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    border-radius: 0;
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
+    outline: none;
+}
+
+.input::placeholder {
+    color: var(--c-caja-texto-4, #777777);
+}
+
+.input:focus {
+    background-color: var(--c-caja-texto-5, #1e1e1e);
+    border-color: var(--c-caja-texto-6, #777777);
+}
+
+.submit {
+    min-height: 36px;
+    margin-top: 6px;
+    padding: 0 16px;
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c-boton-3, #f0f0f0);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    cursor: pointer;
+}
+
+.submit:hover:not(:disabled) {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.submit:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.cancel {
+    padding: 4px 0;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--accent, #d9cd00);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.error {
+    margin: 0;
+    font-size: 13px;
+    color: var(--c-red-2, #e07878);
+}
+
+.success {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--c-boton-8, #a8d08a);
+}

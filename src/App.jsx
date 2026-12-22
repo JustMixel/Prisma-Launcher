@@ -20,6 +20,8 @@ import { consumeReturnToConnection } from "./utils/serverConnection.js";
 import CustomFileDialog, { IMAGE_FILTERS } from "./components/CustomFileDialog.jsx";
 const PrismaDashboardManager = lazy(() => import("./components/PrismaDashboardManager.jsx"));
 import StorageSessionGate from "./components/StorageSessionGate.jsx";
+import RecoverView from "./components/RecoverView.jsx";
+import { parseRecoverLink, recoverLinkFromLocation } from "./utils/recoverLink.js";
 import FirstRunSetup from "./components/FirstRunSetup.jsx";
 import TermsOfService from "./components/TermsOfService.jsx";
 import { SETTINGS_KEYS, TABS, readSetting, writeSetting } from "./utils/settings.js";
@@ -141,6 +143,35 @@ function AppContent({ userName, onNameChange })
   // pestaña Conexión la restaura su propia persistencia en Configuration).
   const [initialTab] = useState(() => (consumeReturnToConnection() ? "configuration" : baseInitialTab));
   const [activeTab, setActiveTab] = useState(initialTab);
+  // Enlace de recuperación (correo → launcher): abre la vista especial.
+  const [recoverLink, setRecoverLink] = useState(() => recoverLinkFromLocation());
+  useEffect(() => {
+    let unlisten = null;
+    let cancelled = false;
+    // Arranque por el enlace del correo: el argumento prisma:// llega al proceso.
+    invoke("take_recover_link")
+      .then((raw) => {
+        const parsed = parseRecoverLink(raw);
+        if (parsed) setRecoverLink(parsed);
+      })
+      .catch(() => {
+        // Fuera de Tauri no hay comando.
+      });
+    // El deep link de Tauri llega como evento con la URL completa.
+    listen("recover-link", (event) => {
+      const parsed = parseRecoverLink(event.payload);
+      if (parsed) setRecoverLink(parsed);
+    }).then((fn) => {
+      if (cancelled) fn();
+      else unlisten = fn;
+    }).catch(() => {
+      // Fuera de Tauri no hay evento; queda el parámetro de URL.
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
   const mainScrollRef = useRef(null);
   const scrollSaveFrameRef = useRef(0);
   const configTabRef = useRef(null);
@@ -681,6 +712,10 @@ function AppContent({ userName, onNameChange })
       </Suspense>
       </ErrorBoundary>
     </main>
+
+    {recoverLink && (
+      <RecoverView link={recoverLink} onClose={() => setRecoverLink(null)} />
+    )}
 
     {pictureDialogOpen && (
       <CustomFileDialog
