@@ -6,6 +6,7 @@ import { PROFILE_PRIVACY_COLUMNS, profilePrivacyOf } from '../utils/profilePriva
 import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRole } from '../utils/sessionAuth.js';
 import { hashPassword, toPublicUser, verifyPassword } from '../services/authService.js';
 import { socialErrorStatus } from '../services/socialService.js';
+import { hostImageDataUrl, storageKindOfUrl } from '../services/imageHost.js';
 import { toIsoDateTime } from '../utils/serverDates.js';
 import { cleanSocialText, safeSocialUrl, sanitizeCommentHtml, sanitizeSocialHtml } from '../utils/socialSanitize.js';
 
@@ -1315,9 +1316,7 @@ const authenticate = sessionAuth(getTenant);
     const profileImageFits = (value) => value.length <= (value.startsWith('data:')
         ? PROFILE_IMAGE_MAX_LENGTH
         : PROFILE_URL_MAX_LENGTH);
-    const profileImageStorage = (value) => (!value
-        ? 'external'
-        : value.startsWith('data:') ? 'dataurl-legacy' : 'fileserver');
+    const profileImageStorage = (value) => storageKindOfUrl(value);
 
     function canManageProfile(target, viewer) {
         if (!target || !viewer) return false;
@@ -1494,7 +1493,18 @@ const authenticate = sessionAuth(getTenant);
         if (founderTargetBlocked(target, req.sessionUser, req)) {
             return res.status(403).json({ error: 'forbidden' });
         }
-        const { displayName, avatar, banner, bio, privacy } = req.body || {};
+        const { displayName, bio, privacy } = req.body || {};
+        let { avatar, banner } = req.body || {};
+        // Host externo provisional (imgbb): si llega un data URL y hay
+        // IMGBB_API_KEY, se sube una vez y en la BD queda sólo la URL.
+        if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
+            const hosted = await hostImageDataUrl(avatar);
+            if (hosted) avatar = hosted;
+        }
+        if (typeof banner === 'string' && banner.startsWith('data:image/')) {
+            const hosted = await hostImageDataUrl(banner);
+            if (hosted) banner = hosted;
+        }
         if (typeof bio === 'string' && bio.trim() && bio.length > PROFILE_BIO_MAX) {
             return res.status(400).json({ error: 'invalid_bio' });
         }
