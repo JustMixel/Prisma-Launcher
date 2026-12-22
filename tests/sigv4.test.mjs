@@ -347,7 +347,7 @@ record("métricas del dashboard usan la capacidad real del pool",
     statsTabSource.includes("capacityBytes - stats.usedBytes - stats.reservedBytes") &&
     statsTabSource.includes('t("dashboard.totalCapacity")') &&
     statsTabSource.includes('styles["statGridFive"]') &&
-    statsTabSource.includes("gb(stats.capacityBytes)") &&
+    statsTabSource.includes("formatBytes(stats.capacityBytes)") &&
     statsTabSource.indexOf('t("dashboard.freeCapacity")') <
         statsTabSource.indexOf('t("dashboard.totalCapacity")') &&
     !dashboardCssSource.includes(".capacityBox") &&

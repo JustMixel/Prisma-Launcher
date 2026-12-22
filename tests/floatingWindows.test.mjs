@@ -86,8 +86,8 @@ record("el explorador muestra miniaturas reales en lugar de iconos",
 
 record("el explorador ofrece tamaños de vista y rejilla de iconos",
     fileDialog.includes("const VIEW_MODES")
-    && fileDialog.includes('{ id: "xlarge", label: "Iconos extragrandes", thumb: 112 }')
-    && fileDialog.includes("aria-label=\"Tamaño de los elementos\"")
+    && fileDialog.includes('{ id: "xlarge", labelKey: "fileDialog.viewXLarge", thumb: 112 }')
+    && fileDialog.includes('aria-label={t("fileDialog.itemSize")}')
     && fileDialog.includes("styles[\"file-grid\"]")
     && fileDialog.includes("styles[\"file-tile\"]")
     && fileCss.includes(".file-grid")
