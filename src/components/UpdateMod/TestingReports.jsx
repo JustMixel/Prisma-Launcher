@@ -6,6 +6,7 @@ import {
     bulkReports,
     createReport,
     createReportSection,
+    uploadImageAsset,
     deleteReport,
     deleteReportSection,
     fetchKanban,
@@ -728,14 +729,27 @@ function TestingReports({
             throw new Error(t("reports.needReportContent"));
         }
         const inline = collectInlineImages(payload.source, payload.format, composerImages);
+        // Las imágenes del reporte se hospedan una sola vez: portada, galería y
+        // cualquier data URL embebida en el cuerpo pasan a ser URLs.
+        const hostImage = async (value) => (typeof value === "string" && value.startsWith("data:image/")
+            ? (await uploadImageAsset(value)).url
+            : value);
+        let hostedSource = inline.source;
+        const hostedImages = [];
+        for (const image of inline.images) {
+            const hosted = await hostImage(image.url);
+            if (hosted !== image.url) hostedSource = hostedSource.split(image.url).join(hosted);
+            hostedImages.push({ ...image, url: hosted });
+        }
+        const hostedCover = await hostImage(composerCover || null);
         const data = await createReport(projectId, {
             authorId: viewer?.id ?? null,
             author: viewer?.username || "",
             name,
             sectionId: composerSectionId === NO_SECTION ? null : composerSectionId,
-            cover: composerCover || null,
-            images: inline.images,
-            source: inline.source,
+            cover: hostedCover || null,
+            images: hostedImages,
+            source: hostedSource,
             format: payload.format,
             visibility: "public",
             tags: payload.tags,
