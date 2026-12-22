@@ -4,13 +4,13 @@ import styles from "./RedeemProject.module.css";
 import { CREATOR_API } from "../utils/creatorApi.js";
 import { useLanguage } from "../hooks/useLanguage.js";
 
-const ERROR_MESSAGES = {
-    invalid: "Código inválido.",
-    inactive: "Este código está desactivado.",
-    expired: "Este código expiró.",
-    limit: "Este código alcanzó el límite de usos.",
-    missing_code: "Ingresá un código.",
-    missing_fields: "Datos incompletos."
+const ERROR_KEYS = {
+    invalid: "redeem.errorInvalid",
+    inactive: "redeem.errorInactive",
+    expired: "redeem.errorExpired",
+    limit: "redeem.errorLimit",
+    missing_code: "redeem.errorMissingCode",
+    missing_fields: "redeem.errorMissingFields"
 };
 
 function RedeemProject({ onBack, onRedeemed })
@@ -40,7 +40,7 @@ function RedeemProject({ onBack, onRedeemed })
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                throw new Error(ERROR_MESSAGES[data.error] || "No se pudo validar el código.");
+                throw new Error(ERROR_KEYS[data.error] ? t(ERROR_KEYS[data.error]) : t("redeem.errorGeneric"));
             }
             setResult(data);
             setStatus("found");
