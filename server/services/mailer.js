@@ -43,25 +43,61 @@ async function sendMail({ to, subject, text, html }) {
     return { delivered: 'outbox' };
 }
 
-// Plantilla HTML mínima con la estética de Prisma: oscuro, acento amarillo y
-// todo en estilos inline (los clientes de correo no cargan CSS externo).
+// Plantilla HTML con la estética de Prisma: oscura, acento amarillo, tablas
+// para compatibilidad con Gmail/Outlook y todo en estilos inline (los
+// clientes de correo no cargan CSS externo).
 function htmlEmail({ title, intro, code = '', link = '', linkLabel = '', footer }) {
     const escape = (value) => String(value || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    const font = "font-family:'Segoe UI',Arial,sans-serif;";
     return `<!doctype html>
 <html lang="es">
-  <body style="margin:0;padding:32px 16px;background:#0b0b0a;font-family:'Segoe UI',Arial,sans-serif;color:#e8e8e8;">
-    <div style="max-width:480px;margin:0 auto;background:#121211;border:1px solid #2a2a28;padding:32px;">
-      <p style="margin:0 0 24px;font-size:11px;letter-spacing:5px;font-weight:700;color:#d9cd00;">PRISMA CREATOR NETWORK</p>
-      <h1 style="margin:0 0 12px;font-size:18px;color:#ffffff;">${escape(title)}</h1>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.55;color:#c9c9c9;">${escape(intro)}</p>
-      ${code ? `<p style="margin:0 0 20px;padding:14px 10px;background:#080807;border:1px solid #3a3a3a;font-family:Consolas,monospace;font-size:18px;letter-spacing:2px;text-align:center;color:#ffffff;word-break:break-all;">${escape(code)}</p>` : ''}
-      ${link ? `<p style="margin:0 0 20px;"><a href="${escape(link)}" style="display:inline-block;padding:10px 18px;background:#d9cd00;color:#111111;text-decoration:none;font-weight:700;font-size:14px;">${escape(linkLabel || 'Abrir en el launcher')}</a></p>` : ''}
-      <p style="margin:0;font-size:12px;line-height:1.5;color:#8a8a8a;">${escape(footer)}</p>
-    </div>
+  <body style="margin:0;padding:0;background:#0a0a09;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a09;padding:36px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#111110;border:1px solid #262624;">
+            <tr>
+              <td style="padding:28px 32px 0;">
+                <p style="margin:0;${font}font-size:11px;letter-spacing:6px;font-weight:700;color:#d9cd00;">PRISMA</p>
+                <p style="margin:4px 0 0;${font}font-size:10px;letter-spacing:3px;text-transform:uppercase;color:#7a7a76;">Creator Network</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 32px 0;">
+                <h1 style="margin:0 0 10px;${font}font-size:20px;line-height:1.3;font-weight:600;color:#f4f4f2;">${escape(title)}</h1>
+                <p style="margin:0 0 24px;${font}font-size:14px;line-height:1.6;color:#b9b9b4;">${escape(intro)}</p>
+              </td>
+            </tr>
+            ${code ? `<tr>
+              <td style="padding:0 32px;">
+                <div style="padding:18px 16px;background:#080807;border:1px solid #2a2a28;border-left:3px solid #d9cd00;text-align:center;">
+                  <span style="font-family:Consolas,'Courier New',monospace;font-size:22px;letter-spacing:4px;color:#ffffff;word-break:break-all;">${escape(code)}</span>
+                </div>
+              </td>
+            </tr>` : ''}
+            ${link ? `<tr>
+              <td style="padding:22px 32px 0;">
+                <a href="${escape(link)}" style="display:inline-block;padding:11px 22px;background:#d9cd00;color:#111110;${font}font-size:13px;font-weight:700;letter-spacing:0.4px;text-decoration:none;">${escape(linkLabel || 'Abrir en el launcher')}</a>
+              </td>
+            </tr>` : ''}
+            <tr>
+              <td style="padding:22px 32px 0;">
+                <p style="margin:0;padding-top:16px;border-top:1px solid #242422;${font}font-size:12px;line-height:1.6;color:#82827d;">${escape(footer)}</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px 28px;">
+                <p style="margin:0;${font}font-size:11px;color:#5e5e5a;">Prisma Launcher · PCN</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>`;
 }
