@@ -1710,6 +1710,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Tus credenciales de acceso al Worker se generaron en {path}. Iniciá sesión con ellas y más tarde podés cambiarlas desde «Olvidé mis datos».",
         "storage.firstLoginHint": "Se generaron tus credenciales en {path}. Entrá con tu clave; podés cambiarla después desde «Olvidé mis datos».",
         "storage.useOtherUser": "Usar otro usuario",
+        "redeem.version": "Versión {version}",
+        "redeem.noVersion": "Sin versión",
     },
     en: {
         "pcn.retryUpload": "Retry upload",
@@ -3397,6 +3399,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Your Worker access credentials were generated at {path}. Sign in with them and you can change them later from «I forgot my details».",
         "storage.firstLoginHint": "Your credentials were generated at {path}. Sign in with your password; you can change it later from «I forgot my details».",
         "storage.useOtherUser": "Use another user",
+        "redeem.version": "Version {version}",
+        "redeem.noVersion": "No version",
     },
     pt: {
         "pcn.retryUpload": "Repetir envio",
@@ -5084,6 +5088,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Suas credenciais de acesso ao Worker foram geradas em {path}. Entre com elas e depois pode alterá-las em «Esqueci meus dados».",
         "storage.firstLoginHint": "Suas credenciais foram geradas em {path}. Entre com sua senha; depois pode alterá-la em «Esqueci meus dados».",
         "storage.useOtherUser": "Usar outro usuário",
+        "redeem.version": "Versão {version}",
+        "redeem.noVersion": "Sem versão",
     },
     fr: {
         "pcn.retryUpload": "Réessayer l'envoi",
@@ -6771,6 +6777,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Tes identifiants d'accès au Worker ont été générés dans {path}. Connecte-toi avec eux et tu pourras les modifier plus tard depuis « J'ai oublié mes identifiants ».",
         "storage.firstLoginHint": "Tes identifiants ont été générés dans {path}. Connecte-toi avec ton mot de passe ; tu pourras le changer plus tard depuis « J'ai oublié mes identifiants ».",
         "storage.useOtherUser": "Utiliser un autre identifiant",
+        "redeem.version": "Version {version}",
+        "redeem.noVersion": "Aucune version",
     },
     de: {
         "pcn.retryUpload": "Upload erneut versuchen",
@@ -8458,6 +8466,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Deine Worker-Zugangsdaten wurden in {path} erzeugt. Melde dich damit an; später kannst du sie über «Zugangsdaten vergessen» ändern.",
         "storage.firstLoginHint": "Deine Zugangsdaten wurden in {path} erzeugt. Melde dich mit deinem Passwort an; später kannst du es über «Zugangsdaten vergessen» ändern.",
         "storage.useOtherUser": "Anderen Benutzer verwenden",
+        "redeem.version": "Version {version}",
+        "redeem.noVersion": "Keine Version",
     },
     it: {
         "pcn.retryUpload": "Riprova caricamento",
@@ -10145,6 +10155,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Le tue credenziali di accesso al Worker sono state generate in {path}. Accedi con esse e potrai cambiarle da «Ho dimenticato i dati».",
         "storage.firstLoginHint": "Le tue credenziali sono state generate in {path}. Accedi con la password; potrai cambiarla da «Ho dimenticato i dati».",
         "storage.useOtherUser": "Usa un altro utente",
+        "redeem.version": "Versione {version}",
+        "redeem.noVersion": "Nessuna versione",
     },
     ru: {
         "pcn.retryUpload": "Повторить загрузку",
@@ -11832,6 +11844,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Ваши данные доступа к Worker созданы в {path}. Войдите с ними, а позже их можно изменить через «Забыл свои данные».",
         "storage.firstLoginHint": "Ваши данные доступа созданы в {path}. Войдите с паролем; позже его можно изменить через «Забыл свои данные».",
         "storage.useOtherUser": "Использовать другого пользователя",
+        "redeem.version": "Версия {version}",
+        "redeem.noVersion": "Без версии",
     },
     ja: {
         "pcn.retryUpload": "アップロードを再試行",
@@ -13519,6 +13533,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Worker の認証情報は {path} に生成されました。それでログインし、後から「ログイン情報を忘れた」で変更できます。",
         "storage.firstLoginHint": "認証情報は {path} に生成されました。パスワードでログインしてください。後から「ログイン情報を忘れた」で変更できます。",
         "storage.useOtherUser": "別のユーザーを使う",
+        "redeem.version": "バージョン {version}",
+        "redeem.noVersion": "バージョンなし",
     },
     ko: {
         "pcn.retryUpload": "업로드 재시도",
@@ -15206,6 +15222,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Worker 액세스 자격 증명이 {path}에 생성되었습니다. 그것으로 로그인하고 나중에 «내 정보를 잊었어요»에서 변경할 수 있습니다.",
         "storage.firstLoginHint": "자격 증명이 {path}에 생성되었습니다. 비밀번호로 로그인하세요. 나중에 «내 정보를 잊었어요»에서 변경할 수 있습니다.",
         "storage.useOtherUser": "다른 사용자 사용",
+        "redeem.version": "버전 {version}",
+        "redeem.noVersion": "버전 없음",
     },
     "zh-Hans": {
         "pcn.retryUpload": "重试上传",
@@ -16893,6 +16911,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "你的 Worker 访问凭据已生成在 {path}。用它登录，之后可在「我忘记了登录信息」中修改。",
         "storage.firstLoginHint": "凭据已生成在 {path}。用你的密码登录，之后可在「我忘记了登录信息」中修改。",
         "storage.useOtherUser": "使用其他用户",
+        "redeem.version": "版本 {version}",
+        "redeem.noVersion": "无版本",
     },
     "zh-Hant": {
         "pcn.retryUpload": "重試上傳",
@@ -18580,6 +18600,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "你的 Worker 存取憑證已產生在 {path}。用它登入，之後可在「我忘記了登入資訊」中修改。",
         "storage.firstLoginHint": "憑證已產生在 {path}。用你的密碼登入，之後可在「我忘記了登入資訊」中修改。",
         "storage.useOtherUser": "使用其他使用者",
+        "redeem.version": "版本 {version}",
+        "redeem.noVersion": "無版本",
     },
     pl: {
         "pcn.retryUpload": "Ponów wysyłkę",
@@ -20267,6 +20289,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Twoje dane dostępu do Worker utworzono w {path}. Zaloguj się nimi, a później możesz je zmienić w «Nie pamiętam danych».",
         "storage.firstLoginHint": "Twoje dane logowania utworzono w {path}. Zaloguj się hasłem; później zmienisz je w «Nie pamiętam danych».",
         "storage.useOtherUser": "Użyj innego użytkownika",
+        "redeem.version": "Wersja {version}",
+        "redeem.noVersion": "Brak wersji",
     },
     tr: {
         "pcn.retryUpload": "Yüklemeyi yeniden dene",
@@ -21954,6 +21978,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Worker erişim bilgilerin {path} konumunda oluşturuldu. Onlarla giriş yap; sonra «Bilgilerimi unuttum»dan değiştirebilirsin.",
         "storage.firstLoginHint": "Bilgilerin {path} konumunda oluşturuldu. Parolanla giriş yap; sonra «Bilgilerimi unuttum»dan değiştirebilirsin.",
         "storage.useOtherUser": "Başka kullanıcı kullan",
+        "redeem.version": "Sürüm {version}",
+        "redeem.noVersion": "Sürüm yok",
     },
     nl: {
         "pcn.retryUpload": "Upload opnieuw proberen",
@@ -23641,6 +23667,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "Je Worker-toegangsgegevens zijn aangemaakt in {path}. Log daarmee in; later kun je ze wijzigen via «Gegevens vergeten».",
         "storage.firstLoginHint": "Je inloggegevens zijn aangemaakt in {path}. Log in met je wachtwoord; later kun je het wijzigen via «Gegevens vergeten».",
         "storage.useOtherUser": "Andere gebruiker gebruiken",
+        "redeem.version": "Versie {version}",
+        "redeem.noVersion": "Geen versie",
     },
     ar: {
         "pcn.retryUpload": "إعادة محاولة الرفع",
@@ -25328,6 +25356,8 @@ export const DICTIONARIES = {
         "storage.credentialsHint": "تم إنشاء بيانات الوصول إلى Worker في {path}. سجّل الدخول بها ويمكنك تغييرها لاحقاً من «نسيت بياناتي».",
         "storage.firstLoginHint": "تم إنشاء بياناتك في {path}. سجّل الدخول بكلمة المرور، ويمكنك تغييرها لاحقاً من «نسيت بياناتي».",
         "storage.useOtherUser": "استخدام مستخدم آخر",
+        "redeem.version": "الإصدار {version}",
+        "redeem.noVersion": "بلا إصدار",
     }
 };
 

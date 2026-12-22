@@ -2,6 +2,7 @@ import { useState } from "react";
 import testCrop from "../assets/placeholders/generic-landscape.svg";
 import styles from "./RedeemProject.module.css";
 import { CREATOR_API } from "../utils/creatorApi.js";
+import { useLanguage } from "../hooks/useLanguage.js";
 
 const ERROR_MESSAGES = {
     invalid: "Código inválido.",
@@ -14,6 +15,7 @@ const ERROR_MESSAGES = {
 
 function RedeemProject({ onBack, onRedeemed })
 {
+    const { t } = useLanguage();
     const [code, setCode] = useState("");
     const [status, setStatus] = useState("idle");
     const [result, setResult] = useState(null);
@@ -115,7 +117,7 @@ function RedeemProject({ onBack, onRedeemed })
                                 <p className={styles["preview-creator"]}>{project.creatorName || "Creador desconocido"}</p>
                                 <p className={styles["preview-desc"]}>{project.description}</p>
                                 <p className={styles["preview-meta"]}>
-                                    {project.version ? `Versión ${project.version}` : "Sin versión"}
+                                    {project.version ? t("redeem.version", { version: project.version }) : t("redeem.noVersion")}
                                     {" · "}
                                     {result.remainingUses} usos restantes
                                 </p>
