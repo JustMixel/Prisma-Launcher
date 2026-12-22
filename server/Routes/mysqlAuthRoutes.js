@@ -2,7 +2,7 @@ import express from 'express';
 import { getPool, query } from '../db/mysql/pool.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { createSession, hashPassword, resolveSession, revokeAllUserSessions, revokeSession, toPublicUser, verifyPassword } from '../services/authService.js';
-import { sendPasswordResetEmail, sendVerificationEmail } from '../services/mailer.js';
+import { sendPasswordResetEmail, sendUsernameRecoveryEmail, sendVerificationEmail } from '../services/mailer.js';
 import { rateLimit } from '../utils/rateLimit.js';
 import { mintGlobalFounderAssertion, validFounderAssertionFromRequest } from '../utils/globalFounder.js';
 import { profilePrivacyOf, PROFILE_PRIVACY_COLUMNS } from '../utils/profilePrivacy.js';
@@ -374,6 +374,36 @@ export default function createMysqlAuthRouter(getTenant) {
                 }
                 if (process.env.PRISMA_EXPOSE_VERIFICATION_TOKEN === '1') {
                     return res.json({ ok: true, resetToken: token });
+                }
+            }
+        }
+        return res.json({ ok: true });
+    });
+
+    // Recuperación del usuario: misma respuesta exista o no la cuenta. Se
+    // envía el @tag al correo registrado, nunca en la respuesta HTTP.
+    router.post('/auth/recover-username', forgotLimit, tenant, async (req, res) => {
+        const { identifier, email } = req.body || {};
+        const cleanId = typeof identifier === 'string'
+            ? identifier.trim()
+            : (typeof email === 'string' ? email.trim() : '');
+        if (cleanId) {
+            const tag = cleanId.replace(/^@/, '');
+            const rows = await query(
+                `SELECT * FROM users WHERE server_id = ? AND deleted_at IS NULL
+                   AND (email = ? OR username = ? OR public_id = ?) LIMIT 1`,
+                [req.tenant.id, cleanId.toLowerCase(), tag, tag]
+            );
+            const user = rows[0];
+            if (user && user.email) {
+                try {
+                    await sendUsernameRecoveryEmail({
+                        to: user.email,
+                        username: user.display_name || user.username,
+                        publicId: user.public_id
+                    });
+                } catch (mailError) {
+                    console.error('[mail] no se pudo enviar el usuario:', mailError.message);
                 }
             }
         }

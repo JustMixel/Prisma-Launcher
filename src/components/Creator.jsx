@@ -989,6 +989,27 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         }
     }
 
+    async function handleRecoverUsername(event) {
+        event.preventDefault();
+        if (accountBusy || !resetId.trim()) {
+            return;
+        }
+        setAccountBusy(true);
+        setError("");
+        try {
+            await fetchJson(`${API}/auth/recover-username`, jsonOptions("POST", {
+                identifier: resetId.trim()
+            }));
+            // Respuesta uniforme: no revela si la cuenta existe.
+            setAccountNotice(t("account.usernameSent"));
+            setAccountMode("login");
+        } catch (recoverError) {
+            setError(mapError(recoverError));
+        } finally {
+            setAccountBusy(false);
+        }
+    }
+
     async function handleResetPassword(event) {
         event.preventDefault();
         if (accountBusy || !resetCode.trim() || !accountPass) {
@@ -2010,8 +2031,54 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         >
                             {accountBusy ? t("account.connecting") : t("account.signIn")}
                         </button>
-                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("reset")}>
-                            {t("account.forgotPassword")}
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("recover")}>
+                            {t("account.forgotData")}
+                        </button>
+                    </form>
+                    )}
+
+                    {accountMode === "recover" && (
+                    <div className={styles["login-form"]}>
+                        <p className={styles["hint"]}>{t("account.recoverTitle")}</p>
+                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("reset")}>
+                            {t("account.recoverBoth")}
+                        </button>
+                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("recover-user")}>
+                            {t("account.recoverUser")}
+                        </button>
+                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("reset")}>
+                            {t("account.recoverPass")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                            {t("account.backToLogin")}
+                        </button>
+                    </div>
+                    )}
+
+                    {accountMode === "recover-user" && (
+                    <form onSubmit={handleRecoverUsername} className={styles["login-form"]}>
+                        <p className={styles["hint"]}>{t("account.usernameRecoverHint")}</p>
+                        <label className={styles["label"]}>
+                            {t("account.resetIdentifier")}
+                            <input
+                                className={styles["input"]}
+                                type="text"
+                                value={resetId}
+                                onChange={(event) => setResetId(event.target.value)}
+                                autoComplete="email"
+                                placeholder={t("account.identifierPlaceholder")}
+                            />
+                        </label>
+                        {error && <p className={styles["error"]}>{error}</p>}
+                        <button
+                            type="submit"
+                            className={styles["login-btn"]}
+                            disabled={accountBusy || !resetId.trim()}
+                        >
+                            {accountBusy ? t("account.connecting") : t("account.requestUsername")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("recover")}>
+                            {t("common.back")}
                         </button>
                     </form>
                     )}

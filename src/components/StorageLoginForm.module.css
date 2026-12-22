@@ -1,5 +1,5 @@
-/* Login del Worker con estética PlayStation: fondo oscuro con brillo suave,
-   dos cajas centradas y botón ancho debajo. */
+/* Login del Worker con la estética base de Prisma: fondo oscuro con el fondo
+   del usuario al 30 %, cajas e botón con los mismos tokens que el resto. */
 
 .backdrop {
     display: flex;
@@ -7,7 +7,10 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 320px;
+    box-sizing: border-box;
+    width: 100%;
+    /* Toda la vista del panel, no un rectángulo arriba. */
+    min-height: 100vh;
     padding: 48px 24px;
     /* El fondo del usuario ya está pintado detrás por App.jsx: un velo al 70 %
        lo deja visible al 30 % sin duplicar la lógica de imagen/gradiente/color. */
@@ -15,11 +18,12 @@
 }
 
 .brand {
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
     font-size: 13px;
+    font-weight: 700;
     letter-spacing: 0.42em;
     text-indent: 0.42em;
-    color: var(--c-gris-14, #d0d0d0);
-    font-weight: 600;
+    color: var(--c-gris-16, #f0f0f0);
 }
 
 .caption {
@@ -34,66 +38,69 @@
 .form {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
     gap: 12px;
-    width: 100%;
+    width: min(360px, 100%);
 }
 
+/* Cajas de texto: mismo contrato que los inputs globales de App.css. */
 .box {
-    width: min(360px, 100%);
-    padding: 12px 16px;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(8, 12, 18, 0.9);
-    color: var(--c-gris-16, #f0f0f0);
-    font-size: 15px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
     font-family: inherit;
-    caret-color: var(--accent, #d9cd00);
+    font-size: 14px;
+    color: var(--c-caja-texto-3, #f0f0f0);
+    background-color: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    border-radius: 0;
+    caret-color: var(--c-caja-texto-7, #f0f0f0);
     outline: none;
-    transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+    transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .box::placeholder {
-    color: var(--c-gris-12, #9a9a9a);
+    color: var(--c-caja-texto-4, #777777);
 }
 
 .box:hover {
-    border-color: rgba(255, 255, 255, 0.32);
+    border-color: var(--c-caja-texto-6, #777777);
 }
 
 .box:focus {
-    border-color: var(--accent, #d9cd00);
-    background: rgba(10, 16, 24, 0.96);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #d9cd00) 26%, transparent);
+    background-color: var(--c-caja-texto-5, #1e1e1e);
+    border-color: var(--c-caja-texto-6, #777777);
 }
 
+/* Botón: el mismo estilo de botón que el panel (PrismaDashboard .btn). */
 .submit {
-    width: min(360px, 100%);
+    min-height: 34px;
     margin-top: 8px;
-    padding: 12px 16px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.26);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
-    color: #ffffff;
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    font-family: inherit;
+    padding: 0 16px;
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c-boton-3, #f0f0f0);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    border-radius: 0;
     cursor: pointer;
-    transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+    transition: border-color 120ms ease, color 120ms ease;
 }
 
 .submit:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.5);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08));
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
 }
 
-.submit:active:not(:disabled) {
-    transform: translateY(1px);
+.submit:focus-visible {
+    outline: 2px solid var(--accent, #d9cd00);
+    outline-offset: 2px;
 }
 
 .submit:disabled {
-    opacity: 0.45;
+    opacity: 0.5;
     cursor: default;
 }
 
@@ -103,4 +110,62 @@
     text-align: center;
     font-size: 13px;
     color: var(--c-red-2, #e07878);
+}
+
+.recoverToggle,
+.recoverBack {
+    margin-top: 10px;
+    padding: 4px 0;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--accent, #d9cd00);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.recover {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: min(360px, 100%);
+}
+
+.recoverTitle {
+    margin: 0 0 4px;
+    text-align: center;
+    color: var(--c-gris-15, #e8e8e8);
+}
+
+.recoverOption {
+    min-height: 34px;
+    padding: 0 16px;
+    font-family: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c-boton-3, #f0f0f0);
+    background-color: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    cursor: pointer;
+}
+
+.recoverOption:hover {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.recoverOptionActive {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.recoverHint {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+    color: var(--c-gris-14, #d0d0d0);
 }

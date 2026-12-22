@@ -75,3 +75,19 @@ export async function sendPasswordResetEmail({ to, username, token }) {
     ].join('\n');
     return sendMail({ to, subject, text });
 }
+
+export async function sendUsernameRecoveryEmail({ to, username, publicId }) {
+    const subject = 'Tu usuario de Prisma Creator Network';
+    const text = [
+        `Hola ${username}:`,
+        '',
+        'Pediste recordar tu usuario de Prisma Creator Network.',
+        '',
+        publicId ? `Tu usuario es: @${publicId}` : `Tu usuario es: ${username}`,
+        '',
+        'Podés iniciar sesión con ese usuario o con tu correo.',
+        '',
+        'Si no lo pediste, ignorá este mensaje.'
+    ].join('\n');
+    return sendMail({ to, subject, text });
+}

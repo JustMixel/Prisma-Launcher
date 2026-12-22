@@ -11,6 +11,8 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
     const [form, setForm] = useState({ username: "founder", password: "" });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const [recovering, setRecovering] = useState(false);
+    const [lost, setLost] = useState("");
 
     async function submit(event) {
         event.preventDefault();
@@ -32,6 +34,30 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
         <div className={styles["backdrop"]}>
             <span className={styles["brand"]}>PRISMA</span>
             <span className={styles["caption"]}>Storage</span>
+            {recovering ? (
+                <div className={styles["recover"]}>
+                    <p className={styles["recoverTitle"]}>{t("account.recoverTitle")}</p>
+                    {["both", "user", "pass"].map((option) => (
+                        <button
+                            key={option}
+                            type="button"
+                            className={lost === option ? `${styles["recoverOption"]} ${styles["recoverOptionActive"]}` : styles["recoverOption"]}
+                            onClick={() => setLost(option)}
+                        >
+                            {t(option === "both" ? "account.recoverBoth" : option === "user" ? "account.recoverUser" : "account.recoverPass")}
+                        </button>
+                    ))}
+                    {lost && (
+                        <p className={styles["recoverHint"]}>
+                            {lost === "user" ? t("storage.recoverUserHint") : t("storage.recoverHint")}
+                        </p>
+                    )}
+                    <button type="button" className={styles["recoverBack"]} onClick={() => { setRecovering(false); setLost(""); }}>
+                        {t("common.back")}
+                    </button>
+                </div>
+            ) : (
+            <>
             <form className={styles["form"]} onSubmit={submit}>
                 <input
                     className={styles["box"]}
@@ -54,6 +80,11 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
                     {busy ? t("account.connecting") : t("account.signIn")}
                 </button>
             </form>
+            <button type="button" className={styles["recoverToggle"]} onClick={() => setRecovering(true)}>
+                {t("account.forgotData")}
+            </button>
+            </>
+            )}
             {error && <p className={styles["error"]}>{error}</p>}
         </div>
     );
