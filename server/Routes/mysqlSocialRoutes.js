@@ -1560,6 +1560,24 @@ const authenticate = sessionAuth(getTenant);
         return res.json({ profile: publicProfileUser(updated) });
     });
 
+    // Hospedaje de imágenes del launcher (covers, capturas, logos de DLC/media):
+    // el cliente manda un data URL y el backend lo guarda UNA vez; la respuesta
+    // trae la URL que después viaja en el JSON del formulario.
+    router.post('/assets', sessionAuth, requireSession, async (req, res) => {
+        const image = typeof req.body?.image === 'string' ? req.body.image : '';
+        if (!/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(image)) {
+            return res.status(400).json({ error: 'invalid_image' });
+        }
+        if (image.length > PROFILE_IMAGE_MAX_LENGTH) {
+            return res.status(413).json({ error: 'image_too_large' });
+        }
+        const url = await hostImageDataUrl(image, { name: `prisma/media/${req.sessionUser?.id || 'anon'}` });
+        if (!url) {
+            return res.status(503).json({ error: 'image_host_unavailable' });
+        }
+        return res.status(201).json({ url });
+    });
+
     router.patch('/users/:userId/password', tenant, authenticate, requireSession, requireClaimMatchesSession, async (req, res) => {
         const target = await findUserFlexible(req.tenant.id, req.params.userId);
         if (!target) return res.status(404).json({ error: 'user_not_found' });

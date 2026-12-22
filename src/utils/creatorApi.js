@@ -261,6 +261,12 @@ export function updateProfile(userId, creator, changes) {
     );
 }
 
+// Sube una imagen (data URL) al reino una sola vez y devuelve su URL pública.
+// Los formularios guardan la URL, nunca el base64.
+export function uploadImageAsset(image) {
+    return fetchJson(`${CREATOR_API}/assets`, jsonOptions("POST", { image }));
+}
+
 export function setFollowState(userId, creator, following) {
     return fetchJson(
         `${CREATOR_API}/users/${encodeURIComponent(userId)}/follow`,
