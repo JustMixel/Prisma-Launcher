@@ -154,7 +154,7 @@ export default function Messages({ session }) {
             <header className={styles.channelHead}>
                 <h1 className={styles.channelTitle}>Prisma Newswire</h1>
                 <p className={styles.channelSubtitle}>
-                    Comunicados oficiales del reino. Sólo la administración publica; podés reaccionar y votar.
+                    Comunicados oficiales.
                 </p>
             </header>
 
