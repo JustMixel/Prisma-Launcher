@@ -7,6 +7,7 @@ import createMysqlAuthRouter from "./Routes/mysqlAuthRoutes.js";
 import createMysqlPlatformRouter from "./Routes/mysqlPlatformRoutes.js";
 import createMysqlProjectsRouter from "./Routes/mysqlProjectsRoutes.js";
 import createMysqlMediaDlcsRouter from "./Routes/mysqlMediaDlcsRoutes.js";
+import createMysqlMessagesRouter from "./Routes/mysqlMessagesRoutes.js";
 import createMysqlTestingRouter from "./Routes/mysqlTestingRoutes.js";
 import createMysqlCatalogRouter from "./Routes/mysqlCatalogRoutes.js";
 import createMysqlModerationRouter from "./Routes/mysqlModerationRoutes.js";
@@ -74,6 +75,7 @@ const mysqlRouters = [
     createMysqlMediaDlcsRouter(getTenant),
     createMysqlTestingRouter(getTenant),
     createMysqlModerationRouter(getTenant),
+    createMysqlMessagesRouter(getTenant),
     createMysqlSocialRouter(getTenant)
 ];
 app.use("/api", (req, res, next) => {

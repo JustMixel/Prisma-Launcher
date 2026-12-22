@@ -649,5 +649,17 @@ Verificación: `node tests/libraryFolders.test.mjs` ✅, `npm test` ✅, `npm ru
   logs rotados), GET /health, validación de entorno al arrancar, backups con
   scripts/backup-db.mjs, versionado con scripts/bump-version.mjs + CHANGELOG.md.
   Runbooks: deploy/README.md y docs/OPERACIONES_WORKER.md.
-- **Firma**: scripts/sign-release.ps1 listo; el portable sigue NotSigned hasta que
-  exista un certificado OV/EV real.
+- **Firma**: scripts/sign-release.ps1 existe, pero la firma quedó descartada por
+  decisión de dj (22/12): el portable se distribuye sin firmar.
+
+## Mensajería unidireccional del reino
+
+- Tabla `realm_messages` (anuncios o mensajes de la administración, con audiencia
+  `all|role|user`, vencimiento y soft delete) y `realm_message_reads` (leído por
+  usuario), migración `028_realm_messages.sql`.
+- Router `server/Routes/mysqlMessagesRoutes.js` montado en `/api`: bandeja propia
+  con no leídos, envío sólo Founder/administrator, marca de leído, historial de
+  enviados con conteo de lecturas y borrado lógico. Es un canal de una sola vía:
+  no hay respuestas ni hilos.
+- Vista `src/components/Messages.jsx` dentro del PCN (botón de sobre), con
+  `src/utils/messagesApi.js` como cliente.

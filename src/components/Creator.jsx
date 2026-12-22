@@ -47,6 +47,7 @@ import CreateGroup from "./CreateGroup.jsx";
 import DlcPublishing from "./UpdateMod/DlcPublishing.jsx";
 import UserProfile from "./UserProfile.jsx";
 import AccountSettings from "./AccountSettings.jsx";
+import Messages from "./Messages.jsx";
 import styles from "./Creator.module.css";
 
 const API = CREATOR_API;
@@ -1924,6 +1925,18 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                 </button>
                 <h1 className={styles["welcome"]}>{t("pcn.welcome", { name: session.displayName })}</h1>
                 <div className={styles["header-buttons"]}>
+                    <button
+                        type="button"
+                        className={styles["icon-btn"]}
+                        title="Mensajes del reino"
+                        aria-label="Mensajes del reino"
+                        onClick={() => { setError(""); setView("messages"); }}
+                    >
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="2" y="4" width="20" height="16" rx="2" />
+                            <path d="m22 7-10 6L2 7" />
+                        </svg>
+                    </button>
                     {!isTester && (
                         <button
                             type="button"
@@ -3410,6 +3423,14 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         description: project.description || ""
                     }}
                 />
+            </div>
+        );
+    }
+
+    if (view === "messages") {
+        return (
+            <div className={`${styles["creator"]} ${styles["creatorProfile"]}`}>
+                <Messages session={session} />
             </div>
         );
     }
