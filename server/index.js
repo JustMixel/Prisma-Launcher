@@ -48,6 +48,16 @@ app.use(express.json({ limit: "32mb" }));
 // Assets de prueba del launcher (hover de mods, portadas temporales, etc.).
 app.use("/static", express.static(path.join(__dirname, "..", "src", "assets")));
 
+// Visuales subidos (avatares, banners): viven fuera del repo, en el disco del
+// host. ASSETS_DIR los relocaliza en producción; el contenido es inmutable.
+app.use(
+    "/assets",
+    express.static(process.env.ASSETS_DIR || path.join(__dirname, "data", "assets"), {
+        immutable: true,
+        maxAge: "365d"
+    })
+);
+
 app.use((req, res, next) => {
     console.log(req.method, req.originalUrl);
     next();
