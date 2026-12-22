@@ -2040,12 +2040,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     {accountMode === "recover" && (
                     <div className={styles["login-form"]}>
                         <p className={styles["hint"]}>{t("account.recoverTitle")}</p>
-                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("reset")}>
-                            {t("account.recoverBoth")}
-                        </button>
-                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("recover-user")}>
-                            {t("account.recoverUser")}
-                        </button>
+                        {/* PCN se identifica con el correo: alcanza con cambiar la clave. */}
                         <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("reset")}>
                             {t("account.recoverPass")}
                         </button>

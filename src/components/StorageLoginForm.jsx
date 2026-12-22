@@ -12,7 +12,6 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [recovering, setRecovering] = useState(false);
-    const [lost, setLost] = useState("");
 
     async function submit(event) {
         event.preventDefault();
@@ -37,22 +36,10 @@ export default function StorageLoginForm({ onLoggedIn = () => {} }) {
             {recovering ? (
                 <div className={styles["recover"]}>
                     <p className={styles["recoverTitle"]}>{t("account.recoverTitle")}</p>
-                    {["both", "user", "pass"].map((option) => (
-                        <button
-                            key={option}
-                            type="button"
-                            className={lost === option ? `${styles["recoverOption"]} ${styles["recoverOptionActive"]}` : styles["recoverOption"]}
-                            onClick={() => setLost(option)}
-                        >
-                            {t(option === "both" ? "account.recoverBoth" : option === "user" ? "account.recoverUser" : "account.recoverPass")}
-                        </button>
-                    ))}
-                    {lost && (
-                        <p className={styles["recoverHint"]}>
-                            {lost === "user" ? t("storage.recoverUserHint") : t("storage.recoverHint")}
-                        </p>
-                    )}
-                    <button type="button" className={styles["recoverBack"]} onClick={() => { setRecovering(false); setLost(""); }}>
+                    {/* El Worker no tiene correo asociado: usuario y clave se
+                        restablecen rotando las credenciales del Founder. */}
+                    <p className={styles["recoverHint"]}>{t("storage.recoverHint")}</p>
+                    <button type="button" className={styles["recoverBack"]} onClick={() => setRecovering(false)}>
                         {t("common.back")}
                     </button>
                 </div>
