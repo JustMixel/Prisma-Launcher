@@ -2605,6 +2605,22 @@ pub fn run() {
     }
     capture_recover_link_from_args();
     tauri::Builder::default()
+        // Debe ser el primero: una segunda instancia (p. ej. al abrir el
+        // enlace del correo) reenvía sus argumentos a la ventana ya abierta.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            for arg in argv.iter().skip(1) {
+                if !arg.starts_with("prisma://") {
+                    continue;
+                }
+                if let Ok(mut slot) = recover_link_slot().lock() {
+                    *slot = Some(arg.clone());
+                }
+                let _ = app.emit("recover-link", arg.clone());
+                if let Some(main) = app.get_webview_window("main") {
+                    let _ = main.set_focus();
+                }
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
