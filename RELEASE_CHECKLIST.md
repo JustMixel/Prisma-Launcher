@@ -20,7 +20,7 @@
 ## 1. Backend real y persistencia (BLOQUEANTE)
 
 
-- [ ] Sembrar el primer reino productivo con perfil prod cuando dj decida host/dominio (§12): el mecanismo está verificado en vivo sobre una BD efímera (§235: perfil prod = 1 solo fundador, 0 usuarios semilla, 0 `prj-1`, catálogo en cero, vía `scripts/provision-realm.mjs`). Falta ejecutarlo con la credencial real del fundador en el host elegido y decidir si Syndicate/Neon Drift quedan como catálogo de lanzamiento.
+- [ ] Sembrar el primer reino productivo con perfil prod cuando dj decida host/dominio (§12): el mecanismo está verificado en vivo sobre una BD efímera (§235: perfil prod = 1 solo fundador, 0 usuarios semilla, 0 `prj-1`, catálogo en cero, vía `scripts/provision-realm.mjs`). Falta ejecutarlo con la credencial real del fundador en el host elegido. Decisión de dj (22/12): Syndicate y Neon Drift son proyectos del mockup y NO se siembran en producción; el catálogo de lanzamiento arranca vacío.
 - [ ] Registrar la copia periódica en el host real y elegir el destino externo: el mecanismo está cableado y verificado en seco (§235: `scripts/install-backup-task.ps1` con `-DryRun` para Windows, `deploy/backup.cron` para Linux, `BACKUP_REMOTE_DIR` con salida 1 si la copia falla; nunca guarda la contraseña). Falta registrar la tarea en el host de producción y que dj elija el destino fuera del host.
 
 ## 4. Datos y assets reales
