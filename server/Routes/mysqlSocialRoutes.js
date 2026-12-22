@@ -1498,11 +1498,11 @@ const authenticate = sessionAuth(getTenant);
         // Host externo provisional (imgbb): si llega un data URL y hay
         // IMGBB_API_KEY, se sube una vez y en la BD queda sólo la URL.
         if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
-            const hosted = await hostImageDataUrl(avatar);
+            const hosted = await hostImageDataUrl(avatar, { name: `prisma/avatar/${target.id}` });
             if (hosted) avatar = hosted;
         }
         if (typeof banner === 'string' && banner.startsWith('data:image/')) {
-            const hosted = await hostImageDataUrl(banner);
+            const hosted = await hostImageDataUrl(banner, { name: `prisma/banner/${target.id}` });
             if (hosted) banner = hosted;
         }
         if (typeof bio === 'string' && bio.trim() && bio.length > PROFILE_BIO_MAX) {
