@@ -14,6 +14,9 @@ param(
     [string]$RemoteDir = "",
     [int]$KeepDays = 14,
     [string]$TaskName = "Prisma Launcher Backup",
+    [string]$EnvFile = "",
+    [string]$Mode = "",
+    [string]$Mysqldump = "",
     [switch]$DryRun,
     [switch]$Unregister
 )
@@ -34,7 +37,10 @@ if (-not $env:MYSQL_PASSWORD) {
 
 $extra = "--keep-days=$KeepDays"
 if ($RemoteDir) { $extra += " --remote-dir=`"$RemoteDir`"" }
-$action = New-ScheduledTaskAction -Execute "node" -Argument "`"$script`" $extra" -WorkingDirectory $repo
+if ($Mode) { $extra += " --mode=$Mode" }
+if ($Mysqldump) { $extra += " --mysqldump=`"$Mysqldump`"" }
+$envArg = if ($EnvFile) { "--env-file=`"$EnvFile`" " } else { "" }
+$action = New-ScheduledTaskAction -Execute "node" -Argument "$envArg`"$script`" $extra" -WorkingDirectory $repo
 $trigger = New-ScheduledTaskTrigger -Daily -At ("{0:D2}:{1:D2}" -f $Hour, $Minute)
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew
 

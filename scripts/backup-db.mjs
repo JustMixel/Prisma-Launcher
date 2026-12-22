@@ -39,18 +39,38 @@ const port = String(args.port || process.env.MYSQL_PORT || 3306);
 const user = args.user || process.env.MYSQL_USER || "root";
 const sslCa = args["ssl-ca"] || process.env.MYSQL_SSL_CA || "";
 const useTls = process.env.MYSQL_SSL === "1" || Boolean(sslCa);
+// Flags TLS portables entre clientes: el mysqldump de MariaDB no conoce
+// --ssl-mode (es de MySQL 8), pero ambos aceptan --ssl-ca.
+const tlsArgs = useTls
+    ? (sslCa ? [`--ssl-ca=${sslCa}`] : ["--ssl-mode=REQUIRED"])
+    : [];
 
 const dir = args.dir || process.env.BACKUP_DIR || join(process.cwd(), "backups");
 const remoteDir = args["remote-dir"] || process.env.BACKUP_REMOTE_DIR || "";
+// Ruta explícita del cliente cuando no está en PATH (la tarea programada no
+// hereda cambios de PATH hasta un nuevo inicio de sesión).
+const dumpBinary = args.mysqldump || process.env.MYSQLDUMP_PATH || "mysqldump";
 mkdirSync(dir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("T", "-").slice(0, 19);
 const outFile = join(dir, `prisma-${stamp}.sql.gz`);
 
-const dumpArgs = ["--single-transaction", "--routines", "--triggers", "--events", database];
+// TiDB no expone mysql.proc/mysql.event: con --routines/--events el dump
+// aborta con "SAVEPOINT sp does not exist". Triggers sí se vuelcan.
+// Tampoco soporta el ROLLBACK TO SAVEPOINT de --single-transaction: por
+// defecto se vuelca sin transacción ni locks (consistencia best-effort);
+// MYSQL_BACKUP_SNAPSHOT=1 fuerza el modo transaccional en servidores que sí
+// lo soportan (MySQL).
+const snapshot = process.env.MYSQL_BACKUP_SNAPSHOT === "1";
+const dumpArgs = [
+    ...(snapshot ? ["--single-transaction"] : ["--lock-tables=false", "--skip-lock-tables"]),
+    "--triggers",
+    "--no-tablespaces",
+    database
+];
 const command = mode === "tcp"
     ? {
-        file: "mysqldump",
-        args: [`-h${host}`, `-P${port}`, `-u${user}`, ...(useTls ? ["--ssl-mode=REQUIRED"] : []), ...(sslCa ? [`--ssl-ca=${sslCa}`] : []), ...dumpArgs]
+        file: dumpBinary,
+        args: [`-h${host}`, `-P${port}`, `-u${user}`, ...tlsArgs, ...dumpArgs]
     }
     : {
         file: "docker",
