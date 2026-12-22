@@ -14,7 +14,9 @@ export function parseRecoverLink(raw) {
     if (!token) return null;
     const requested = String(params.get("mode") || "both").toLowerCase();
     const mode = ["both", "user", "pass"].includes(requested) ? requested : "both";
-    return { mode, token };
+    // scope=worker cuando el enlace es del storage Worker (sin @tag ni API de PCN).
+    const scope = String(params.get("scope") || "pcn").toLowerCase() === "worker" ? "worker" : "pcn";
+    return { mode, token, scope };
 }
 
 export function recoverLinkFromLocation(locationLike = typeof window === "undefined" ? null : window.location) {

@@ -14,6 +14,9 @@ export default function RecoverView({ link, onClose }) {
     const [done, setDone] = useState(false);
     const wantsUser = link.mode === "both" || link.mode === "user";
     const wantsPass = link.mode === "both" || link.mode === "pass";
+    // En el Worker no hay usuario público ni endpoint: el campo dice «usuario»
+    // y la vista explica la rotación del Founder en lugar de un submit falso.
+    const worker = link.scope === "worker";
 
     async function submit(event) {
         event.preventDefault();
@@ -74,7 +77,7 @@ export default function RecoverView({ link, onClose }) {
                                     className={styles["input"]}
                                     value={form.username}
                                     onChange={(event) => setForm((previous) => ({ ...previous, username: event.target.value }))}
-                                    placeholder="@tag"
+                                    placeholder={worker ? t("account.username") : "@tag"}
                                     autoComplete="username"
                                 />
                             </label>
@@ -104,9 +107,13 @@ export default function RecoverView({ link, onClose }) {
                             </>
                         )}
                         {error && <p className={styles["error"]}>{error}</p>}
-                        <button type="submit" className={styles["submit"]} disabled={busy}>
-                            {busy ? t("account.connecting") : t("recover.submit")}
-                        </button>
+                        {worker ? (
+                            <p className={styles["hint"]}>{t("storage.recoverHint")}</p>
+                        ) : (
+                            <button type="submit" className={styles["submit"]} disabled={busy}>
+                                {busy ? t("account.connecting") : t("recover.submit")}
+                            </button>
+                        )}
                         <button type="button" className={styles["cancel"]} onClick={onClose}>
                             {t("common.cancel")}
                         </button>
