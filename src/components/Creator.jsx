@@ -2032,7 +2032,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             {accountBusy ? t("account.connecting") : t("account.signIn")}
                         </button>
                         <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("recover")}>
-                            {t("account.forgotData")}
+                            {t("account.forgotPassword")}
                         </button>
                     </form>
                     )}
