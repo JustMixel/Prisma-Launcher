@@ -216,24 +216,22 @@ const summaryStart = userProfile.indexOf("function renderSummary()");
 const summaryEnd = userProfile.indexOf("function renderMural()", summaryStart);
 const summaryBlock = summaryStart === -1 || summaryEnd === -1 ? "" : userProfile.slice(summaryStart, summaryEnd);
 
-record("Seguidores en común se integra como tarjeta de las estadísticas del perfil",
-    statsBlock.includes('id: "commonFollowers"')
-    && statsBlock.includes('label: t("profile.commonFollowers")')
-    && statsBlock.includes("value: socialExtras.commonFollowers.length")
-    && statsBlock.includes("static: true")
-    && statsBlock.includes("styles.statCardStatic")
-    && cssBlock(userProfileCss, ".profileStats").includes("grid-template-columns: repeat(6, minmax(0, 1fr))")
-    && cssBlock(userProfileCss, ".statCardStatic").includes("cursor: default")
+record("Los seguidores en común salieron de las tarjetas de estadísticas",
+    !statsBlock.includes('id: "commonFollowers"')
+    && cssBlock(userProfileCss, ".profileStats").includes("grid-template-columns: repeat(5, minmax(0, 1fr))")
     && !userProfile.includes("renderCommonFollowers")
     && !summaryBlock.includes("Seguidores en común")
     && !userProfileCss.includes(".commonFollowersCard")
     && !userProfileCss.includes(".profileTopRow"));
 
-record("El recuadro de seguidores en común sólo muestra el total",
-    !statsBlock.includes("commonFollowerList")
-    && !statsBlock.includes("sharedFollowers")
+record("Los seguidores en común se despliegan dentro del modal de Seguidores",
+    !statsBlock.includes("commonFollowers")
     && !statsBlock.includes("Avatar user=")
-    && !userProfile.includes("commonFollowerList")
+    && userProfile.includes('followModal === "followers" && socialExtras.commonFollowers.length > 0')
+    && userProfile.includes("setMutualsOpen((value) => !value)")
+    && userProfile.includes("aria-expanded={mutualsOpen}")
+    && userProfile.includes("socialExtras.commonFollowers.map((user)")
+    && userProfileCss.includes(".mutualsToggle")
     && !userProfileCss.includes(".commonFollowerList")
     && !userProfileCss.includes(".commonFollower {"));
 
@@ -260,7 +258,7 @@ record("El recuadro de usuario abre el perfil propio y cambia la foto desde el d
     && appSource.includes("const roleText = roleLabel(activeRole);")
     && appSource.includes("useEffect(() => onSessionChange(() => setSession(getSession())), []);")
     && /function openOwnProfile\(\)[\s\S]*?setProfileRequest\(\{ userId: current\.id, token: Date\.now\(\) \}\)[\s\S]*?setActiveTab\("creator"\)/.test(appSource)
-    && /handleSelectProfilePicture[\s\S]*?invoke\("read_file_as_data_url"[\s\S]*?writeStoredPicture\(dataUrl\)[\s\S]*?updateProfile\(current\.id, current\.username, \{ avatar: dataUrl \}\)/.test(appSource)
+    && /handleSelectProfilePicture[\s\S]*?invoke\("read_file_as_data_url"[\s\S]*?if \(current\?\.id != null && current\.username\) \{[\s\S]*?updateProfile\(current\.id, current\.username, \{ avatar: dataUrl \}\)[\s\S]*?\} else \{[\s\S]*?writeStoredPicture\(dataUrl\)/.test(appSource)
     && appSource.includes('title="Selecciona tu foto de perfil"')
     && sessionSource.includes('const SESSION_EVENT = "prisma-session-changed";')
     && sessionSource.includes("export function onSessionChange(handler)"));
@@ -311,14 +309,17 @@ record("El perfil no menciona sesiones de testeo",
     && !/Sesiones de Testeo|fetchTestSessions|test-sessions|testSessions|SESSION_STATUS/i.test(profileUtilSource)
     && !/test-sessions|testSessions|TEST_SESSION|mapTestSession/i.test(backendSource));
 
-record("El encabezado del perfil no muestra estado, rol ni activación",
+record("El encabezado del perfil no muestra estado ni activación; el rol sólo como badge de administración",
     !userProfile.includes("statusBadge")
     && !userProfile.includes("activatedBadge")
     && !userProfile.includes("ROLE_LABELS")
     && !userProfile.includes("roleLabel(")
     && !userProfile.includes("statusLabel(")
     && !userProfileCss.includes(".statusBadge")
-    && !userProfileCss.includes(".activatedBadge"));
+    && !userProfileCss.includes(".activatedBadge")
+    && userProfile.includes('profile?.role === "Founder" || profile?.role === "administrator"')
+    && userProfile.includes("roleBadgeFounder")
+    && userProfileCss.includes(".roleBadge"));
 
 record("visibleGroups expone revealInvite explícito",
     /export function visibleGroups\(groups, privileged, viewer, revealInvite = false\)/.test(profileUtilSource)
@@ -400,8 +401,7 @@ record("El editor usa diálogo nativo, Stronghold-free y validación de imagen",
     && profileEditor.includes("Nombre visible")
     && profileEditor.includes("displayName: nextName")
     && profileEditor.includes("saveSession({ ...current, displayName: nextName, avatar: images.avatar || \"\" })")
-    && profileEditor.includes("setAvatarDirty(true)")
-    && profileEditor.includes("if (avatarDirty)")
+    && !profileEditor.includes("writeStoredPicture")
     && backendSource.includes("const PROFILE_NAME_MAX = 80;")
     && backendSource.includes("invalid_display_name")
     && !profileEditor.includes("localStorage"));
@@ -771,6 +771,45 @@ record("Los endpoints reutilizados siguen respondiendo",
     && Array.isArray(projectsResponse.payload)
     && groupsResponse.status === 200
     && Array.isArray(groupsResponse.payload));
+
+record("El medidor de contraseña es compartido entre registro y cambio de clave",
+    (() => {
+        const shared = source("../src/components/PasswordStrength.jsx");
+        const rules = source("../src/utils/passwordStrength.js");
+        return rules.includes("export function passwordStrength")
+            && rules.includes("PASSWORD_RULES")
+            && shared.includes("account.passwordStrength")
+            && shared.includes("account.passwordRule${check.key}")
+            // Registro y edición de perfil montan el mismo componente, sin copias locales.
+            && creator.includes('import PasswordStrength from "./PasswordStrength.jsx"')
+            && creator.includes("<PasswordStrength value={accountPass} />")
+            && !creator.includes("function passwordStrength(")
+            && profileEditor.includes('import PasswordStrength from "./PasswordStrength.jsx"')
+            && profileEditor.includes("<PasswordStrength value={newPassword} />");
+    })());
+
+record("El resumen compacta insignias, actividad y actividad social en recuadros desplegables",
+    (() => {
+        return userProfile.includes("function CollapsibleSection")
+            && userProfile.includes('aria-expanded={open}')
+            && userProfile.includes('<CollapsibleSection title="Actividad"')
+            && userProfile.includes('<h3 className={styles.subTitle}>{t("profile.recentActivity")}</h3>')
+            && userProfile.includes("<h3 className={styles.subTitle}>Actividad social</h3>")
+            && userProfile.includes('<CollapsibleSection title={t("profile.badgesTitle")}')
+            && userProfileCss.includes(".collapsibleHead")
+            && userProfileCss.includes(".subTitle")
+            && userProfileCss.includes(".collapsibleBody");
+    })());
+
+record("El perfil cuenta los comentarios hechos por el usuario en toda la red",
+    (() => {
+        const auth = source("../server/Routes/mysqlAuthRoutes.js");
+        return auth.includes("commentsMade")
+            && auth.includes("FROM user_profile_comments WHERE author_id = ? AND deleted_at IS NULL")
+            && auth.includes("FROM user_profile_comments WHERE profile_user_id = ? AND deleted_at IS NULL")
+            && userProfile.includes("value: stats.commentsMade")
+            && userProfile.includes("commentsMade: 0");
+    })());
 
 if (failed) {
     process.exitCode = 1;

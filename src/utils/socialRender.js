@@ -231,6 +231,14 @@ function sanitizeAttributesFallback(tag, raw) {
             attrs.push(`class="${escapeHtml(value)}"`);
             continue;
         }
+        // Única clase admitida fuera de <code>: el spoiler del Newswire.
+        if (name === "class" && tag === "span") {
+            if (value !== "spoiler") {
+                continue;
+            }
+            attrs.push('class="spoiler"');
+            continue;
+        }
         attrs.push(`${name}="${escapeHtml(value.slice(0, 200))}"`);
     }
 

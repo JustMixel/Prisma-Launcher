@@ -15,6 +15,7 @@ import createMysqlSocialRouter from "./Routes/mysqlSocialRoutes.js";
 import { getInstanceInfo } from "./services/instanceInfo.js";
 import { getOrCreateTenantServer, query } from "./db/mysql/pool.js";
 import { runMigrations } from "./db/mysql/runMigrations.js";
+import { describeError } from "./utils/errorCatalog.js";
 
 // Backend de datos: MySQL es el único motor desde el paso 2 del
 // secuestro (§223; el mock quedó en server/mock/ como snapshots).
@@ -42,6 +43,23 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(cors());
+// Catálogo de errores: toda respuesta JSON con `error` sale con código, nombre
+// y razón, y queda registrada para el operador (el cuerpo original se
+// conserva: campo, message y todo lo que el cliente ya consume). Va antes del
+// parser de JSON para cubrir también los cuerpos malformados.
+app.use((req, res, next) => {
+    const originalJson = res.json.bind(res);
+    res.json = (body) => {
+        if (body && typeof body === "object" && typeof body.error === "string") {
+            const described = describeError(body.error);
+            console.warn(`[api-error] ${req.method} ${req.originalUrl} · HTTP ${res.statusCode} · ${described.code} ${described.name}: ${described.reason}`);
+            return originalJson({ code: described.code, name: described.name, reason: described.reason, ...body });
+        }
+        return originalJson(body);
+    };
+    next();
+});
+
 // 32 MB cubre la portada y hasta 8 imágenes de cuerpo de un reporte
 // (data URLs de hasta 3 MB) sin cortar el alta antes de validarla.
 app.use(express.json({ limit: "32mb" }));
@@ -129,7 +147,12 @@ app.use((error, req, res, next) => {
         return next(error);
     }
     console.error(`[error] ${req.method} ${req.originalUrl}: ${error.message}`, error.stack || "");
-    return res.status(error.status || 500).json({ error: "internal_error" });
+    // Errores conocidos del parser de cuerpos antes de llegar a un router.
+    const parseFailed = error?.type === "entity.parse.failed";
+    const tooLarge = error?.type === "entity.too.large";
+    const name = parseFailed ? "invalid_json" : tooLarge ? "payload_too_large" : "internal_error";
+    const status = parseFailed ? 400 : tooLarge ? 413 : (error.status || 500);
+    return res.status(status).json({ error: name });
 });
 
 process.on("uncaughtException", (error) => {

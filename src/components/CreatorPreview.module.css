@@ -410,9 +410,9 @@
     left: 0;
     right: 0;
     bottom: 0;
-    height: 42%;
-    opacity: 0.7;
-    filter: blur(1px);
+    height: 21%;
+    opacity: 0.55;
+    filter: blur(2px);
 }
 
 .desktop-preview-info {
@@ -807,7 +807,7 @@
     flex: 1;
 }
 
-/* Vista de tarjeta: contenido centrado; el título/subtítulo conservan su ubicación. */
+/* Vista de tarjeta: contenido centrado; el tï¿½tulo/subtï¿½tulo conservan su ubicaciï¿½n. */
 .library-stage {
     justify-content: center;
 }
@@ -826,7 +826,7 @@
     text-align: center;
 }
 
-/* Vista de tarjeta: centrado vertical además del horizontal. */
+/* Vista de tarjeta: centrado vertical ademï¿½s del horizontal. */
 .library {
     display: flex;
     flex-direction: column;

@@ -1,0 +1,155 @@
+/* Buscador de GIFs del Newswire. */
+
+.picker {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 10px;
+    background: rgba(15, 15, 14, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tab {
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+}
+
+.tabActive {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+.close {
+    margin-left: auto;
+    width: 26px;
+    height: 26px;
+    color: rgba(255, 255, 255, 0.6);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+}
+
+.close:hover {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+.search {
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--c-caja-texto-3, #f0f0f0);
+    background: var(--c-caja-texto-1, #111111);
+    border: 1px solid var(--c-caja-texto-2, #3a3a3a);
+    outline: none;
+}
+
+.search:focus {
+    border-color: var(--c-caja-texto-6, #777777);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.tile {
+    position: relative;
+    display: flex;
+}
+
+.pick {
+    flex: 1;
+    padding: 0;
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+}
+
+.pick img {
+    display: block;
+    width: 100%;
+    height: 80px;
+    object-fit: cover;
+}
+
+.pick:hover {
+    border-color: var(--accent, #d9cd00);
+}
+
+.star {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.75);
+    background: rgba(0, 0, 0, 0.55);
+    border: none;
+    cursor: pointer;
+}
+
+.starOn {
+    color: var(--accent, #d9cd00);
+}
+
+.empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.error {
+    margin: 0;
+    font-size: 12px;
+    color: var(--c-boton-7, #ff5a5a);
+}
+
+/* Chips de categorías (temas y moods del proveedor). */
+.categories {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.category {
+    flex: none;
+    padding: 3px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+}
+
+.category:hover {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+.categoryActive {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}

@@ -7,6 +7,7 @@ import LibraryCard from "./LibraryCard.jsx";
 import RatingStars from "./RatingStars.jsx";
 import modViewStyles from "./ModView.module.css";
 import { DESKTOP_TEXT_SHADOW, desktopShadowGradient, normalizeShadowColor } from "../utils/shadowColor.js";
+import ColorPickerField from "./ColorPickerField.jsx";
 import { useCountdown } from "../utils/countdown.js";
 import { zonedTimeToInstant } from "../utils/timezones.js";
 import { videoThumbnail } from "../utils/video.js";
@@ -599,7 +600,9 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
 
     function handleBarPointerDown(event)
     {
-        if (event.button !== 0 || event.target.closest("button")) {
+        // Los controles dentro de la barra (botones, campos, selector de color)
+        // no inician el arrastre.
+        if (event.button !== 0 || event.target.closest("button, input, select, textarea, a, [data-no-drag]")) {
             return;
         }
         const stage = stageRef.current;
@@ -715,16 +718,14 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
                     <button type="button" className={styles["edit-btn"]} onClick={() => onAssetClick("icon")}>Icono</button>
                     <button type="button" className={styles["edit-btn"]} onClick={() => onAssetClick("hoverImage")}>Hover image</button>
                     <button type="button" className={styles["edit-btn"]} onClick={() => onAssetClick("hoverMusic")}>Hover music</button>
-                    <label className={styles["shadow-control"]}>
+                    <div className={styles["shadow-control"]}>
                         Sombra
-                        <input
-                            type="color"
-                            className={styles["shadow-input"]}
+                        <ColorPickerField
                             value={shadowColor}
-                            onChange={(event) => onShadowColorChange(event.target.value)}
+                            onChange={onShadowColorChange}
                             title="Color del gradiente al pie de la imagen"
                         />
-                    </label>
+                    </div>
                     <button type="button" className={styles["edit-btn"]} onClick={hoverActive ? hidePreview : showPreview}>
                         {hoverActive ? "Ocultar preview" : "Mostrar preview"}
                     </button>

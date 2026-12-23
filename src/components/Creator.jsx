@@ -9,6 +9,8 @@ import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
 import AuthBackdrop from "./pcn/AuthBackdrop.jsx";
+import ColorPickerField from "./ColorPickerField.jsx";
+import PasswordStrength from "./PasswordStrength.jsx";
 import VersionInput from "./VersionInput.jsx";
 import WorldTimesPanel from "./WorldTimesPanel.jsx";
 import ContextMenu from "./ContextMenu.jsx";
@@ -293,7 +295,6 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     const [regEmail, setRegEmail] = useState("");
     const [regToken, setRegToken] = useState("");
     const [regPublicId, setRegPublicId] = useState("");
-    const [regSuggestions, setRegSuggestions] = useState([]);
     const [regPrivacy, setRegPrivacy] = useState({ showBio: true, showFollowers: true, allowComments: true });
     const [accountNotice, setAccountNotice] = useState("");
     const [accountBusy, setAccountBusy] = useState(false);
@@ -979,8 +980,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
             await fetchJson(`${API}/auth/forgot-password`, jsonOptions("POST", {
                 identifier: resetId.trim()
             }));
-            // Respuesta uniforme: no revela si la cuenta existe.
-            setAccountNotice(t("account.resetSent"));
+            // Respuesta uniforme: no revela si la cuenta existe. El aviso de
+            // «si la cuenta existe…» ya vive en la vista de reset-code.
             setAccountMode("reset-code");
         } catch (forgotError) {
             setError(mapError(forgotError));
@@ -1068,20 +1069,25 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
     }
 
     // Alternativas de Public ID (§2.4) derivadas del Display Name.
-    function suggestPublicIds() {
-        const base = (regName.trim() || accountUser.trim() || "user")
+    function rotatePublicId() {
+        // Rota sobre lo que haya en el textbox: descarta el sufijo generado
+        // antes y vuelve a sortear uno; sin texto, genera desde cero.
+        const current = regPublicId.trim().replace(/^@/, "");
+        const seed = current || regName.trim() || accountUser.trim() || "user";
+        const root = seed
             .toLowerCase()
             .normalize("NFD")
             .replace(/[\u0300-\u036f]/g, "")
             .replace(/[^a-z0-9]+/g, "")
             .slice(0, 16) || "user";
-        const suffix = () => Math.random().toString(36).slice(2, 5);
-        const proposals = [
-            `${base}${Math.floor(Math.random() * 900 + 100)}`,
-            `${base}.${suffix()}`,
-            `${base}_${suffix()}`
-        ];
-        setRegSuggestions([...new Set(proposals)].slice(0, 3));
+        const suffix = Math.random().toString(36).slice(2, 5);
+        const roll = Math.random();
+        const candidate = roll < 0.34
+            ? `${root}${Math.floor(Math.random() * 900 + 100)}`
+            : roll < 0.67
+                ? `${root}.${suffix}`
+                : `${root}_${suffix}`;
+        setRegPublicId(`@${candidate}`);
     }
 
     function toggleRegPrivacy(key) {
@@ -1768,6 +1774,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                 projectCardImage: formData.projectCardImage?.dataUrl || existingAssets.projectCardImage || null,
                 hoverImage: formData.hoverImages[0]?.dataUrl || existingAssets.hoverImage || null,
                 hoverMusic: formData.hoverMusic || existingAssets.hoverMusic || null,
+                shadowColor: formData.shadowColor || existingAssets.shadowColor || null,
                 trailer: trailerUrls[0] || (removedVideos.includes(existingAssets.trailer) ? null : existingAssets.trailer || null)
             },
             screenshots: buildOrderedScreenshots(
@@ -1975,6 +1982,21 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
         return (
             <div className={`${styles["creator"]} ${styles["authView"]}`}>
                 <AuthBackdrop />
+                {accountMode === "register" && (
+                    <button
+                        type="button"
+                        className={`${styles["back-btn"]} ${styles["auth-back"]}`}
+                        onClick={() => switchAccountMode("welcome")}
+                        aria-label={t("common.backTitle")}
+                        title={t("common.backTitle")}
+                    >
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M19 12H5" />
+                            <path d="M12 19l-7-7 7-7" />
+                        </svg>
+                        {t("common.back")}
+                    </button>
+                )}
                 <div className={styles["login-panel"]}>
                     <h1 className={styles["title"]}>PRISMA CREATOR NETWORK</h1>
                     <p className={styles["subtitle"]}>
@@ -1987,40 +2009,36 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     <div className={styles["login-form"]}>
                         <p className={styles["subtitle"]}>{t("account.welcomeTitle")}</p>
                         <p className={styles["hint"]}>{t("account.welcomeText")}</p>
-                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("register")}>
-                            {t("account.welcomeRegister")}
-                        </button>
-                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("login")}>
+                        <button type="button" className={styles["login-btn"]} onClick={() => switchAccountMode("login")}>
                             {t("account.welcomeSignIn")}
+                        </button>
+                        <button type="button" className={styles["account-toggle"]} onClick={() => switchAccountMode("register")}>
+                            {t("account.welcomeRegister")}
                         </button>
                     </div>
                     )}
 
                     {accountMode === "login" && (
                     <form onSubmit={handleLogin} className={styles["login-form"]}>
-                        <label className={styles["label"]}>
-                            {t("account.identifier")}
-                            <input
-                                className={styles["input"]}
-                                type="text"
-                                value={accountUser}
-                                onChange={(event) => setAccountUser(event.target.value)}
-                                autoComplete="username"
-                                placeholder={t("account.identifierPlaceholder")}
-                            />
-                        </label>
+                        <input
+                            className={styles["input"]}
+                            type="text"
+                            value={accountUser}
+                            onChange={(event) => setAccountUser(event.target.value)}
+                            autoComplete="username"
+                            placeholder={t("account.identifierPlaceholder")}
+                            aria-label={t("account.identifier")}
+                        />
 
-                        <label className={styles["label"]}>
-                            {t("account.password")}
-                            <input
-                                className={styles["input"]}
-                                type="password"
-                                value={accountPass}
-                                onChange={(event) => setAccountPass(event.target.value)}
-                                autoComplete="current-password"
-                                placeholder={t("account.password")}
-                            />
-                        </label>
+                        <input
+                            className={styles["input"]}
+                            type="password"
+                            value={accountPass}
+                            onChange={(event) => setAccountPass(event.target.value)}
+                            autoComplete="current-password"
+                            placeholder={t("account.password")}
+                            aria-label={t("account.password")}
+                        />
 
                         {error && <p className={styles["error"]}>{error}</p>}
 
@@ -2170,32 +2188,29 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
 
                         <label className={styles["label"]}>
                             {t("account.publicId")}
-                            <input
-                                className={styles["input"]}
-                                type="text"
-                                value={regPublicId}
-                                onChange={(event) => setRegPublicId(event.target.value)}
-                                autoComplete="username"
-                                placeholder={t("account.publicIdPlaceholder")}
-                            />
+                            <span className={styles["public-id-row"]}>
+                                <input
+                                    className={styles["input"]}
+                                    type="text"
+                                    value={regPublicId}
+                                    onChange={(event) => setRegPublicId(event.target.value)}
+                                    autoComplete="username"
+                                    placeholder={t("account.publicIdPlaceholder")}
+                                />
+                                <button
+                                    type="button"
+                                    className={styles["icon-btn"]}
+                                    onClick={rotatePublicId}
+                                    aria-label={t("account.generateAlternatives")}
+                                    title={t("account.generateAlternatives")}
+                                >
+                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" />
+                                        <path d="M13.5 2v3.2h-3.2" />
+                                    </svg>
+                                </button>
+                            </span>
                         </label>
-                        <button type="button" className={styles["account-toggle"]} onClick={suggestPublicIds}>
-                            {t("account.generateAlternatives")}
-                        </button>
-                        {regSuggestions.length > 0 && (
-                            <div className={styles["login-form"]}>
-                                {regSuggestions.map((suggestion) => (
-                                    <button
-                                        key={suggestion}
-                                        type="button"
-                                        className={styles["account-toggle"]}
-                                        onClick={() => setRegPublicId(`@${suggestion}`)}
-                                    >
-                                        @{suggestion}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
 
                         <label className={styles["label"]}>
                             {t("account.email")}
@@ -2221,6 +2236,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             />
                         </label>
 
+                        <PasswordStrength value={accountPass} />
+
                         <label className={styles["label"]}>
                             {t("account.confirmPassword")}
                             <input
@@ -2233,8 +2250,8 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                             />
                         </label>
 
-                        <div className={styles["login-form"]}>
-                            <span className={styles["label"]}>{t("account.privacyBasics")}</span>
+                        <div className={styles["privacy-box"]}>
+                            <h3 className={styles["privacy-title"]}>{t("account.privacyBasics")}</h3>
                             {[
                                 ["showBio", "profile.showBio"],
                                 ["showFollowers", "profile.showFollowers"],
@@ -2842,19 +2859,10 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         <div className={styles["asset-row"]}>
                             <span className={styles["asset-label"]}>{t("creator.shadowColor")}</span>
                             <div className={styles["asset-controls"]}>
-                                <input
-                                    type="color"
-                                    className={styles["color-input"]}
+                                <ColorPickerField
                                     value={normalizeShadowColor(assets.shadowColor)}
-                                    onChange={(event) => setAssets((previous) => ({ ...previous, shadowColor: event.target.value }))}
+                                    onChange={(shadowColor) => setAssets((previous) => ({ ...previous, shadowColor }))}
                                     title={t("creator.shadowColorTitle")}
-                                />
-                                <input
-                                    className={styles["input"]}
-                                    type="text"
-                                    value={assets.shadowColor || ""}
-                                    onChange={(event) => setAssets((previous) => ({ ...previous, shadowColor: event.target.value }))}
-                                    placeholder="#d9cd00"
                                 />
                             </div>
                         </div>

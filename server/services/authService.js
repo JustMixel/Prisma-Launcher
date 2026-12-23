@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { query } from '../db/mysql/pool.js';
-import { isTrustedFounderSubject } from '../utils/globalFounder.js';
+import { hasFounderRole, isTrustedFounderSubject } from '../utils/globalFounder.js';
 
 // Autenticación del backend MySQL (Etapa 5):
 // - Contraseñas con scrypt (KDF de Node, cero dependencias nuevas):
@@ -55,7 +55,7 @@ export async function resolveSession(token) {
     const rows = await query(
         `SELECT s.id AS session_id, s.server_id, s.expires_at,
                 u.id, u.server_id AS user_server_id, u.public_id, u.username, u.display_name,
-                u.alias, u.avatar_url, u.banner_url, u.bio, u.role,
+                u.alias, u.avatar_url, u.banner_url, u.bio, u.role, u.is_protected_founder,
                 u.email_verified_at, u.activated_at, u.status, u.deleted_at
          FROM sessions s
          JOIN users u ON u.id = s.user_id
@@ -99,10 +99,10 @@ export function toPublicUser(row) {
         status: row.status || 'active',
         activated: Boolean(row.activated_at),
         emailVerified: Boolean(row.email_verified_at),
-        // El flag local sólo afirma el sujeto confiado configurado en
-        // ESTE servidor (env PRISMA_GLOBAL_FOUNDER_SUBJECT); la autoridad
-        // entre reinos es la aserción firmada de globalFounder.js, que el
-        // login adjunta aparte (globalFounderAssertion).
-        globalFounder: isTrustedFounderSubject(row.username)
+        // El flag local afirma el sujeto confiado configurado en ESTE servidor
+        // (env PRISMA_GLOBAL_FOUNDER_SUBJECT) o, si el nombre cambió, el rol
+        // Founder del reino; la autoridad entre reinos sigue siendo la aserción
+        // firmada de globalFounder.js, que el login adjunta aparte.
+        globalFounder: isTrustedFounderSubject(row.username) || hasFounderRole(row)
     };
 }

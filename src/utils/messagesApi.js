@@ -37,3 +37,29 @@ export function votePoll(publicId, optionIndex) {
 export function deleteRealmMessage(publicId) {
     return fetchJson(`${CREATOR_API}/messages/${encodeURIComponent(publicId)}`, { method: "DELETE" });
 }
+
+export function editRealmMessage(publicId, payload) {
+    return fetchJson(`${CREATOR_API}/messages/${encodeURIComponent(publicId)}`, {
+        ...jsonOptions("PATCH", payload)
+    });
+}
+
+export function fetchNewswireSettings() {
+    return fetchJson(`${CREATOR_API}/messages/settings`);
+}
+
+export function saveNewswireSettings(settings) {
+    return fetchJson(`${CREATOR_API}/messages/settings`, { ...jsonOptions("PUT", settings) });
+}
+
+export function fetchRealmUsers() {
+    return fetchJson(`${CREATOR_API}/users`);
+}
+
+export function saveNewswireMember(payload) {
+    return fetchJson(`${CREATOR_API}/messages/members`, { ...jsonOptions("PUT", payload) });
+}
+
+export function removeNewswireMember(userId) {
+    return fetchJson(`${CREATOR_API}/messages/members/${encodeURIComponent(userId)}`, { method: "DELETE" });
+}

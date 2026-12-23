@@ -256,6 +256,14 @@ function AppContent({ userName, onNameChange })
   }, [activeTab]);
   const [dashboardUser, setDashboardUser] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
+
+  // El aviso de sesión falta sólo tiene sentido dentro del Panel: al salir
+  // de esa pestaña se limpia y no acompaña al resto de la navegación.
+  useEffect(() => {
+    if (activeTab !== "dashboard" && dashboardError) {
+      setDashboardError("");
+    }
+  }, [activeTab, dashboardError]);
   const [profileRequest, setProfileRequest] = useState(null);
   // Cada clic en PCN del sidebar pide volver a la vista principal del PCN.
   const [creatorHomeRequest, setCreatorHomeRequest] = useState(0);
@@ -543,7 +551,6 @@ function AppContent({ userName, onNameChange })
     setPictureDialogOpen(false);
     setPictureError("");
     const current = getSession();
-    const previousPicture = profilePicture;
     try {
       const dataUrl = await invoke("read_file_as_data_url", { path });
       const validationError = await validateProfileImage(path, dataUrl, "avatar");
@@ -552,19 +559,19 @@ function AppContent({ userName, onNameChange })
         return;
       }
 
-      setProfilePicture(dataUrl);
-      writeStoredPicture(dataUrl);
-
       if (current?.id != null && current.username) {
+        // Con cuenta PCN la foto va a la cuenta; el png local queda intacto
+        // para cuando se cierre sesión.
         try {
           await updateProfile(current.id, current.username, { avatar: dataUrl });
           // Refleja la foto nueva en el sidebar al instante.
           saveSession({ ...current, avatar: dataUrl });
         } catch (profileError) {
-          setProfilePicture(previousPicture);
-          writeStoredPicture(previousPicture || "");
           setPictureError(mapApiError(profileError));
         }
+      } else {
+        setProfilePicture(dataUrl);
+        writeStoredPicture(dataUrl);
       }
     } catch (readError) {
       setPictureError(String(readError?.message || readError) || "No se pudo leer la imagen.");

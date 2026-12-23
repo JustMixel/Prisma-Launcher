@@ -280,7 +280,7 @@
 
 .profileStats {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 24px;
 }
@@ -415,6 +415,110 @@
     margin: 4px 0 0;
     color: var(--c-gris-14, #b8b8b8);
     font-size: 13px;
+}
+
+/* ---- Recuadros compactos del resumen (abren al click) ---- */
+.collapsible {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.collapsibleHead {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    text-align: left;
+    color: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.collapsibleHead:hover .collapsibleTitle {
+    color: var(--accent, #d9cd00);
+}
+
+.collapsibleChevron {
+    font-size: 13px;
+    line-height: 22px;
+    color: var(--accent, #d9cd00);
+}
+
+.collapsibleTitles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.collapsibleTitle {
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    transition: color 0.12s ease;
+}
+
+.collapsibleBody {
+    padding: 0 14px 14px;
+}
+
+.subTitle {
+    margin: 14px 0 8px;
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--c-gris-15, #e8e8e8);
+}
+
+.subTitle:first-child {
+    margin-top: 0;
+}
+
+/* Badge de rol en el encabezado del perfil (sólo administración). */
+.roleBadge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 10px;
+    padding: 2px 8px;
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    color: var(--c-boton-8, #a8d08a);
+    border: 1px solid var(--c-boton-8, #a8d08a);
+}
+
+.roleBadgeFounder {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+/* ---- Seguidores en común dentro del modal de Seguidores ---- */
+.mutualsBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.mutualsToggle {
+    align-self: flex-start;
+    padding: 0;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--accent, #d9cd00);
+    background: none;
+    border: none;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.mutualsToggle:hover {
+    filter: brightness(1.15);
 }
 
 .orderControl {
@@ -730,11 +834,10 @@
 }
 
 .skeletonAvatar {
-    position: relative;
-    top: -48px;
     width: 112px;
     height: 112px;
-    margin-bottom: -48px;
+    /* Solapado sobre el banner sin position: mantiene el flujo alineado. */
+    margin: -48px 0 12px;
     border-radius: 50%;
 }
 
@@ -745,6 +848,10 @@
 
 .skeletonCard {
     min-height: 108px;
+}
+
+.skeletonModCard {
+    height: 220px;
 }
 
 .profileMissing {

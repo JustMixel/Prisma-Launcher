@@ -38,6 +38,12 @@ export function isTrustedFounderSubject(username, env = process.env) {
     return Boolean(subject) && String(username || '').trim() === subject;
 }
 
+// El rol Founder del reino también concede la identidad global: así cambiar
+// el username no le quita el acceso a quien ya tiene el rol.
+export function hasFounderRole(user) {
+    return String(user?.role || '').trim().toLowerCase() === 'founder';
+}
+
 function loadPrivateKey(env = process.env) {
     const pem = String(env.PRISMA_FOUNDER_SIGNING_PRIVATE_KEY_PEM || '')
         .replace(/\\n/g, '\n').trim();
@@ -58,10 +64,13 @@ function loadPublicKey(env = process.env, overrideX = null) {
 // un reino externo (sin la privada del emisor) nunca puede emitirla.
 export function mintGlobalFounderAssertion(user, options = {}) {
     const env = options.env || process.env;
+    const username = String(user?.username || '').trim();
     const subject = options.subject !== undefined
         ? String(options.subject || '').trim()
-        : trustedFounderSubject(env);
-    if (!subject || String(user?.username || '').trim() !== subject) return null;
+        : hasFounderRole(user)
+            ? username
+            : trustedFounderSubject(env);
+    if (!subject || username !== subject) return null;
     let privateKey = options.privateKey || null;
     if (!privateKey) {
         try { privateKey = loadPrivateKey(env); } catch { return null; }

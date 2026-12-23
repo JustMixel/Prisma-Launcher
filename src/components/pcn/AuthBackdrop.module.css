@@ -32,3 +32,46 @@
         radial-gradient(90% 70% at 50% 40%, rgba(8, 8, 7, 0.25), rgba(8, 8, 7, 0.82) 78%),
         linear-gradient(180deg, rgba(8, 8, 7, 0.55), rgba(8, 8, 7, 0.9));
 }
+
+/* Sin pool suficiente: logo de Prisma con un gradiente que respira. */
+.fallback {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.glow {
+    position: absolute;
+    width: min(80vmin, 720px);
+    aspect-ratio: 1;
+    color: var(--accent, #d9cd00);
+    background: radial-gradient(circle, currentColor 0%, transparent 68%);
+    opacity: 0.3;
+    animation: breathe 9s ease-in-out infinite alternate;
+}
+
+.logo {
+    position: relative;
+    width: min(36vmin, 300px);
+    opacity: 0.55;
+    filter: drop-shadow(0 0 48px rgba(217, 205, 0, 0.2));
+}
+
+@keyframes breathe {
+    from {
+        transform: scale(0.82);
+        opacity: 0.22;
+    }
+    to {
+        transform: scale(1.22);
+        opacity: 0.4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .glow {
+        animation: none;
+    }
+}

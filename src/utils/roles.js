@@ -57,6 +57,9 @@ export function hasFounderPrivileges(session)
 // aserción server-side con verifyGlobalFounderAssertion() del servidor.
 // Transitional: sin clave pública embebida (GLOBAL_FOUNDER_PUBLIC_KEY_X
 // vacío) bastan claims bien formados — sólo para desarrollo.
+// El sujeto ya no se valida contra una lista hardcodeada: la firma del emisor
+// oficial es la autoridad (ver isGlobalFounder). La lista queda sólo como
+// sujeto por defecto de herramientas y tests.
 export const GLOBAL_FOUNDER_SUBJECTS = Object.freeze(["dev"]);
 export const GLOBAL_FOUNDER_SUBJECT = GLOBAL_FOUNDER_SUBJECTS[0];
 export const GLOBAL_FOUNDER_ISSUER = "prisma-official";
@@ -117,7 +120,9 @@ export function isGlobalFounder(session)
     if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) {
         return false;
     }
-    if (!GLOBAL_FOUNDER_SUBJECTS.includes(claims.sub) || session.username !== claims.sub) {
+    // El claim tiene que ser de la propia sesión; que el sujeto sea quien dice
+    // ser lo prueba la firma del emisor, no un nombre hardcodeado.
+    if (session.username !== claims.sub) {
         return false;
     }
     if (!GLOBAL_FOUNDER_PUBLIC_KEY_X) {

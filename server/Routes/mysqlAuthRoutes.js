@@ -336,9 +336,10 @@ export default function createMysqlAuthRouter(getTenant) {
     });
 
     // Recuperación de contraseña: respuesta uniforme (no revela si la cuenta
-    // existe). El código va hasheado a password_resets y vence en 1 hora. La
-    // cuenta protegida del fundador queda fuera: su clave se cambia por la
-    // vía firmada del reino principal.
+    // existe). El código va hasheado a password_resets y vence en 1 hora.
+    // La cuenta fundadora protegida entra igual: el dueño del reino demostró
+    // control del buzón con el token, y el cambio corre por la conexión
+    // habilitada para el trigger.
     router.post('/auth/forgot-password', forgotLimit, tenant, async (req, res) => {
         const { identifier, email } = req.body || {};
         const cleanId = typeof identifier === 'string'
@@ -352,7 +353,7 @@ export default function createMysqlAuthRouter(getTenant) {
                 [req.tenant.id, cleanId.toLowerCase(), tag, tag]
             );
             const user = rows[0];
-            if (user && user.email && !user.is_protected_founder) {
+            if (user && user.email) {
                 await query(
                     'UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE user_id = ? AND used_at IS NULL',
                     [user.id]
@@ -433,6 +434,24 @@ export default function createMysqlAuthRouter(getTenant) {
         return res.json({ ok: true });
     });
 
+    // Cambios sobre la cuenta protegida: el trigger de MySQL exige la
+    // variable por conexión. La autorización la dio el token del correo.
+    async function withFounderChange(user, run) {
+        if (!user.is_protected_founder) {
+            return run((sql, params) => query(sql, params));
+        }
+        const conn = await getPool().getConnection();
+        try {
+            await conn.query('SET @prisma_allow_protected_founder_change = 1');
+            return await run(async (sql, params) => {
+                const [rows] = await conn.query(sql, params);
+                return rows;
+            });
+        } finally {
+            conn.release();
+        }
+    }
+
     // Cambio de credenciales desde el enlace del correo: el token demuestra
     // control del buzón y sirve una sola vez. `username` cambia el @tag y
     // `password` la clave; si vienen los dos, cambian ambos.
@@ -466,24 +485,26 @@ export default function createMysqlAuthRouter(getTenant) {
             return res.status(400).json({ error: 'expired_token' });
         }
         const user = (await query('SELECT * FROM users WHERE id = ? LIMIT 1', [found.user_id]))[0];
-        if (!user || user.deleted_at || user.is_protected_founder) {
+        if (!user || user.deleted_at) {
             return res.status(400).json({ error: 'invalid_token' });
         }
-        if (tag) {
-            try {
-                await query(
-                    `UPDATE users SET public_id = ?, username = ?, public_id_changed_at = UTC_TIMESTAMP(3) WHERE id = ?`,
-                    [tag, tag, user.id]
-                );
-            } catch (error) {
-                if (error.code === 'ER_DUP_ENTRY') {
-                    return res.status(409).json({ error: 'public_id_taken' });
+        try {
+            await withFounderChange(user, async (run) => {
+                if (tag) {
+                    await run(
+                        `UPDATE users SET public_id = ?, username = ?, public_id_changed_at = UTC_TIMESTAMP(3) WHERE id = ?`,
+                        [tag, tag, user.id]
+                    );
                 }
-                throw error;
+                if (password !== undefined) {
+                    await run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
+                }
+            });
+        } catch (error) {
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({ error: 'public_id_taken' });
             }
-        }
-        if (password !== undefined) {
-            await query('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
+            throw error;
         }
         await query('UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE id = ?', [found.id]);
         await revokeAllUserSessions(user.id);
@@ -510,7 +531,8 @@ export default function createMysqlAuthRouter(getTenant) {
             return res.status(400).json({ error: 'expired_token' });
         }
         const newHash = await hashPassword(password);
-        await query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, found.user_id]);
+        const targetUser = (await query('SELECT id, is_protected_founder FROM users WHERE id = ? LIMIT 1', [found.user_id]))[0] || {};
+        await withFounderChange(targetUser, (run) => run('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, found.user_id]));
         await query('UPDATE password_resets SET used_at = UTC_TIMESTAMP(3) WHERE id = ?', [found.id]);
         // Las sesiones abiertas con la clave vieja dejan de valer.
         await revokeAllUserSessions(found.user_id);
@@ -552,13 +574,22 @@ export default function createMysqlAuthRouter(getTenant) {
         if (!user) {
             return res.status(404).json({ error: 'user_not_found' });
         }
-        const [[followers], [following]] = await Promise.all([
+        const [[followers], [following], [receivedComments], [madeComments]] = await Promise.all([
             query('SELECT COUNT(*) AS n FROM user_follows WHERE followee_id = ?', [user.id]),
-            query('SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?', [user.id])
+            query('SELECT COUNT(*) AS n FROM user_follows WHERE follower_id = ?', [user.id]),
+            query('SELECT COUNT(*) AS n FROM user_profile_comments WHERE profile_user_id = ? AND deleted_at IS NULL', [user.id]),
+            query('SELECT COUNT(*) AS n FROM user_profile_comments WHERE author_id = ? AND deleted_at IS NULL', [user.id])
         ]);
         return res.json({
             profile: { ...toPublicUser(user), publicId: user.public_id, privacy: profilePrivacyOf(user), publicIdChangedAt: user.public_id_changed_at },
-            stats: { followers: followers.n, following: following.n, mods: 0 },
+            stats: {
+                followers: followers.n,
+                following: following.n,
+                mods: 0,
+                comments: receivedComments.n,
+                // Total de comentarios que este usuario dejó en cualquier perfil.
+                commentsMade: madeComments.n
+            },
             following: false
         });
     });

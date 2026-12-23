@@ -24,9 +24,9 @@ record("color de sombra por defecto es el amarillo original", DEFAULT_SHADOW_COL
 record("color hexadecimal válido se conserva", normalizeShadowColor("#101820") === "#101820");
 record("color inválido cae al amarillo original", normalizeShadowColor("rojo") === "#d9cd00");
 record("gradiente del pie usa el color elegido",
-    desktopShadowGradient("#101820") === "linear-gradient(to top, rgba(16, 24, 32, 1), rgba(16, 24, 32, 0))");
+    desktopShadowGradient("#101820") === "linear-gradient(to top, rgba(16, 24, 32, 0.72), rgba(16, 24, 32, 0.32) 45%, rgba(16, 24, 32, 0))");
 record("gradiente por defecto replica el amarillo publicado",
-    desktopShadowGradient(null) === "linear-gradient(to top, rgba(217, 205, 0, 1), rgba(217, 205, 0, 0))");
+    desktopShadowGradient(null) === "linear-gradient(to top, rgba(217, 205, 0, 0.72), rgba(217, 205, 0, 0.32) 45%, rgba(217, 205, 0, 0))");
 record("sombra del texto es negra y fija",
     DESKTOP_TEXT_SHADOW === "0 2px 14px rgba(0, 0, 0, 0.92), 0 1px 3px rgba(0, 0, 0, 0.65)");
 

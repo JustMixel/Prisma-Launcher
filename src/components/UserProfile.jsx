@@ -59,7 +59,8 @@ const EMPTY_STATS = {
     following: 0,
     mods: 0,
     groups: 0,
-    comments: 0
+    comments: 0,
+    commentsMade: 0
 };
 
 const EMPTY_SECTION_ERRORS = {
@@ -189,6 +190,29 @@ function SectionHead({ title, hint, action }) {
     );
 }
 
+// Recuadro compacto: el encabezado abre/cierra el contenido al clickearlo,
+// como las secciones del PCN. Se usa para las listas secundarias del resumen.
+function CollapsibleSection({ title, hint, defaultOpen = false, children }) {
+    const [open, setOpen] = useState(defaultOpen);
+    return (
+        <section className={styles.collapsible}>
+            <button
+                type="button"
+                className={styles.collapsibleHead}
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+            >
+                <span className={styles.collapsibleChevron} aria-hidden="true">{open ? "▾" : "▸"}</span>
+                <span className={styles.collapsibleTitles}>
+                    <span className={styles.collapsibleTitle}>{title}</span>
+                    {hint && <span className={styles.sectionHint}>{hint}</span>}
+                </span>
+            </button>
+            {open && <div className={styles.collapsibleBody}>{children}</div>}
+        </section>
+    );
+}
+
 function EmptyState({ children }) {
     return (
         <div className={styles.emptyState}>
@@ -246,6 +270,8 @@ export default function UserProfile({
     const [detail, setDetail] = useState(null);
 
     const [followModal, setFollowModal] = useState(null);
+    // Lista desplegable de seguidores en común dentro del modal de Seguidores.
+    const [mutualsOpen, setMutualsOpen] = useState(false);
     const [followItems, setFollowItems] = useState([]);
     const [followSearch, setFollowSearch] = useState("");
     const [followLimit, setFollowLimit] = useState(10);
@@ -684,6 +710,7 @@ export default function UserProfile({
     function openFollowModal(kind) {
         setActionError("");
         setFollowMenuOpen(false);
+        setMutualsOpen(false);
         setFollowModal(kind);
     }
 
@@ -742,13 +769,13 @@ export default function UserProfile({
                 <div className={`${styles.skeleton} ${styles.skeletonAvatar}`} />
                 <div className={`${styles.skeleton} ${styles.skeletonLine}`} />
                 <div className={styles.profileStats}>
-                    {[0, 1, 2, 3].map((entry) => (
+                    {[0, 1, 2, 3, 4].map((entry) => (
                         <div key={entry} className={`${styles.skeleton} ${styles.skeletonCard}`} />
                     ))}
                 </div>
                 <div className={styles.profileModGrid}>
                     {[0, 1, 2, 3].map((entry) => (
-                        <div key={entry} className={`${styles.skeleton} ${styles.skeletonCard}`} />
+                        <div key={entry} className={`${styles.skeleton} ${styles.skeletonModCard}`} />
                     ))}
                 </div>
             </div>
@@ -765,17 +792,17 @@ export default function UserProfile({
                 disabled: stats.followers == null || (privacy.showFollowers === false && !privileged),
                 action: () => openFollowModal("followers")
             },
-            {
-                id: "commonFollowers",
-                label: t("profile.commonFollowers"),
-                value: socialExtras.commonFollowers.length,
-                icon: "mutuals",
-                static: true
-            },
             { id: "following", label: "Siguiendo", value: stats.following, icon: "following", action: () => openFollowModal("following") },
             { id: "mods", label: "Mods", value: stats.mods, icon: "mods", action: () => goToTab("mods") },
             { id: "groups", label: "Grupos", value: stats.groups, icon: "groups", action: () => goToTab("groups") },
-            { id: "comments", label: "Comentarios", value: stats.comments, icon: "comments", action: () => document.getElementById("profile-comments")?.scrollIntoView({ behavior: "smooth", block: "start" }) }
+            {
+                id: "comments",
+                label: "Comentarios",
+                value: stats.commentsMade,
+                icon: "comments",
+                title: `${stats.comments ?? 0} recibidos en este perfil`,
+                action: () => document.getElementById("profile-comments")?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
         ];
 
         if (showModerationCards) {
@@ -814,7 +841,7 @@ export default function UserProfile({
                             <span>{card.label}</span>
                         </div>
                     ) : (
-                        <button key={card.id} type="button" className={styles.statCard} disabled={card.disabled} onClick={card.action}>
+                        <button key={card.id} type="button" className={styles.statCard} disabled={card.disabled} onClick={card.action} title={card.title}>
                             <Icon name={card.icon} />
                             <strong>{card.value}</strong>
                             <span>{card.label}</span>
@@ -925,7 +952,17 @@ export default function UserProfile({
                             <Avatar user={profile} className={styles.profileAvatar} />
                         </div>
                         <div className={styles.profileInfo}>
-                            <h1 className={styles.profileName}>{displayName}</h1>
+                            <h1 className={styles.profileName}>
+                                {displayName}
+                                {(profile?.role === "Founder" || profile?.role === "administrator") && (
+                                    <span
+                                        className={`${styles.roleBadge} ${profile.role === "Founder" ? styles.roleBadgeFounder : ""}`}
+                                        title={profile.role === "Founder" ? "Fundador de Prisma" : "Administrador de la red"}
+                                    >
+                                        {profile.role === "Founder" ? "Fundador" : "Administrador"}
+                                    </span>
+                                )}
+                            </h1>
                             {profile?.username && <p className={styles.profileHandle}>@{profile.username}</p>}
                             {profile?.bio && (privacy.showBio || privileged) && <p className={styles.profileBio}>{profile.bio}</p>}
                             <div className={styles.profileMeta}>
@@ -1047,8 +1084,8 @@ export default function UserProfile({
                                 : <EmptyState>{isOwner ? t("profile.noGroupsOwn") : t("profile.noGroupsOther")}</EmptyState>}
                 </section>
 
-                <section>
-                    <SectionHead title={t("profile.recentActivity")} hint={t("profile.recentActivityHint")} />
+                <CollapsibleSection title="Actividad" hint="Eventos del perfil y de la red social.">
+                    <h3 className={styles.subTitle}>{t("profile.recentActivity")}</h3>
                     {recentActivity.length > 0
                         ? (
                             <ul className={styles.activityList}>
@@ -1061,44 +1098,8 @@ export default function UserProfile({
                             </ul>
                         )
                         : <EmptyState>{t("profile.noActivity")}</EmptyState>}
-                </section>
 
-                {socialExtrasError && (
-                    <div className={styles.errorState} role="alert">
-                        <p>{socialExtrasError}</p>
-                        <button type="button" className={styles.secondaryButton} onClick={() => setLocalReload((value) => value + 1)}>
-                            Reintentar
-                        </button>
-                    </div>
-                )}
-
-                <section>
-                    <SectionHead title={t("profile.badgesTitle")} hint={t("profile.badgesHint")} />
-                    {socialExtrasLoading
-                        ? renderSectionLoading()
-                        : earnedBadges.length > 0
-                            ? (
-                                <div className={styles.socialBadgeGrid}>
-                                    {earnedBadges.map((badge) => (
-                                        <div key={badge.id || badge.key} className={styles.socialBadge}>
-                                            <strong>{badge.name}</strong>
-                                            <span>{badge.category}</span>
-                                            {badge.description && <span className={styles.cardClamp}>{badge.description}</span>}
-                                            {badge.threshold != null && (
-                                                <span className={styles.badgeProgress}>
-                                                    {badge.progress}/{badge.threshold}
-                                                </span>
-                                            )}
-                                            {badge.awardedAt && <time>{formatDate(badge.awardedAt)}</time>}
-                                        </div>
-                                    ))}
-                                </div>
-                            )
-                            : <EmptyState>{t("profile.noBadges")}</EmptyState>}
-                </section>
-
-                <section>
-                    <SectionHead title="Actividad social" hint="Publicaciones, comentarios y reacciones registradas." />
+                    <h3 className={styles.subTitle}>Actividad social</h3>
                     {socialExtrasLoading
                         ? renderSectionLoading()
                         : socialActivity.length > 0
@@ -1122,7 +1123,40 @@ export default function UserProfile({
                                 </ul>
                             )
                             : <EmptyState>{t("profile.noSocialActivity")}</EmptyState>}
-                </section>
+                </CollapsibleSection>
+
+                {socialExtrasError && (
+                    <div className={styles.errorState} role="alert">
+                        <p>{socialExtrasError}</p>
+                        <button type="button" className={styles.secondaryButton} onClick={() => setLocalReload((value) => value + 1)}>
+                            Reintentar
+                        </button>
+                    </div>
+                )}
+
+                <CollapsibleSection title={t("profile.badgesTitle")} hint={t("profile.badgesHint")}>
+                    {socialExtrasLoading
+                        ? renderSectionLoading()
+                        : earnedBadges.length > 0
+                            ? (
+                                <div className={styles.socialBadgeGrid}>
+                                    {earnedBadges.map((badge) => (
+                                        <div key={badge.id || badge.key} className={styles.socialBadge}>
+                                            <strong>{badge.name}</strong>
+                                            <span>{badge.category}</span>
+                                            {badge.description && <span className={styles.cardClamp}>{badge.description}</span>}
+                                            {badge.threshold != null && (
+                                                <span className={styles.badgeProgress}>
+                                                    {badge.progress}/{badge.threshold}
+                                                </span>
+                                            )}
+                                            {badge.awardedAt && <time>{formatDate(badge.awardedAt)}</time>}
+                                        </div>
+                                    ))}
+                                </div>
+                            )
+                            : <EmptyState>{t("profile.noBadges")}</EmptyState>}
+                </CollapsibleSection>
 
             </>
         );
@@ -1490,6 +1524,39 @@ export default function UserProfile({
                             <h2>{title}</h2>
                             <button type="button" className={styles.detailClose} onClick={() => setFollowModal(null)}>Cerrar</button>
                         </div>
+
+                        {followModal === "followers" && socialExtras.commonFollowers.length > 0 && (
+                            <div className={styles.mutualsBlock}>
+                                <button
+                                    type="button"
+                                    className={styles.mutualsToggle}
+                                    aria-expanded={mutualsOpen}
+                                    onClick={() => setMutualsOpen((value) => !value)}
+                                >
+                                    {t("profile.commonFollowers")} ({socialExtras.commonFollowers.length})
+                                </button>
+                                {mutualsOpen && (
+                                    <div className={styles.followList}>
+                                        {socialExtras.commonFollowers.map((user) => (
+                                            <div key={user.id} className={styles.followEntry}>
+                                                <Avatar user={user} className={styles.avatarSmall} />
+                                                <div className={styles.followInfo}>
+                                                    <strong>{user.displayName || user.alias || user.username}</strong>
+                                                    <span>@{user.username}</span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    className={styles.secondaryButton}
+                                                    onClick={() => { setFollowModal(null); onOpenProfile && onOpenProfile(user.id); }}
+                                                >
+                                                    Ver perfil
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         <label className={styles.searchField}>
                             <Icon name="search" />

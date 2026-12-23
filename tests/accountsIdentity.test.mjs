@@ -37,7 +37,7 @@ record("el registro pide Public ID y privacidad inicial, sin username tradiciona
     && authRoutes.includes("PROFILE_PRIVACY_COLUMNS")
     && creator.includes("publicId: regPublicId.trim().replace(/^@/, \"\")")
     && creator.includes("privacy: regPrivacy")
-    && creator.includes("suggestPublicIds"));
+    && creator.includes("rotatePublicId"));
 
 record("el Public ID es único y se cambia una vez por mes (backend)",
     migration.includes("public_id_changed_at")

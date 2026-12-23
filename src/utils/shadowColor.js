@@ -15,5 +15,6 @@ export function desktopShadowGradient(value)
     const red = parseInt(color.slice(0, 2), 16);
     const green = parseInt(color.slice(2, 4), 16);
     const blue = parseInt(color.slice(4, 6), 16);
-    return `linear-gradient(to top, rgba(${red}, ${green}, ${blue}, 1), rgba(${red}, ${green}, ${blue}, 0))`;
+    // Curva suave y translúcida: arranca tenue abajo y se disuelve sin corte.
+    return `linear-gradient(to top, rgba(${red}, ${green}, ${blue}, 0.72), rgba(${red}, ${green}, ${blue}, 0.32) 45%, rgba(${red}, ${green}, ${blue}, 0))`;
 }

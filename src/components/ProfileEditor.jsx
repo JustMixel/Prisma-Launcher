@@ -3,9 +3,9 @@ import { useLanguage } from "../hooks/useLanguage.js";
 import { invoke } from "@tauri-apps/api/core";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import ImageCropperDialog from "./ImageCropperDialog.jsx";
+import PasswordStrength from "./PasswordStrength.jsx";
 import { fetchProfile, mapApiError, updateAccountPassword, updateProfile, updatePublicId } from "../utils/creatorApi.js";
 import { getSession, saveSession } from "../utils/session.js";
-import { writeStoredPicture } from "../utils/profilePicture.js";
 import { PROFILE_BIO_MAX, PROFILE_NAME_MAX, initialsFor } from "../utils/profile.js";
 import {
     PROFILE_IMAGE_READ_ERROR,
@@ -65,7 +65,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
     const [images, setImages] = useState({ avatar: "", banner: "" });
     const [imageNames, setImageNames] = useState({ avatar: "", banner: "" });
     const [imageErrors, setImageErrors] = useState({ avatar: "", banner: "" });
-    const [avatarDirty, setAvatarDirty] = useState(false);
     const [assetDialog, setAssetDialog] = useState(null);
     // Recorte del asset elegido: se elige área y zoom antes de validarlo.
     const [cropDialog, setCropDialog] = useState(null);
@@ -111,7 +110,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                 setImages({ avatar: profile.avatar || "", banner: profile.banner || "" });
                 setImageNames({ avatar: "", banner: "" });
                 setImageErrors({ avatar: "", banner: "" });
-                setAvatarDirty(false);
             } catch (loadError) {
                 if (!cancelled) {
                     setError(mapApiError(loadError));
@@ -135,9 +133,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         setImages((previous) => ({ ...previous, [kind]: dataUrl }));
         setImageNames((previous) => ({ ...previous, [kind]: basename(path) }));
         setImageErrors((previous) => ({ ...previous, [kind]: "" }));
-        if (kind === "avatar") {
-            setAvatarDirty(true);
-        }
         setError("");
     }
 
@@ -180,9 +175,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
         setImages((previous) => ({ ...previous, [kind]: "" }));
         setImageNames((previous) => ({ ...previous, [kind]: "" }));
         setImageErrors((previous) => ({ ...previous, [kind]: "" }));
-        if (kind === "avatar") {
-            setAvatarDirty(true);
-        }
     }
 
     async function handleSave(event) {
@@ -217,9 +209,6 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
             const current = getSession();
             if (current && String(current.id) === String(targetId)) {
                 saveSession({ ...current, displayName: nextName, avatar: images.avatar || "" });
-                if (avatarDirty) {
-                    writeStoredPicture(images.avatar || "");
-                }
             }
             onSaved?.();
         } catch (saveError) {
@@ -463,6 +452,7 @@ export default function ProfileEditor({ session, profileId, onBack, onSaved }) {
                                     placeholder={t("accountSettings.minCharsPlaceholder")}
                                 />
                             </label>
+                            <PasswordStrength value={newPassword} />
                             <label className={styles.field}>
                                 <span className={styles.fieldLabel}>{t("accountSettings.confirmNewPassword")}</span>
                                 <input

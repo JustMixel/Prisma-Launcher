@@ -10,6 +10,17 @@ export function isPrivilegedRole(role) {
     return r === 'administrator' || r === 'founder';
 }
 
+// Dueño del reino: la cuenta fundadora marcada como protegida en esta
+// instancia (is_protected_founder). Es la identidad que habilita las tareas
+// administrativas de supremo nivel (configuración del reino, gestión del
+// Newswire) más allá de un administrador común.
+export function isRealmOwner(user) {
+    if (!user) return false;
+    const role = String(user.role || '').toLowerCase();
+    if (role !== 'founder') return false;
+    return user.is_protected_founder === 1 || user.is_protected_founder === true;
+}
+
 export function sessionAuth(getTenant) {
     return async (req, res, next) => {
         try {

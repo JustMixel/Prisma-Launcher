@@ -43,6 +43,14 @@
     display: flex;
     gap: 12px;
     align-items: flex-start;
+    margin: 0 -8px;
+    padding: 6px 8px;
+    transition: background 0.12s ease;
+}
+
+/* Hover estilo Discord: el mensaje se resalta apenas bajo el mouse. */
+.message:hover {
+    background: rgba(255, 255, 255, 0.04);
 }
 
 .avatar {
@@ -82,10 +90,16 @@
     font-size: 9px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    background: var(--accent, #d9cd00);
-    color: #111111;
+    background: rgba(255, 255, 255, 0.16);
+    color: var(--c-gris-17, #ffffff);
     padding: 1px 4px;
     font-weight: 700;
+}
+
+/* El fundador manda: su tag lleva el acento del tema. */
+.founderTag {
+    background: var(--accent, #d9cd00);
+    color: #111111;
 }
 
 .time {
@@ -355,4 +369,392 @@
     margin: 0 20px 8px;
     color: var(--c-boton-7, #ff5a5a);
     font-size: 13px;
+}
+
+/* ---- Panel del dueño del reino ---- */
+
+.channelHead {
+    position: relative;
+}
+
+.ownerTag {
+    color: var(--accent, #d9cd00);
+}
+
+.settingsToggle {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: var(--c-boton-3, #f0f0f0);
+    background: var(--c-boton-1, #000000);
+    border: 1px solid var(--c-boton-2, #777777);
+    cursor: pointer;
+    transition: border-color 0.12s ease, color 0.12s ease;
+}
+
+.settingsToggle:hover {
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
+}
+
+.settingsPanel {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 12px 20px 0;
+    padding: 14px 16px;
+    background: rgba(18, 18, 17, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.settingsHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.settingsTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--c-encabezado-1, #f0f0f0);
+}
+
+.settingsSwitch,
+.roleToggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+}
+
+.settingsGroups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+}
+
+.settingsGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settingsLabel {
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.settingsActions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.settingsHint {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+/* ---- Personas con acceso al Newswire ---- */
+.memberResults {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.memberResult {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--c-gris-15, #e8e8e8);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+}
+
+.memberResult span {
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 12px;
+}
+
+.memberResult:hover {
+    border-color: var(--accent, #d9cd00);
+}
+
+.memberRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.memberName {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 160px;
+    font-size: 13px;
+    color: var(--c-gris-15, #e8e8e8);
+}
+
+.memberName span {
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.memberRole {
+    text-transform: lowercase;
+}
+
+.memberBlocked {
+    color: var(--c-boton-7, #ff5a5a);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+/* ---- Avatar real, imagen, edición y permalink ---- */
+.avatarImg {
+    object-fit: cover;
+    padding: 0;
+}
+
+.messageHighlight {
+    outline: 1px solid var(--accent, #d9cd00);
+    background: rgba(217, 205, 0, 0.08);
+    transition: background 0.3s ease;
+}
+
+.image {
+    display: block;
+    max-width: min(420px, 100%);
+    max-height: 320px;
+    margin-top: 8px;
+    object-fit: contain;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.messageAction {
+    padding: 2px 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+}
+
+.messageAction:hover {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+.editBox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+.editRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.editRow .input {
+    flex: 1;
+    min-width: 0;
+}
+
+.editActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* ---- Menú de acciones (⋯) por mensaje ---- */
+.menuWrap {
+    position: relative;
+    margin-left: auto;
+}
+
+.emojiPortal {
+    position: fixed;
+    z-index: 60;
+}
+
+.menuButton {
+    width: 26px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.55);
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.message:hover .menuButton,
+.menuButton[aria-expanded="true"],
+.menuButton:focus-visible {
+    opacity: 1;
+}
+
+.menuButton:hover,
+.menuButton[aria-expanded="true"] {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.messageMenu {
+    position: absolute;
+    right: 0;
+    top: 26px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+    background: rgba(15, 15, 14, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.messageMenuItem {
+    padding: 8px 12px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--c-gris-15, #e8e8e8);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.messageMenuItem:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--accent, #d9cd00);
+}
+
+.messageMenuItemDanger {
+    color: var(--c-boton-7, #ff5a5a);
+}
+
+.messageMenuItemDanger:hover {
+    color: var(--c-boton-7, #ff5a5a);
+}
+
+/* ---- Markdown del Newswire (estilo Discord) ---- */
+.mdToolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.mdButton {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    font-family: inherit;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.75);
+    background: none;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+}
+
+.mdButton:hover {
+    color: var(--accent, #d9cd00);
+    border-color: var(--accent, #d9cd00);
+}
+
+.richText :global(p) {
+    margin: 0 0 6px;
+}
+
+.richText :global(p:last-child) {
+    margin-bottom: 0;
+}
+
+.richText :global(h1),
+.richText :global(h2),
+.richText :global(h3) {
+    margin: 6px 0;
+    font-size: 17px;
+    color: var(--c-gris-17, #ffffff);
+}
+
+.richText :global(strong) {
+    color: var(--c-gris-17, #ffffff);
+}
+
+.richText :global(a) {
+    color: var(--accent, #d9cd00);
+}
+
+.richText :global(pre) {
+    margin: 6px 0;
+    padding: 8px 10px;
+    overflow-x: auto;
+    background: #080807;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.richText :global(code) {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    color: #e8e8e8;
+}
+
+.richText :global(blockquote) {
+    margin: 4px 0;
+    padding-left: 10px;
+    color: rgba(255, 255, 255, 0.7);
+    border-left: 3px solid rgba(255, 255, 255, 0.25);
+}
+
+.richText :global(ul),
+.richText :global(ol) {
+    margin: 4px 0;
+    padding-left: 22px;
+}
+
+/* Spoiler: oculto hasta el click (misma mecánica que Discord). */
+.richText :global(.spoiler) {
+    padding: 0 2px;
+    color: transparent;
+    background: #2a2a2a;
+    cursor: pointer;
+}
+
+.richText :global(.spoiler.revealed) {
+    color: inherit;
+    background: none;
+    cursor: auto;
 }

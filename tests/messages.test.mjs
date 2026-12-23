@@ -107,7 +107,8 @@ record("el cliente envuelve todas las operaciones", () => {
         "markRealmMessageRead",
         "toggleReaction",
         "votePoll",
-        "deleteRealmMessage"
+        "deleteRealmMessage",
+        "editRealmMessage"
     ]) {
         assert.ok(api.includes(`export function ${name}`), `falta ${name}`);
     }
@@ -128,10 +129,10 @@ record("el botón del Newswire vive dentro del recuadro de perfil con icono de p
     assert.ok(tabs.includes('"messages"'));
 });
 
-record("la vista es un canal Prisma Newswire con editor solo para administración", () => {
+record("la vista es un canal Prisma Newswire con editor según permisos del reino", () => {
     assert.ok(component.includes("Prisma Newswire"));
     assert.ok(component.includes("hasAdminPrivileges"));
-    assert.ok(component.includes("isAdmin ? ("));
+    assert.ok(component.includes("canPost ? ("));
     assert.ok(component.includes("Sólo la administración del reino puede publicar"));
     assert.ok(component.includes("toggleReaction"));
     assert.ok(component.includes("votePoll"));
@@ -147,6 +148,111 @@ record("el título va centrado arriba y el CSS usa tokens sin violeta", () => {
     assert.ok(css.includes("var(--c-caja-texto-1"));
     assert.ok(css.includes("var(--c-boton-7"));
     assert.ok(!/violet|#7c3aed|#8b5cf6/i.test(css));
+});
+
+record("el dueño del reino administra el Newswire con permisos por rol", () => {
+    const migration030 = read("server/db/mysql/migrations/030_newswire_settings.sql");
+    assert.ok(migration030.includes("CREATE TABLE IF NOT EXISTS newswire_settings"));
+    assert.ok(migration030.includes("post_roles JSON NOT NULL"));
+    assert.ok(migration030.includes("react_roles JSON NOT NULL"));
+    assert.ok(migration030.includes("enabled"));
+    assert.ok(migration030.includes("REFERENCES servers(id)"));
+    // El dueño se reconoce por la cuenta fundadora protegida de la instancia.
+    const sessionAuth = read("server/utils/sessionAuth.js");
+    assert.ok(sessionAuth.includes("export function isRealmOwner(user)"));
+    assert.ok(sessionAuth.includes("is_protected_founder"));
+    assert.ok(read("server/services/authService.js").includes("u.is_protected_founder"));
+    // Rutas: lectura de permisos para cualquiera, escritura sólo del dueño.
+    assert.ok(router.includes("router.get('/messages/settings'"));
+    assert.ok(router.includes("router.put('/messages/settings'"));
+    assert.ok(router.includes("if (!isRealmOwner(user)) return res.status(403).json({ error: 'forbidden' })"));
+    assert.ok(router.includes("newswire_settings"));
+    assert.ok(router.includes("canPost("));
+    assert.ok(router.includes("canReact("));
+    // Cliente y panel.
+    assert.ok(api.includes("export function fetchNewswireSettings"));
+    assert.ok(api.includes("export function saveNewswireSettings"));
+    assert.ok(component.includes("Configuración del Newswire"));
+    assert.ok(component.includes("Pueden publicar"));
+    assert.ok(component.includes("Pueden reaccionar y votar"));
+    assert.ok(component.includes("isOwner && ("));
+});
+
+record("el Newswire muestra el avatar real, edita, borra con permisos de autor y enlaza mensajes", () => {
+    const editingMigration = read("server/db/mysql/migrations/031_newswire_editing.sql");
+    assert.ok(editingMigration.includes("image_url"));
+    assert.ok(editingMigration.includes("edited_at"));
+    assert.ok(router.includes("u.avatar_url AS author_avatar"));
+    assert.ok(router.includes("authorAvatar: row.author_avatar"));
+    assert.ok(router.includes("router.patch('/messages/:publicId'"));
+    assert.ok(router.includes("const isAuthor = Number(target.author_id) === Number(user.id)"));
+    assert.ok(component.includes("function AuthorAvatar"));
+    assert.ok(component.includes("uploadImageAsset"));
+    assert.ok(component.includes("#newswire-"));
+    assert.ok(component.includes("editRealmMessage"));
+    assert.ok(component.includes("renderSocialContent"));
+    assert.ok(component.includes("function newswireMarkdown"));
+    assert.ok(component.includes("EmojiPicker"));
+    assert.ok(component.includes("GifPicker"));
+    assert.ok(!component.includes("mdToolbar"), "sin barra de botones sobre el textarea");
+    assert.ok(api.includes("export function editRealmMessage"));
+});
+
+record("el Newswire suma selector de emojis con búsqueda y GIFs con favoritos", () => {
+    const emojiCatalog = read("src/utils/emojiCatalog.js");
+    const emojiPicker = read("src/components/EmojiPicker.jsx");
+    const gifPicker = read("src/components/GifPicker.jsx");
+    const gifsApi = read("src/utils/gifsApi.js");
+    const gifMigration = read("server/db/mysql/migrations/032_gif_favorites.sql");
+    assert.ok(emojiCatalog.includes("EMOJI_GROUPS"));
+    assert.ok(emojiCatalog.includes("export function searchEmojis"));
+    assert.ok(emojiPicker.includes("Buscar emoji"));
+    assert.ok(gifPicker.includes("Buscar GIFs"));
+    assert.ok(gifPicker.includes("Favoritos"));
+    assert.ok(gifsApi.includes("export function searchGifs"));
+    assert.ok(gifsApi.includes("export function addFavoriteGif"));
+    assert.ok(gifMigration.includes("CREATE TABLE IF NOT EXISTS gif_favorites"));
+    assert.ok(gifMigration.includes("uq_gif_favorites_user_url"));
+    assert.ok(router.includes("router.get('/gifs/search'"));
+    assert.ok(router.includes("router.get('/gifs/categories'"));
+    assert.ok(gifsApi.includes("export function fetchGifCategories"));
+    assert.ok(gifPicker.includes("categories"));
+    assert.ok(router.includes("GIPHY_API_KEY"));
+    assert.ok(router.includes("api.giphy.com"));
+    assert.ok(router.includes("router.get('/gifs/favorites'"));
+    assert.ok(router.includes("router.post('/gifs/favorites'"));
+    assert.ok(router.includes("router.delete('/gifs/favorites'"));
+});
+
+record("el Newswire gestiona personas con permisos individuales y el Founder no se configura", () => {
+    const membersMigration = read("server/db/mysql/migrations/033_newswire_members.sql");
+    const voteMigration = read("server/db/mysql/migrations/034_newswire_member_vote.sql");
+    assert.ok(membersMigration.includes("CREATE TABLE IF NOT EXISTS newswire_members"));
+    assert.ok(membersMigration.includes("can_post"));
+    assert.ok(membersMigration.includes("can_react"));
+    assert.ok(voteMigration.includes("can_vote"));
+    assert.ok(router.includes("function canVote("));
+    assert.ok(router.includes("router.put('/messages/members'"));
+    assert.ok(router.includes("router.delete('/messages/members/:userId'"));
+    // Ningún agregado puede agregar a otro: ambas rutas exigen al dueño del reino.
+    assert.ok(router.includes("if (!isRealmOwner(user)) return res.status(403)"));
+    assert.ok(router.includes("if (!isRealmOwner(req.sessionUser)) return res.status(403)"));
+    assert.ok(router.includes("loadNewswireMembers"));
+    assert.ok(router.includes("function isFounder(user)"));
+    assert.ok(!router.includes("['founder', 'administrator']"), "el Founder no se lista como rol configurable");
+    assert.ok(component.includes("Personas con acceso"));
+    assert.ok(component.includes("Buscar usuario por nombre o @tag"));
+    // El buscador no ofrece uno mismo, al Founder, ni a quien ya figura en la lista.
+    assert.ok(component.includes("Number(session?.numericId)"));
+    assert.ok(component.includes('candidate.role || "").toLowerCase() === "founder"'));
+    // La lista muestra a todos con acceso (rol o personal) y el override manda.
+    assert.ok(router.includes("const roleSet = new Set([...settings.postRoles, ...settings.reactRoles]);"));
+    assert.ok(router.includes("if (override) return override.canPost;"));
+    assert.ok(router.includes("if (override) return override.canReact;"));
+    assert.ok(router.includes("if (override) return override.canVote;"));
+    assert.ok(component.includes("roleGrants"));
+    assert.ok(component.includes("Votar"));
+    assert.ok(!component.includes("conserva el acceso aunque no marque su rol"));
 });
 
 if (failures > 0) {

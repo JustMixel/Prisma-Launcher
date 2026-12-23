@@ -1,4 +1,5 @@
 import { getSessionToken } from "./session.js";
+import { formatApiError, hasErrorCode } from "./apiErrorText.js";
 
 // Base de la API del reino activo (small_notes §3): al cambiar de servidor
 // se persiste el reino en localStorage y la app recarga, así que la base se
@@ -108,6 +109,10 @@ export function mapApiError(error) {
     if (message.includes("fetch") || message.includes("Failed")) {
         return "No se pudo conectar con el servidor.";
     }
+    // Ya viene con código, nombre y razón del catálogo del backend.
+    if (hasErrorCode(message)) {
+        return message;
+    }
     return API_ERRORS[message] || message;
 }
 
@@ -126,7 +131,12 @@ export async function fetchJson(url, options) {
         if (response.status === 404 && !data?.error) {
             throw new Error("El backend no reconoce esta ruta (404). Reiniciá el servidor y reintentá.");
         }
-        throw new Error(data.error || `Error HTTP ${response.status}`);
+        const failure = new Error(formatApiError(data, API_ERRORS) || `Error HTTP ${response.status}`);
+        failure.code = data?.code || "";
+        failure.errorName = data?.name || data?.error || "";
+        failure.reason = data?.reason || "";
+        failure.status = response.status;
+        throw failure;
     }
     return data;
 }

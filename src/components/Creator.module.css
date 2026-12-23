@@ -1151,40 +1151,64 @@
     overflow: hidden;
 }
 
+/* Login estilo panel de workers (StorageLoginForm): sin tarjeta, columna
+   centrada sobre el backdrop, cajas y botón cuadrados con los tokens base. */
 .login-panel {
     position: relative;
     z-index: 1;
-    width: min(420px, 100%);
-    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: min(360px, 100%);
+    max-width: 360px;
     margin: 0;
-    padding: 34px 38px;
-    background-color: rgba(12, 12, 13, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 10px;
-    backdrop-filter: blur(6px);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    backdrop-filter: none;
+    box-shadow: none;
 }
 
 .login-panel .title {
-    margin: 0 0 6px;
-    font-size: 16px;
-    letter-spacing: 0.22em;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.42em;
+    text-indent: 0.42em;
     text-align: center;
+    color: var(--c-gris-16, #f0f0f0);
 }
 
 .login-panel .subtitle {
-    margin-bottom: 18px;
+    margin: 4px 0 22px;
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+    text-transform: uppercase;
     text-align: center;
+    color: var(--c-gris-12, #9a9a9a);
 }
 
 .login-panel .input {
-    padding: 10px 12px;
-    border-radius: 6px;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 0;
 }
 
 .login-panel .login-btn {
     width: 100%;
-    border-radius: 999px;
+    min-height: 34px;
+    height: auto;
+    margin-top: 8px;
+    border-radius: 0;
+}
+
+.login-panel .login-btn:hover:not(:disabled) {
+    filter: none;
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
 }
 
 .login-panel .account-toggle {
@@ -1196,23 +1220,26 @@
 .login-form {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
     margin-bottom: 16px;
 }
 
 .login-btn {
     height: 42px;
     font-family: Bahnschrift, "Segoe UI", sans-serif;
-    font-size: 15px;
-    color: var(--c-boton-8, #a8d08a);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: var(--c-boton-3, #f0f0f0);
     background-color: var(--c-boton-1, #000000);
     border: 1px solid var(--c-boton-2, #777777);
     cursor: pointer;
-    transition: filter 0.15s ease;
+    transition: border-color 0.12s ease, color 0.12s ease;
 }
 
 .login-btn:hover:not(:disabled) {
-    filter: brightness(1.08);
+    border-color: var(--accent, #d9cd00);
+    color: var(--accent, #d9cd00);
 }
 
 .login-btn:disabled {
@@ -1238,6 +1265,81 @@
 .account-toggle:disabled {
     opacity: 0.5;
     cursor: default;
+}
+
+/* ---------- Registro: Public ID, medidor de contraseña y privacidad ---------- */
+
+/* Volver del registro: el botón de las vistas internas, anclado arriba-izquierda. */
+.auth-back {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    z-index: 2;
+}
+
+.public-id-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.public-id-row .input {
+    flex: 1;
+    min-width: 0;
+}
+
+.icon-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    color: var(--c-gris-13, #b0b0b0);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.icon-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.icon-btn:hover {
+    color: var(--accent, #d9cd00);
+}
+
+.icon-btn:focus-visible {
+    outline: 2px solid var(--accent, #d9cd00);
+    outline-offset: 2px;
+}
+
+.privacy-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.privacy-title {
+    margin: 0 0 6px;
+    text-align: center;
+    font-family: Bahnschrift, "Segoe UI", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--c-encabezado-1, #d9cd00);
+}
+
+.privacy-box .label {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
 }
 
 /* ---------- File Server (Worker privado + Tigris) ---------- */

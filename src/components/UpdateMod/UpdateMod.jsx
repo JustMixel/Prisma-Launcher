@@ -18,6 +18,7 @@ import { boundedImageDataUrl } from "../../utils/imageResize.js";
 import VersionHistory from "./VersionHistory.jsx";
 import DlcPublishing from "./DlcPublishing.jsx";
 import VersionInput from "../VersionInput.jsx";
+import ColorPickerField from "../ColorPickerField.jsx";
 import { useLanguage } from "../../hooks/useLanguage.js";
 import styles from "./UpdateMod.module.css";
 
@@ -45,6 +46,7 @@ const INITIAL_FORM = {
     banner: null,
     hoverImages: [],
     hoverMusic: null,
+    shadowColor: "",
     releaseMode: "today",
     releaseDate: "",
     countdownMode: "visible",
@@ -268,6 +270,7 @@ function UpdateMod({
         && !form.projectCardImage
         && form.hoverImages.length === 0
         && !form.hoverMusic
+        && !form.shadowColor
         && !form.downloadFile
         && !form.patchFile
         && form.releaseMode === "today"
@@ -495,7 +498,7 @@ function UpdateMod({
         libraryImage: currentAssets.libraryImage || "",
         hoverImage: form.hoverImages[0]?.dataUrl || currentAssets.hoverImage || "",
         hoverMusic: form.hoverMusic?.dataUrl || currentAssets.hoverMusic || "",
-        shadowColor: currentAssets.shadowColor || "",
+        shadowColor: form.shadowColor || currentAssets.shadowColor || "",
         trailer: trailerUrls[0] || currentAssets.trailer || ""
     };
 
@@ -714,6 +717,7 @@ function UpdateMod({
             banner: form.banner,
             hoverImages: form.hoverImages,
             hoverMusic: form.hoverMusic?.dataUrl || null,
+            shadowColor: form.shadowColor || null,
             removedScreenshots,
             releaseDate,
             countdownBadge: form.releaseMode === "scheduled" && form.countdownMode === "visible",
@@ -972,6 +976,16 @@ function UpdateMod({
                                 )}
                                 <p className={styles["fieldHint"]}>{t("updateMod.hoverMusicHint")}</p>
                                 {assetError && <p className={styles["assetError"]} role="alert">{assetError}</p>}
+                            </div>
+
+                            <div className={styles["field"]}>
+                                <span className={styles["label"]}>{t("creator.shadowColor")}</span>
+                                <ColorPickerField
+                                    value={form.shadowColor || currentAssets.shadowColor || "#d9cd00"}
+                                    onChange={(shadowColor) => updateField("shadowColor", shadowColor)}
+                                    title={t("creator.shadowColorTitle")}
+                                />
+                                <p className={styles["fieldHint"]}>{t("creator.shadowColorHint")}</p>
                             </div>
 
                             <button
