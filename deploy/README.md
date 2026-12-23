@@ -129,3 +129,22 @@ node scripts/backup-db.mjs --mode=tcp --host=<host> --port=4000 --user=<usuario>
 ```powershell
 docker compose -f deploy/docker-compose.yml up -d --build   # reconstruye y reinicia
 ```
+
+## Opción D — Enzonic panel (en espera)
+
+Alternativa gratuita evaluada el 22/12: el panel de Enzonic ofrece `node.js generic`
+(512 MB RAM, 1 GB disco). El plan gratis se mantiene online con un check-in semanal;
+el 24/7 automático es un add-on pago. Al registrarse, los servidores free entran en
+**lista de espera**: hasta que se active el server no hay URL ni puerto que configurar.
+
+Cuando se active, el despliegue es el mismo que en cualquier host Node:
+
+1. Subir `server/` completo (con `package.json` y `package-lock.json`), `src/assets`
+   para `/static` y el archivo CA de TiDB si se usa `MYSQL_SSL_CA`.
+2. Cargar las variables de `server/.env` en el panel (nunca en el repo ni en el chat),
+   con `PORT` igual al puerto asignado por el panel.
+3. `npm ci --omit=dev` y arrancar `node index.js` desde `server/`.
+4. Verificar `GET /health`, login del fundador, Store y una subida real.
+
+El acceso ideal es una **API key del panel** (Pterodactyl-like: `Authorization: Bearer`),
+para configurar archivos, entorno y arranque desde la terminal sin operar la UI web.
