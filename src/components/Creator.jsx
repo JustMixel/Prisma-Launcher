@@ -4,7 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import CreatorPreview from "./CreatorPreview.jsx";
 import ProfileEditor from "./ProfileEditor.jsx";
@@ -3143,9 +3143,9 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     <div className={styles["preview-card"]}>
                         <div className={styles["preview-frame"]}>
                             <img
-                                src={coverDataUrl || form.cover.trim() || testCrop}
+                                src={coverDataUrl || form.cover.trim() || generateModPlaceholderDataUrl({ name: form.name || t("creator.projectName") })}
                                 alt={t("creator.previewLabel")}
-                                onError={(event) => { event.currentTarget.src = testCrop; }}
+                                onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: "Sin nombre" }); }}
                             />
                         </div>
                         <div className={styles["preview-info"]}>
@@ -3325,7 +3325,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                     projectName={project.name}
                     developer={project.publisherName || project.creatorName || session.displayName}
                     currentVersion={project.version || "1.0.0"}
-                    thumbnail={project.assets?.projectCardImage || project.cover || testCrop}
+                    thumbnail={project.assets?.projectCardImage || project.cover || generateModPlaceholderDataUrl({ name: project.name })}
                     description={project.description || ""}
                     assets={project.assets || {}}
                     screenshots={project.screenshots || []}
@@ -3414,7 +3414,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                         projectName: project.name,
                         developer: project.publisherName || project.creatorName || session.displayName,
                         currentVersion: project.version || "—",
-                        thumbnail: project.assets?.projectCardImage || project.cover || testCrop,
+                        thumbnail: project.assets?.projectCardImage || project.cover || generateModPlaceholderDataUrl({ name: project.name }),
                         description: project.description || ""
                     }}
                 />
@@ -3467,7 +3467,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                         }}
                                     >
                                         <div className={styles["row-cover"]}>
-                                            <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                            <img src={project.assets?.projectCardImage || project.cover || generateModPlaceholderDataUrl({ name: project.name })} alt="" onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: "Sin nombre" }); }} />
                                         </div>
                                         <div className={styles["row-info"]}>
                                             <p className={styles["row-name"]}>{project.name}</p>
@@ -3716,7 +3716,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                 }}
                             >
                                 <div className={styles["row-cover"]}>
-                                    <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                    <img src={project.assets?.projectCardImage || project.cover || generateModPlaceholderDataUrl({ name: project.name })} alt="" onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: "Sin nombre" }); }} />
                                 </div>
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{project.name}</p>
@@ -3810,7 +3810,7 @@ function Creator({ onNavigate, profileRequest, onProfileRequestHandled, homeRequ
                                 }}
                             >
                                 <div className={styles["row-cover"]}>
-                                    <img src={project.assets?.projectCardImage || project.cover || testCrop} alt="" onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                    <img src={project.assets?.projectCardImage || project.cover || generateModPlaceholderDataUrl({ name: project.name })} alt="" onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: "Sin nombre" }); }} />
                                 </div>
                                 <div className={styles["row-info"]}>
                                     <p className={styles["row-name"]}>{project.name}</p>

@@ -37,7 +37,7 @@ export const SERVERS_KEY = "prisma-servers";
 export const ACTIVE_SERVER_KEY = "prisma-active-server";
 export const SERVER_CHANGED_EVENT = "prisma-server-changed";
 export const SUPPORTED_PROTOCOL_VERSIONS = [1];
-export const DEFAULT_SERVER_BASE_URL = "http://localhost:3000";
+export const DEFAULT_SERVER_BASE_URL = "https://bison-api.enzonic.dev";
 export const SERVER_PROBE_TIMEOUT_MS = 4000;
 
 export const OFFICIAL_SERVER = Object.freeze({

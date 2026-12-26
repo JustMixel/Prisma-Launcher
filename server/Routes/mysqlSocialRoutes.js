@@ -7,6 +7,7 @@ import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRo
 import { hashPassword, toPublicUser, verifyPassword } from '../services/authService.js';
 import { socialErrorStatus } from '../services/socialService.js';
 import { hostImageDataUrl, storageKindOfUrl } from '../services/imageHost.js';
+import { inspectImageDataUrl } from '../services/imageSafety.js';
 import { toIsoDateTime } from '../utils/serverDates.js';
 import { cleanSocialText, safeSocialUrl, sanitizeCommentHtml, sanitizeSocialHtml } from '../utils/socialSanitize.js';
 
@@ -1498,10 +1499,18 @@ const authenticate = sessionAuth(getTenant);
         // Host externo provisional (imgbb): si llega un data URL y hay
         // IMGBB_API_KEY, se sube una vez y en la BD queda sólo la URL.
         if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
+            const inspected = inspectImageDataUrl(avatar);
+            if (!inspected.ok) {
+                return res.status(inspected.reason === 'image_too_large' ? 413 : 400).json({ error: 'invalid_avatar' });
+            }
             const hosted = await hostImageDataUrl(avatar, { name: `prisma/avatar/${target.id}` });
             if (hosted) avatar = hosted;
         }
         if (typeof banner === 'string' && banner.startsWith('data:image/')) {
+            const inspected = inspectImageDataUrl(banner);
+            if (!inspected.ok) {
+                return res.status(inspected.reason === 'image_too_large' ? 413 : 400).json({ error: 'invalid_banner' });
+            }
             const hosted = await hostImageDataUrl(banner, { name: `prisma/banner/${target.id}` });
             if (hosted) banner = hosted;
         }
@@ -1565,8 +1574,11 @@ const authenticate = sessionAuth(getTenant);
     // trae la URL que después viaja en el JSON del formulario.
     router.post('/assets', authenticate, requireSession, async (req, res) => {
         const image = typeof req.body?.image === 'string' ? req.body.image : '';
-        if (!/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(image)) {
-            return res.status(400).json({ error: 'invalid_image' });
+        // Chequeo de seguridad: imagen real, tipo permitido y bytes coherentes
+        // con lo declarado (ver server/services/imageSafety.js).
+        const inspected = inspectImageDataUrl(image);
+        if (!inspected.ok) {
+            return res.status(inspected.reason === 'image_too_large' ? 413 : 400).json({ error: inspected.reason });
         }
         if (image.length > PROFILE_IMAGE_MAX_LENGTH) {
             return res.status(413).json({ error: 'image_too_large' });

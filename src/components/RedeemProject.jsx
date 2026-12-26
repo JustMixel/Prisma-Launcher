@@ -1,5 +1,5 @@
 import { useState } from "react";
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import styles from "./RedeemProject.module.css";
 import { CREATOR_API } from "../utils/creatorApi.js";
 import { useLanguage } from "../hooks/useLanguage.js";
@@ -110,7 +110,7 @@ function RedeemProject({ onBack, onRedeemed })
                     {project && (
                         <div className={styles["preview-row"]}>
                             <div className={styles["preview-frame"]}>
-                                <img src={project.cover || testCrop} alt={project.name} onError={(event) => { event.currentTarget.src = testCrop; }} />
+                                <img src={project.cover || generateModPlaceholderDataUrl({ name: project.name })} alt={project.name} onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: project.name }); }} />
                             </div>
                             <div className={styles["preview-info"]}>
                                 <p className={styles["preview-name"]}>{project.name}</p>

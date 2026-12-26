@@ -1,4 +1,4 @@
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
 import { useDownloads } from "../context/DownloadsContext.jsx";
 import { useLanguage } from "../hooks/useLanguage.js";
@@ -9,7 +9,7 @@ function LibraryItem({ item, compact = false })
     const { t } = useLanguage();
     const { pauseDownload, resumeDownload, cancelDownload, formatEta } = useDownloads();
 
-    const coverSource = item.libraryItem.cover || testCrop;
+    const coverSource = item.libraryItem.cover || generateModPlaceholderDataUrl({ name: item.libraryItem.name });
     const logoSource = item.libraryItem.devgroupLogo || item.libraryItem.producerLogo || defaultStudioLogo;
     const creator = item.libraryItem.publisher || item.libraryItem.producer || "Desconocido";
     const isDownloading = item.status === "downloading";

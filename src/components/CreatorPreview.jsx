@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import LibraryCard from "./LibraryCard.jsx";
 import RatingStars from "./RatingStars.jsx";
 import modViewStyles from "./ModView.module.css";
@@ -117,7 +117,7 @@ function StorePreview({ form, assets, screenshots, videos, countdown, entityName
     const [draggedMedia, setDraggedMedia] = useState(null);
     const mediaDragRef = useRef(null);
 
-    const bannerSource = assets.banner || form.cover || testCrop;
+    const bannerSource = assets.banner || form.cover || generateModPlaceholderDataUrl({ name: form.name });
     // Mismo instante que se guarda: la hora de pared se interpreta en la zona elegida.
     const releaseIso = (() => {
         const { instant } = zonedTimeToInstant(form.releaseDate, form.releaseTimezone);
@@ -752,7 +752,7 @@ function DesktopPreview({ form, assets, coverDataUrl, countdown, onAssetClick, o
 function LibraryPreview({ form, assets, coverDataUrl, countdown, entityName, onAssetClick })
 {
     const { t } = useLanguage();
-    const cardImage = assets.libraryImage || coverDataUrl || form.cover || testCrop;
+    const cardImage = assets.libraryImage || coverDataUrl || form.cover || generateModPlaceholderDataUrl({ name: form.name || t("creatorPreview.untitledProject") });
     const cardItem = {
         name: form.name || t("creatorPreview.untitledProject"),
         publisher: entityName,

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
 import RatingStars from "./RatingStars.jsx";
 import DownloadLocationDialog from "./DownloadLocationDialog.jsx";
@@ -446,7 +446,7 @@ function ModView({ mod, onBack, onOpenEntity, onModRemoved })
     const { effective: effectiveAssets } = resolveUpdatedAssets(customAssets, {
         cover: view.m_cover || ""
     });
-    const coverSource = effectiveAssets.cover || testCrop;
+    const coverSource = effectiveAssets.cover || generateModPlaceholderDataUrl({ name: view.m_name });
     const releaseYear = view.m_releasedate ? new Date(view.m_releasedate).getFullYear() : null;
     // Lanzamiento pendiente / enfriamiento de reseñas (anti bombing): la
     // misma regla vive en el backend, esto sólo la hace visible.

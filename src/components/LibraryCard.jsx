@@ -1,5 +1,5 @@
 import { useState } from "react";
-import testCrop from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import { getUpdateLabel } from "../utils/update.js";
 import { formatPlaytime } from "../utils/playtime.js";
 import { useModAssets } from "../hooks/useModAssets.js";
@@ -11,7 +11,7 @@ function LibraryCard({ item, update, updateState, originName, tokens = [], showP
     const overrides = useModAssets(item.id);
     // Portada real del mod instalado; el fallback es local y del diseño.
     const realCover = overrides.cover || item.cover;
-    const coverSource = !coverFailed && realCover ? realCover : testCrop;
+    const coverSource = !coverFailed && realCover ? realCover : generateModPlaceholderDataUrl({ name: item.name });
     const creator = item.publisher || item.producer || "Desconocido";
     const baseLabel = getUpdateLabel(update);
     const updateLabel = baseLabel && updateState === "update-other-server" && originName

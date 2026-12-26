@@ -1,0 +1,811 @@
+{
+  "filesScanned": 66,
+  "fixedValues": [
+    {
+      "file": "src\\components\\ModPlayView.module.css",
+      "property": "max-width",
+      "value": "3528px",
+      "px": 3528,
+      "at125": 4410,
+      "at150": 5292,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\ProjectStats.module.css",
+      "property": "max-width",
+      "value": "1500px",
+      "px": 1500,
+      "at125": 1875,
+      "at150": 2250,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\ModPlayView.module.css",
+      "property": "max-height",
+      "value": "1197px",
+      "px": 1197,
+      "at125": 1496.25,
+      "at150": 1795.5,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreateGroup.module.css",
+      "property": "max-width",
+      "value": "1000px",
+      "px": 1000,
+      "at125": 1250,
+      "at150": 1500,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\VersionInput.module.css",
+      "property": "border-radius",
+      "value": "999px",
+      "px": 999,
+      "at125": 1248.75,
+      "at150": 1498.5,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "980px",
+      "px": 980,
+      "at125": 1225,
+      "at150": 1470,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "900px",
+      "px": 900,
+      "at125": 1125,
+      "at150": 1350,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Home.module.css",
+      "property": "max-width",
+      "value": "900px",
+      "px": 900,
+      "at125": 1125,
+      "at150": 1350,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\TermsOfService.module.css",
+      "property": "max-width",
+      "value": "900px",
+      "px": 900,
+      "at125": 1125,
+      "at150": 1350,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Creator.module.css",
+      "property": "max-width",
+      "value": "860px",
+      "px": 860,
+      "at125": 1075,
+      "at150": 1290,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\AccountSettings.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\AccountSettings.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\AddLocalMod.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Configuration.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Configuration.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreateGroup.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CustomFileDialog.module.css",
+      "property": "width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\DlcView.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\ProfileEditor.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\RedeemProject.module.css",
+      "property": "max-width",
+      "value": "760px",
+      "px": 760,
+      "at125": 950,
+      "at150": 1140,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Creator.module.css",
+      "property": "max-width",
+      "value": "720px",
+      "px": 720,
+      "at125": 900,
+      "at150": 1080,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\ModConfigPanel.module.css",
+      "property": "width",
+      "value": "720px",
+      "px": 720,
+      "at125": 900,
+      "at150": 1080,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\UpdateMod\\ProjectCard.module.css",
+      "property": "max-width",
+      "value": "720px",
+      "px": 720,
+      "at125": 900,
+      "at150": 1080,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\UpdateMod\\UpdateMod.module.css",
+      "property": "max-width",
+      "value": "720px",
+      "px": 720,
+      "at125": 900,
+      "at150": 1080,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\UserProfile.module.css",
+      "property": "max-width",
+      "value": "720px",
+      "px": 720,
+      "at125": 900,
+      "at150": 1080,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\Creator.module.css",
+      "property": "max-width",
+      "value": "640px",
+      "px": 640,
+      "at125": 800,
+      "at150": 960,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "620px",
+      "px": 620,
+      "at125": 775,
+      "at150": 930,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "620px",
+      "px": 620,
+      "at125": 775,
+      "at150": 930,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\FirstRunSetup.module.css",
+      "property": "width",
+      "value": "620px",
+      "px": 620,
+      "at125": 775,
+      "at150": 930,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\ModConfigPanel.module.css",
+      "property": "height",
+      "value": "600px",
+      "px": 600,
+      "at125": 750,
+      "at150": 900,
+      "risk": "high"
+    },
+    {
+      "file": "src\\components\\WorkshopFolders.module.css",
+      "property": "max-width",
+      "value": "560px",
+      "px": 560,
+      "at125": 700,
+      "at150": 840,
+      "risk": "high"
+    },
+    {
+      "file": "src\\App.css",
+      "property": "max-width",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\CustomFileDialog.module.css",
+      "property": "height",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\Messages.module.css",
+      "property": "max-width",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\ModPlayView.module.css",
+      "property": "max-width",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\WorkshopFolders.module.css",
+      "property": "max-width",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\WorkshopFolders.module.css",
+      "property": "max-width",
+      "value": "520px",
+      "px": 520,
+      "at125": 650,
+      "at150": 780,
+      "risk": "medium"
+    },
+    {
+      "file": "src\\components\\ProfileEditor.module.css",
+      "property": "max-width",
+      "value": "480px",
+      "px": 480,
+      "at125": 600,
+      "at150": 720,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\CreateGroup.module.css",
+      "property": "min-height",
+      "value": "460px",
+      "px": 460,
+      "at125": 575,
+      "at150": 690,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\ErrorBoundary.module.css",
+      "property": "max-width",
+      "value": "460px",
+      "px": 460,
+      "at125": 575,
+      "at150": 690,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\Home.module.css",
+      "property": "max-width",
+      "value": "460px",
+      "px": 460,
+      "at125": 575,
+      "at150": 690,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\UpdateMod\\Testing.module.css",
+      "property": "max-width",
+      "value": "460px",
+      "px": 460,
+      "at125": 575,
+      "at150": 690,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\Creator.module.css",
+      "property": "max-width",
+      "value": "440px",
+      "px": 440,
+      "at125": 550,
+      "at150": 660,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\AccountSettings.module.css",
+      "property": "max-width",
+      "value": "420px",
+      "px": 420,
+      "at125": 525,
+      "at150": 630,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\Card.module.css",
+      "property": "width",
+      "value": "420px",
+      "px": 420,
+      "at125": 525,
+      "at150": 630,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\Creator.module.css",
+      "property": "min-height",
+      "value": "420px",
+      "px": 420,
+      "at125": 525,
+      "at150": 630,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\CreatorPreview.module.css",
+      "property": "max-width",
+      "value": "420px",
+      "px": 420,
+      "at125": 525,
+      "at150": 630,
+      "risk": "low"
+    },
+    {
+      "file": "src\\components\\Home.module.css",
+      "property": "max-width",
+      "value": "420px",
+      "px": 420,
+      "at125": 525,
+      "at150": 630,
+      "risk": "low"
+    }
+  ],
+  "containers": [
+    ".main-content",
+    ".creator",
+    ".release-badge",
+    ".creatorProfile",
+    ".desktop-countdown",
+    ".library-countdown",
+    ".card-wrap"
+  ],
+  "risks": [
+    {
+      "level": "high",
+      "message": "32 valor(es) fijo(es) >400px que superan 800px al 150%. Posible overflow en contenedores fijos.",
+      "items": [
+        {
+          "file": "src\\components\\AccountSettings.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\AccountSettings.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\AddLocalMod.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Configuration.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Configuration.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreateGroup.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreateGroup.module.css",
+          "property": "max-width",
+          "value": "1000px",
+          "px": 1000,
+          "at125": 1250,
+          "at150": 1500,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Creator.module.css",
+          "property": "max-width",
+          "value": "640px",
+          "px": 640,
+          "at125": 800,
+          "at150": 960,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Creator.module.css",
+          "property": "max-width",
+          "value": "720px",
+          "px": 720,
+          "at125": 900,
+          "at150": 1080,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Creator.module.css",
+          "property": "max-width",
+          "value": "860px",
+          "px": 860,
+          "at125": 1075,
+          "at150": 1290,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreatorPreview.module.css",
+          "property": "max-width",
+          "value": "980px",
+          "px": 980,
+          "at125": 1225,
+          "at150": 1470,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreatorPreview.module.css",
+          "property": "max-width",
+          "value": "620px",
+          "px": 620,
+          "at125": 775,
+          "at150": 930,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreatorPreview.module.css",
+          "property": "max-width",
+          "value": "620px",
+          "px": 620,
+          "at125": 775,
+          "at150": 930,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreatorPreview.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CreatorPreview.module.css",
+          "property": "max-width",
+          "value": "900px",
+          "px": 900,
+          "at125": 1125,
+          "at150": 1350,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\CustomFileDialog.module.css",
+          "property": "width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\DlcView.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\FirstRunSetup.module.css",
+          "property": "width",
+          "value": "620px",
+          "px": 620,
+          "at125": 775,
+          "at150": 930,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\Home.module.css",
+          "property": "max-width",
+          "value": "900px",
+          "px": 900,
+          "at125": 1125,
+          "at150": 1350,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ModConfigPanel.module.css",
+          "property": "width",
+          "value": "720px",
+          "px": 720,
+          "at125": 900,
+          "at150": 1080,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ModConfigPanel.module.css",
+          "property": "height",
+          "value": "600px",
+          "px": 600,
+          "at125": 750,
+          "at150": 900,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ModPlayView.module.css",
+          "property": "max-width",
+          "value": "3528px",
+          "px": 3528,
+          "at125": 4410,
+          "at150": 5292,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ModPlayView.module.css",
+          "property": "max-height",
+          "value": "1197px",
+          "px": 1197,
+          "at125": 1496.25,
+          "at150": 1795.5,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ProfileEditor.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\ProjectStats.module.css",
+          "property": "max-width",
+          "value": "1500px",
+          "px": 1500,
+          "at125": 1875,
+          "at150": 2250,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\RedeemProject.module.css",
+          "property": "max-width",
+          "value": "760px",
+          "px": 760,
+          "at125": 950,
+          "at150": 1140,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\TermsOfService.module.css",
+          "property": "max-width",
+          "value": "900px",
+          "px": 900,
+          "at125": 1125,
+          "at150": 1350,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\UpdateMod\\ProjectCard.module.css",
+          "property": "max-width",
+          "value": "720px",
+          "px": 720,
+          "at125": 900,
+          "at150": 1080,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\UpdateMod\\UpdateMod.module.css",
+          "property": "max-width",
+          "value": "720px",
+          "px": 720,
+          "at125": 900,
+          "at150": 1080,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\UserProfile.module.css",
+          "property": "max-width",
+          "value": "720px",
+          "px": 720,
+          "at125": 900,
+          "at150": 1080,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\VersionInput.module.css",
+          "property": "border-radius",
+          "value": "999px",
+          "px": 999,
+          "at125": 1248.75,
+          "at150": 1498.5,
+          "risk": "high"
+        },
+        {
+          "file": "src\\components\\WorkshopFolders.module.css",
+          "property": "max-width",
+          "value": "560px",
+          "px": 560,
+          "at125": 700,
+          "at150": 840,
+          "risk": "high"
+        }
+      ]
+    },
+    {
+      "level": "medium",
+      "message": "6 valor(es) fijo(es) que superan 600px al 125%. Revisar si el contenedor permite scroll o ajuste.",
+      "items": [
+        {
+          "file": "src\\App.css",
+          "property": "max-width",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        },
+        {
+          "file": "src\\components\\CustomFileDialog.module.css",
+          "property": "height",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        },
+        {
+          "file": "src\\components\\Messages.module.css",
+          "property": "max-width",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        },
+        {
+          "file": "src\\components\\ModPlayView.module.css",
+          "property": "max-width",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        },
+        {
+          "file": "src\\components\\WorkshopFolders.module.css",
+          "property": "max-width",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        },
+        {
+          "file": "src\\components\\WorkshopFolders.module.css",
+          "property": "max-width",
+          "value": "520px",
+          "px": 520,
+          "at125": 650,
+          "at150": 780,
+          "risk": "medium"
+        }
+      ]
+    }
+  ]
+}

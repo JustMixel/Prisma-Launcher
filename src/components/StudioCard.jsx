@@ -1,11 +1,11 @@
-import testCrop from "../assets/placeholders/generic-landscape.svg"
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import defaultStudioLogo from "../assets/default-studio-logo.svg";
 import Highlight from "./Highlight.jsx";
 import styles from "./StudioCard.module.css";
 
 function StudioCard({ name, logo, cover, accentcolor, modCount, onClick, tokens = [] })
 {
-    const coverSource = cover || testCrop;
+    const coverSource = cover || generateModPlaceholderDataUrl({ name });
 
     return (
         <div className={styles["studio-card"]} style={accentcolor ? { "--accent": accentcolor } : undefined} onClick={onClick}>

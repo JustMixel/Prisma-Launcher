@@ -5,6 +5,7 @@ import { sessionAuth, requireSession, requireClaimMatchesSession, isPrivilegedRo
 import { toPublicUser } from '../services/authService.js';
 import { loadDlcs, loadPublications } from './mysqlMediaDlcsRoutes.js';
 import { toIsoDateTime, toIsoOrEmpty, toSqlDateTime } from '../utils/serverDates.js';
+import { normalizeVideoUrl } from '../utils/videoLinks.js';
 
 // Repositorio de proyectos PCN sobre MySQL (Etapa 5): mismo contrato HTTP
 // que el router mock (GET/POST/PATCH /creator/projects, versiones y
@@ -75,7 +76,11 @@ function normalizeScreenshots(list) {
 
 function normalizeVideoList(list) {
     if (!Array.isArray(list)) return [];
-    return list.map((entry) => (typeof entry === 'string' ? entry.trim() : String(entry?.url || '').trim())).filter(Boolean);
+    return list
+        .map((entry) => (typeof entry === 'string' ? entry.trim() : String(entry?.url || '').trim()))
+        .filter(Boolean)
+        // Sólo proveedores de video conocidos por http(s) (ver videoLinks.js).
+        .filter((url) => normalizeVideoUrl(url) !== '');
 }
 
 function serializeVersion(row) {

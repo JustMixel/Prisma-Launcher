@@ -21,7 +21,7 @@ const updateMod = source("../src/components/UpdateMod/UpdateMod.jsx");
 const routes = source("../server/mock/creatorRoutes.snapshot.js");
 const packageJson = JSON.parse(source("../package.json"));
 
-const thumbnailUsages = (creator.match(/project\.assets\?\.projectCardImage \|\| project\.cover \|\| testCrop/g) || []).length;
+const thumbnailUsages = (creator.match(/project\.assets\?\.projectCardImage \|\| project\.cover \|\| generateModPlaceholderDataUrl/g) || []).length;
 
 record("el formulario registra la imagen de ProjectCard en assets",
     creator.includes('projectCardImage: "",')

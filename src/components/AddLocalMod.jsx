@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import placeholderCover from "../assets/placeholders/cover-generic.svg";
-import placeholderLandscape from "../assets/placeholders/generic-landscape.svg";
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import CustomFileDialog, { IMAGE_FILTERS } from "./CustomFileDialog.jsx";
 import { boundedImageDataUrl } from "../utils/imageResize.js";
 import styles from "./AddLocalMod.module.css";
@@ -77,16 +76,17 @@ function AddLocalMod({ onBack, onSave })
         if (!form.executablePath) {
             return;
         }
-        // Sin assets del usuario: placeholders locales (cover genérica y
-        // paisaje para hover/fondo), para que ModPlayView se vea completa.
+        // Sin assets del usuario: placeholder generado por código (nombre del mod
+        // y su color de acento), para que ModPlayView se vea completa.
+        const fallbackArt = generateModPlaceholderDataUrl({ name: form.name, accent: form.accentcolor || "#d9cd00" });
         onSave({
             id: `local-${Date.now()}`,
             name: form.name,
             description: form.description,
             category: form.category,
-            cover: images.cover || form.cover.trim() || placeholderCover,
-            hoverImage: images.hoverImage || form.hoverImage.trim() || placeholderLandscape,
-            background: images.background || form.background.trim() || placeholderLandscape,
+            cover: images.cover || form.cover.trim() || fallbackArt,
+            hoverImage: images.hoverImage || form.hoverImage.trim() || fallbackArt,
+            background: images.background || form.background.trim() || fallbackArt,
             publisher: form.creator.trim() || null,
             producer: form.creator.trim() || null,
             executablePath: form.executablePath.trim() || null,
@@ -117,7 +117,7 @@ function AddLocalMod({ onBack, onSave })
                 <form onSubmit={handleSubmit} className={styles["form"]}>
                     <div className={styles["preview-row"]}>
                         <div className={styles["preview-frame"]}>
-                            <img src={images.cover || form.cover.trim() || placeholderCover} alt="Vista previa" onError={(event) => { event.currentTarget.src = placeholderCover; }} />
+                            <img src={images.cover || form.cover.trim() || generateModPlaceholderDataUrl({ name: form.name, accent: form.accentcolor || "#d9cd00" })} alt="Vista previa" onError={(event) => { event.currentTarget.src = generateModPlaceholderDataUrl({ name: "Sin nombre" }); }} />
                         </div>
                         <div className={styles["preview-info"]}>
                             <p className={styles["preview-name"]}>{form.name || "Nombre del mod"}</p>

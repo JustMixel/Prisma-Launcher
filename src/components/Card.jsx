@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import testCrop from "../assets/placeholders/generic-landscape.svg"
+import { generateModPlaceholderDataUrl } from "../utils/modPlaceholder.js";
 import Highlight from "./Highlight.jsx";
 import { getUpdateLabel } from "../utils/update.js";
 import { useCountdown } from "../utils/countdown.js";
@@ -10,7 +10,7 @@ function Card({title, cover, author, downloads, rating, releasedate, countdownBa
     const [badgeGlow, setBadgeGlow] = useState(false);
     const countdown = useCountdown(releasedate, countdownBadge);
     const previousCountdown = useRef(countdown);
-    const coverSource = cover || testCrop;
+    const coverSource = cover || generateModPlaceholderDataUrl({ name: title, accent: accentcolor || undefined });
     const updateLabel = getUpdateLabel(update);
 
     useEffect(() => {
