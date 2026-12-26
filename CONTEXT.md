@@ -663,3 +663,18 @@ Verificación: `node tests/libraryFolders.test.mjs` ✅, `npm test` ✅, `npm ru
   no hay respuestas ni hilos.
 - Vista `src/components/Messages.jsx` dentro del PCN (botón de sobre), con
   `src/utils/messagesApi.js` como cliente.
+
+## Cambio Enzonic: servidor por defecto y placeholders generados (commit e3b418e, rama dev)
+
+- `src/utils/serverConnection.js`: `DEFAULT_SERVER_BASE_URL` pasó de `http://localhost:3000` a `https://bison-api.enzonic.dev`. El launcher apunta por defecto al servidor Enzonic en lugar del local.
+- `src/utils/modPlaceholder.js` (nuevo): `generateModPlaceholderDataUrl({ name, accent })` genera un placeholder SVG en data URL a partir del nombre del mod y su color de acento. Sustituye al placeholder estático `testCrop` (`src/assets/placeholders/generic-landscape.svg`) en `AddLocalMod`, `Card`, `Creator`, `CreatorPreview`, `LibraryCard`, `LibraryItem`, `ModView`, `RedeemProject` y `StudioCard`. Cada componente importa `generateModPlaceholderDataUrl` y lo usa como `coverSource`, `hoverImage`, `background` y `thumbnail` con fallback `name: "Sin nombre"` en `onError`.
+- `server/services/imageSafety.js` (nuevo): `inspectImageDataUrl(image)` valida data URLs de imagen (tipo permitido, bytes coherentes, tamaño máximo). Devuelve `{ ok, reason }` con `reason` en `image_too_large` o similar.
+- `server/utils/videoLinks.js` (nuevo): `normalizeVideoUrl(url)` normaliza y filtra proveedores de video conocidos solo por http(s); devuelve `''` para URLs no reconocidas.
+- `server/Routes/mysqlSocialRoutes.js`: aplica `inspectImageDataUrl` a avatar y banner antes de hostear en imgbb/ASSETS_DIR; rechaza con 400/413 si la inspección falla. Ruta `/assets` valida la imagen con `inspectImageDataUrl` antes de aceptar.
+- `server/Routes/mysqlProjectsRoutes.js`: `normalizeVideoList` filtra las URLs de video con `normalizeVideoUrl` antes de serializar.
+- `tests/contentSafety.test.mjs` (nuevo, registrado en `npm test`): cubre formatos de imagen reconocidos, rechazo de SVG/texto/data URLs inválidas, rechazo de imágenes enormes, y videos solo con proveedores conocidos por http(s). Resultado: `content safety ok`.
+- `tests/projectCardAsset.test.mjs`: actualizado para coincidir con `generateModPlaceholderDataUrl` en lugar de `testCrop`.
+- `tools/hardware-robustness.mjs` + `tools/hardware-robustness-report.json` (nuevos): reporte de robustez de hardware.
+- `docs/TOS_TRABAJO.txt` (nuevo): documento de condiciones de trabajo.
+- Verificación: `npm test` completo en verde (incluye `content safety ok` y `server connection ok`), `npm run build` en verde, `git diff --check` sin errores.
+- Commit `e3b418e` en rama `dev`; 22 archivos, 1478 inserciones, 37 borrados.

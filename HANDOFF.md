@@ -3008,3 +3008,19 @@ Mediciones del log de la corrida visible con Camoufox, token natural y salida fi
 - **Verificación en la app real:** con el backend local reiniciado (migraciones 028/029 aplicadas al reino), el botón quedó dentro del recuadro de perfil en la esquina inferior derecha (32×32, `x=200 y=90` dentro del box de 240×110) y la vista carga el canal vacío con el composer del Founder. Se publicó «Prueba del canal Newswire» desde la UI, apareció en el feed con autor, hora, tag ADMIN y reacciones rápidas, y se borró desde el propio botón ✕; el canal volvió a quedar vacío. El incidente inicial de `not_found` fue el server viejo en memoria (Node no recarga módulos), resuelto al reiniciarlo. Sin commit ni push.
 
 - **Cierre del bloque Newswire (22/12):** commits `1938f3e` (mensajería unidireccional del reino), `32a13e7` (botón dentro del recuadro de perfil), `444cc53` (rediseño como canal Prisma Newswire) y `a04164e` (descripción «Comunicados oficiales.»). Verificación tras los commits: `npm test` completo exit 0 (incluye `messages ok`, 12 checks) y `npm run build` exit 0. `deploy/README.md` suma la opción D (panel Enzonic, en lista de espera) en el commit de documentación. Pendiente: pasada visual del botón y del canal en la app real al completar el diálogo de primer uso.
+
+## 201. Cambio Enzonic: servidor por defecto y placeholders generados (commit e3b418e, rama dev)
+
+- `src/utils/serverConnection.js`: `DEFAULT_SERVER_BASE_URL` de `http://localhost:3000` a `https://bison-api.enzonic.dev`. El launcher apunta por defecto al servidor Enzonic.
+- `src/utils/modPlaceholder.js` (nuevo): `generateModPlaceholderDataUrl({ name, accent })` genera un placeholder SVG en data URL a partir del nombre del mod y color de acento. Reemplaza `testCrop` estático en `AddLocalMod`, `Card`, `Creator`, `CreatorPreview`, `LibraryCard`, `LibraryItem`, `ModView`, `RedeemProject` y `StudioCard`.
+- `server/services/imageSafety.js` (nuevo): `inspectImageDataUrl(image)` valida data URLs de imagen (tipo permitido, bytes, tamaño máximo); `{ ok, reason }`.
+- `server/utils/videoLinks.js` (nuevo): `normalizeVideoUrl(url)` filtra proveedores de video conocidos solo por http(s).
+- `server/Routes/mysqlSocialRoutes.js`: `inspectImageDataUrl` en avatar y banner antes de hostear; rechaza 400/413 si falla. Ruta `/assets` valida la imagen con `inspectImageDataUrl`.
+- `server/Routes/mysqlProjectsRoutes.js`: `normalizeVideoList` filtra video URLs con `normalizeVideoUrl`.
+- `tests/contentSafety.test.mjs` (nuevo, en `npm test`): formatos de imagen, rechazo SVG/texto/data URLs inválidas, imágenes enormes, videos solo proveedores conocidos http(s). Resultado: `content safety ok`.
+- `tests/projectCardAsset.test.mjs`: actualizado a `generateModPlaceholderDataUrl`.
+- `tools/hardware-robustness.mjs` + `tools/hardware-robustness-report.json` (nuevos).
+- `docs/TOS_TRABAJO.txt` (nuevo).
+- Verificación: `npm test` completo en verde (incluye `content safety ok` y `server connection ok`), `npm run build` en verde, `git diff --check` sin errores.
+- Commit `e3b418e` en rama `dev`; 22 archivos, 1478 inserciones, 37 borrados.
+- Estado: commit local en `dev`, SIN push. Al abrir la copia local en el otro dispositivo, este contexto permite ubicarse: servidor Enzonic activo, placeholders generados, seguridad de imagen/video aplicada, suite de tests verde.
